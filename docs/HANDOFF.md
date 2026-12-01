@@ -11,6 +11,22 @@ section condensed here) is in [`docs/handoff-archive.md`](handoff-archive.md).
 trail `main`. When it and `git log --oneline -20` disagree, git is right
 (CLAUDE.md). Re-derive specifics before acting on them (open item 8).
 
+## What the 2026-12-01 session changed
+
+- **Landing weight on phones (no visual change).** Archivo is instanced to
+  its normal width (90KB to 35KB; both stretch tokens were already 100%, and
+  `design.test.mjs` fails if anything asks for another width). The before
+  print gets a 340px copy through `srcset` (81KB to 48KB). Landing transfer
+  553KB to 464KB gzipped; LCP on a throttled phone (1.6Mbps, 150ms RTT, 4x
+  CPU) 2.37s to 2.10s. Pixel diffs at 390 and 1440: text identical, only the
+  before print's resampling differs. three.js confirmed absent from the
+  landing (new e2e guard in `startup-weight.spec.mjs`).
+- **Not done, on purpose.** AVIF of the photos: the sources are already
+  lossy WebP, and AVIF at equal SSIM was no smaller. The hero after photo is
+  542px wide and already under-resolution on a 3x phone, so `srcset` cannot
+  shrink it. The next lever is the module waterfall (five levels deep, main
+  ready about 2.7s on the throttled phone), not bytes.
+
 ## What the 2026-11-27 session changed
 
 - **Landing de-templated, at the owner's request despite the freeze

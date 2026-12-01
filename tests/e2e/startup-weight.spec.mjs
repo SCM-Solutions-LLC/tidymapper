@@ -111,8 +111,29 @@ test('the italic face never loads: browsers synthesize it from the one face that
 
 test('the brand face is requested before the stylesheets ask for it', async ({ page }) => {
   const urls = await loadLanding(page);
-  const font = urls.findIndex((u) => /archivo-latin-wdth-normal\.woff2/.test(u));
+  const font = urls.findIndex((u) => /archivo-latin-normal\.woff2/.test(u));
   const firstCss = urls.findIndex((u) => /css\/tokens\.css/.test(u));
   expect(font, 'the preload is missing').toBeGreaterThan(-1);
   expect(font, 'the font is only discovered from inside the stylesheet').toBeLessThan(firstCss + 2);
+});
+
+/* three.js is the single biggest file in the app (vendor/three). The landing
+   page reaches js/three/viewerOptions.js through plan.js, which is plain
+   arithmetic, so the directory name alone is not a signal: this reads the
+   network for the library itself and its addons. */
+test('three.js never loads on the landing page', async ({ page }) => {
+  const urls = await loadLanding(page);
+  expect(urls.filter((u) => /\/vendor\/three\//.test(u)), 'three.js fetched before the 3D view was opened').toEqual([]);
+});
+
+/* The before shot is a print about 100px wide on a phone. The 486px file it
+   was cut from is 81KB; the 340px copy covers a 3x screen at that size. */
+test('a phone fetches the small copy of the before print, not the full file', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  const urls = await loadLanding(page);
+  await page.locator('.hp-before img').scrollIntoViewIfNeeded();
+  await expect.poll(() => page.locator('.hp-before img').evaluate((img) => /** @type {HTMLImageElement} */ (img).currentSrc)).toMatch(/pantry-before-340\.webp$/);
+  expect(urls.some((u) => /pantry-before\.webp$/.test(u)), 'the full-size before shot was downloaded on a phone').toBe(false);
+  await context.close();
 });
