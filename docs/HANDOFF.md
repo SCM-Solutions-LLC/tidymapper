@@ -3,7 +3,7 @@
 What is deployed, what is true of production, what is open, and why the code
 does the things that look arbitrary. Read it before changing anything.
 
-**Last refreshed: 2026-11-26, main at 8d04a35 (after #246).** History (dated
+**Last refreshed: 2026-12-01, main at d5870f5 (after #248).** History (dated
 sessions, scorecard, closed items, and the full pre-trim text of every
 section condensed here) is in [`docs/handoff-archive.md`](handoff-archive.md).
 
@@ -11,7 +11,7 @@ section condensed here) is in [`docs/handoff-archive.md`](handoff-archive.md).
 trail `main`. When it and `git log --oneline -20` disagree, git is right
 (CLAUDE.md). Re-derive specifics before acting on them (open item 8).
 
-## What the 2026-11-27 session changed
+## What the 2026-11-27 session changed (#248)
 
 - **Landing de-templated, at the owner's request despite the freeze
   (item 6).** Plain h1 ("Photograph the mess. Get a plan for every shelf."),
@@ -28,15 +28,19 @@ trail `main`. When it and `git log --oneline -20` disagree, git is right
 - Copy cleanup (item 8 of the review: "Three parts, in every plan." and
   similar), a near-white page, and dropping the tape, tilt and pen font
   were proposed and not taken.
+- **#247 was docs only:** it recorded #246 here and added the dark band to
+  `DESIGN.md` Don'ts.
 
 ## What the 2026-11-26 session changed
 
 - **Landing "What you get" (#246).** The eye-level shelf from the after
-  photo sits beside its zone. Zone labels, "3 of 9 done", prices, shelf names
-  and the "How it works" numerals are olive, as is "and a reason" in the
-  sample heading. The 3D print was recaptured from today's viewer: the old
-  one predated item labels being hidden by default, so zone and item names
-  overlapped.
+  photo sits beside its zone (zoomed on desktop, a banner on a phone); it is
+  the one photo `design.test.mjs` allows in that section. Zone labels, "3 of
+  9 done", prices, shelf names and "and a reason" in the sample heading are
+  olive; progress segments stay ink (Ink-Button Rule). The olive method
+  numerals went with the "How it works" section in #248. The 3D print was
+  recaptured from today's viewer: the old one predated item labels being
+  hidden by default, so zone and item names overlapped.
 - **Tried and dropped: a full-width dark band** behind the sample section
   (1278332, reverted in 778cc8c). The owner found it uninviting; do not
   propose it again. Rejected looks so far: cream with terracotta and pastel
@@ -244,6 +248,12 @@ npm run check:model-path  # the canary, by hand
 - **3D viewer:** keep it (`img2threejs` replacement settled no). Env map is
   per material, never `scene.environment` (it relights every surface).
   Packing jitter is a hash, never `Math.random`.
+- **three.js stays in the 3D viewer.** The landing shows a static capture
+  (`assets/product/hero-3d.webp`, 1100x858) instead of a live scene; three
+  loads only through the dynamic `import('./screens/viewer3d.js')` in
+  `js/main.js` and `js/router.js`. Phone visitors come first. No test
+  guards it: a static import of `js/three/` from the boot path would pull
+  it in. Recapture the image when the viewer's look changes.
 - **Boot** is 32 modules, 134KB gzipped (#222, from 46 and 265): the report,
   analysis, Adjust and export load through `js/planScreens.js`, and a static
   import of one from the boot path fails `plan-screens.test`. Measured and not
@@ -302,6 +312,13 @@ The live work list; numbers are stable, full 10-13 text in the archive.
     768 and 1024px. The 3D viewer has no code that keeps labels from
     overlapping: the sample capture is clean, other setups or camera angles
     may not be.
+
+27. **Hero photo rights (11-27).** The pantry before and after on the landing
+    is a professional organizer's, not a TidyMap result; the caption says so
+    and `data/images.json` marks both `unverified`. Get permission or replace
+    it with a real TidyMap before and after (item 6's friends are the source).
+    `DESIGN.md` still names the trust line and the method list #248 removed
+    (Color roles, Layout grids): fold into item 25.
 
 Also open, unnumbered (from the dated sections):
 - **After #192:** run a real reach-in or wardrobe with products on (shelf
