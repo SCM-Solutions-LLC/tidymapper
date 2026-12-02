@@ -18,13 +18,17 @@
    on unless a matching @font-face says otherwise), so dropping the second
    face costs a faux slant on a handful of small captions and saves a whole
    extra font file on every landing-page load. */
+/* Archivo is instanced down from Google's wght+wdth variable font to its
+   normal width (wght 100-900 kept), 90KB to 35KB: --display-stretch and
+   --label-stretch are both 100% and nothing else sets font-stretch. A
+   narrower width now needs the wdth axis back (tests/design.test.mjs). */
 @font-face{
   font-family:"Archivo";
   font-style:normal;
   font-weight:100 900;
-  font-stretch:62% 125%;
+  font-stretch:100%;
   font-display:swap;
-  src:url("../vendor/fonts/archivo-latin-wdth-normal.woff2") format("woff2-variations");
+  src:url("../vendor/fonts/archivo-latin-normal.woff2") format("woff2-variations");
 }
 /* Literata is instanced down from Google's variable font to opsz 12-72 and
    wght 400-600 (110KB to 59KB); nothing on the site sets serif text bolder.

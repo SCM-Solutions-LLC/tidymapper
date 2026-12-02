@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 
 // Design contract for the household-service direction: real evidence over
 // decorative invention. This is the mechanical anti-slop review — it fails
@@ -31,12 +31,33 @@ test('no trendy display font or third-party font CDN', () => {
   // Three faces, all self-hosted: Literata for reading and headings, Archivo
   // for controls and labels, Architects Daughter for the pen's short notes.
   // The preloads name the same files the stylesheet does.
-  assert.ok(tokens.includes('vendor/fonts/archivo-latin-wdth-normal.woff2'), 'Archivo is not self-hosted');
+  assert.ok(tokens.includes('vendor/fonts/archivo-latin-normal.woff2'), 'Archivo is not self-hosted');
   assert.ok(tokens.includes('vendor/fonts/literata-latin-normal.woff2'), 'Literata is not self-hosted');
   assert.ok(tokens.includes('vendor/fonts/architects-daughter-latin.woff2'), 'the pen face is not self-hosted');
   assert.ok(html.includes('rel="preload" href="vendor/fonts/literata-latin-normal.woff2"'), 'Literata is not preloaded');
   assert.ok(!tokens.includes('@font-face{\n  font-family:"Bodoni'), 'a display serif is back');
-  assert.ok(html.includes('rel="preload" href="vendor/fonts/archivo-latin-wdth-normal.woff2"'), 'Archivo is not preloaded');
+  assert.ok(html.includes('rel="preload" href="vendor/fonts/archivo-latin-normal.woff2"'), 'Archivo is not preloaded');
+});
+
+test('Archivo is only ever asked for at the one width the shipped file has', () => {
+  /* The file is instanced to normal width (tokens.css): a condensed label
+     would not fail, it would quietly render at 100% instead. So every
+     font-stretch the site sets, directly or through a token, must be 100%. */
+  const cssDir = new URL('../css/', import.meta.url);
+  const files = readdirSync(cssDir).filter((f) => f.endsWith('.css'))
+    .map((f) => readFileSync(new URL(f, cssDir), 'utf8'));
+  const sources = [...files, html];
+  const tokenValue = (name) => (tokens.match(new RegExp(`--${name}:\\s*([^;]+);`)) || [])[1]?.trim();
+  for (const src of sources) {
+    for (const [, raw] of src.matchAll(/font-stretch:\s*([^;}"]+)/g)) {
+      const v = raw.trim();
+      const tok = /^var\(--([a-z-]+)\)$/.exec(v);
+      const resolved = tok ? tokenValue(tok[1]) : v;
+      assert.ok(resolved === '100%' || resolved === 'normal', `font-stretch ${v} resolves to ${resolved}; Archivo ships without a wdth axis`);
+    }
+  }
+  assert.equal(tokenValue('label-stretch'), '100%');
+  assert.equal(tokenValue('display-stretch'), '100%');
 });
 
 test('AI-template landing patterns stay gone', () => {
@@ -109,8 +130,10 @@ test('landing shows real evidence: sample-plan excerpt and the finished space', 
 // after photo, never on its own and never in the sample-plan section.
 test('the before shot is only ever the small print beside the after', () => {
   const sample = landing.slice(landing.indexOf('id="sample"'), landing.indexOf('id="about"'));
-  assert.ok(!sample.includes('pantry-before.webp'), 'the before shot is in the sample-plan section');
-  assert.equal((landing.match(/pantry-before\.webp/g) || []).length, 1, 'the before shot appears more than once');
+  // Counted per <img>, not per file name: its srcset names the file again
+  // beside the smaller copy phones get.
+  assert.ok(!/pantry-before(-\d+)?\.webp/.test(sample), 'the before shot is in the sample-plan section');
+  assert.equal((landing.match(/<img[^>]*pantry-before(-\d+)?\.webp[^>]*>/g) || []).length, 1, 'the before shot appears more than once');
   assert.match(landing, /<figure class="hp-before">\s*<img data-img="sample-before"/, 'the before shot left the hero print');
 });
 
