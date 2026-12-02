@@ -367,9 +367,11 @@ Spotted 4 (5.5) vs 8 (4.6): 4.6 padded; inputs differed, 5.5's recall untested (
    (11-24) matched 1 of 4 needs (no 12x5x14 bin, 4"-tall containers or date
    labels). After Amazon Associates approval, a job can fill `img`,
    `price_usd`, `available`, `checked` from PA-API. Until then the 24
-   available products show generated, logo-free flat illustrations (Draw Things,
-   FLUX.1 schnell, Apache 2.0; photoreal was rejected 12-02 as too easy to
-   mistake for the product) from `assets/products/`, marked `img_kind:
+   available products show generated, logo-free 3D-style illustrations, one angled
+   view each (Draw Things, FLUX.1 schnell, Apache 2.0; 12-02 the owner
+   rejected photoreal as too easy to mistake for the product, flat drawings
+   as hard to read, and 3-view sheets because the views did not match), plus
+   a "not official product photos" line by the price note from `assets/products/`, marked `img_kind:
    "illustrative"` and labelled "Illustration" on the library card; a licensed
    photo replaces one by setting `img` to its https URL and dropping `img_kind`.
 
