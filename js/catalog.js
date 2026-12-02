@@ -51,6 +51,13 @@ export function priceAsOf(){
 
 /* A check date for people: "2026-07" reads "Jul 2026" and a full date
    "Oct 3, 2026". Anything else comes back as it was. */
+/* Our generated product pictures are not the retailer's photos. The card
+   labels each one; the price note under every product list says it once in
+   words too, so nobody reads a drawing as the exact item they will receive. */
+export const ILLUSTRATION_NOTE =
+  'Product pictures are our own illustrations, not official product photos. Check the retailer\u2019s listing for the exact item.';
+export function isIllustration(img){ return Boolean(img) && !/^https?:\/\//.test(img); }
+
 export function fmtChecked(s){
   const [y,m,d]=String(s||'').split('-').map(Number);
   if(!y||!m) return String(s||'');

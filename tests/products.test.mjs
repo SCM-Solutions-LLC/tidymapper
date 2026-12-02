@@ -129,3 +129,17 @@ test('purchases stay optional: the page says so and offers the $0 route', () => 
   assert.match(page, /\$0/, 'the products page no longer mentions the $0 plan');
   assert.ok(page.includes("go('space')"), 'the products page no longer offers to plan the space');
 });
+
+/* The chip on each card is easy to miss in a screenshot crop or a quick scan,
+   so both product lists also say it in words, once, beside the price note. */
+test('both product lists say in words that the pictures are illustrations', async () => {
+  const { ILLUSTRATION_NOTE, isIllustration } = await import('../js/catalog.js');
+  assert.match(ILLUSTRATION_NOTE, /not official product photos/);
+  assert.ok(!/—/.test(ILLUSTRATION_NOTE), 'no em dash in user-facing copy');
+  assert.equal(isIllustration('assets/products/x.webp'), true);
+  assert.equal(isIllustration('https://m.media-amazon.com/x.jpg'), false);
+  assert.equal(isIllustration(null), false);
+  const results = readFileSync(new URL('../js/screens/results.js', import.meta.url), 'utf8');
+  assert.match(js, /some\(p => isIllustration\(p\.img\)\) \? ' ' \+ ILLUSTRATION_NOTE/, 'the library price note lost the illustration note');
+  assert.match(results, /some\(s=>isIllustration\(s\.img\)\)\?' '\+ILLUSTRATION_NOTE/, 'the plan price note lost the illustration note');
+});

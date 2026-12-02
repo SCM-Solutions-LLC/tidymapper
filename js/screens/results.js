@@ -5,7 +5,7 @@ import { escapeHtml, toast } from '../ui.js';
 import { activeSafetyNotes, activeProductNeeds, activeGeometry, renderZones, modelLabel } from '../plan.js';
 import { areaFor, fmtFt, fmtIn, optionsForHousehold, SPACE_CFG, midSentence } from '../wizard-data.js';
 import { planFromPhotos, planIsSample } from '../planProvenance.js';
-import { loadCatalog, catalogFailed, catalogProducts, matchProducts, selectionFor, reconcileSelection, fitBadge, searchLinks, priceAsOf, fmtChecked, TYPE_LABEL, packsFor, lineCost, packNote } from '../catalog.js';
+import { loadCatalog, catalogFailed, catalogProducts, matchProducts, selectionFor, reconcileSelection, fitBadge, searchLinks, priceAsOf, fmtChecked, TYPE_LABEL, packsFor, lineCost, packNote, ILLUSTRATION_NOTE, isIllustration } from '../catalog.js';
 import { productArt } from '../product-art.js';
 import { withAffiliate, affiliateRel, affiliatesConfigured, AFFILIATE_DISCLOSURE } from '../affiliates.js';
 import { backendConfigured } from '../config.js';
@@ -778,6 +778,7 @@ export function renderShopping(){
   const asOf=priceAsOf();
   const note=document.getElementById('res-price-asof');
   if(note) note.textContent=(asOf?`Prices approximate, checked ${fmtChecked(asOf)}. Links open the retailer's page.`:'')
+    +((state.shopping||[]).some(s=>isIllustration(s.img))?' '+ILLUSTRATION_NOTE:'')
     +(affiliatesConfigured()?' '+AFFILIATE_DISCLOSURE:'');
 }
 /* Practical, real tips matched to what each step asks the user to do */

@@ -1,6 +1,6 @@
 import { ROOMS, AREAS, SETUP_TYPES, fmtIn, areaFor } from '../wizard-data.js';
 import { isMetric } from '../state.js';
-import { loadCatalog, priceAsOf, fmtChecked, TYPE_LABEL } from '../catalog.js';
+import { loadCatalog, priceAsOf, fmtChecked, TYPE_LABEL, ILLUSTRATION_NOTE, isIllustration } from '../catalog.js';
 import { withAffiliate, affiliateRel, affiliatesConfigured, AFFILIATE_DISCLOSURE } from '../affiliates.js';
 import { productArt } from '../product-art.js';
 import { go } from '../router.js';
@@ -159,6 +159,7 @@ function renderList(){
   // This page carries every affiliate link on the site, so the FTC disclosure
   // that already accompanies the report's shopping card belongs here too.
   if(note) note.textContent = (asOf ? `Prices approximate, checked ${fmtChecked(asOf)}. Links open the retailer's own page.` : '')
+    + (catalog.products.some(p => isIllustration(p.img)) ? ' ' + ILLUSTRATION_NOTE : '')
     + (affiliatesConfigured() ? ' ' + AFFILIATE_DISCLOSURE : '');
 }
 
