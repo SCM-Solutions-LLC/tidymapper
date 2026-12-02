@@ -13,7 +13,10 @@ import { productArt } from '../product-art.js';
 import { setArea, confirmAreaChange } from './wizard.js';
 
 /* ---------- Sample plan shortcut ---------- */
-export async function runDemo(){
+/* `where` is '3d' from the landing's 3D showcase: the same sample plan,
+   opened straight into the viewer, whose module (and three.js with it)
+   loads on this tap and not before. */
+export async function runDemo(where){
   prepareDemoPlanState();
   /* The scenarios module is 150KB of plan copy that nobody on the landing
      page has asked for yet, so it loads on this tap rather than with the page.
@@ -30,6 +33,12 @@ export async function runDemo(){
   state.ai = normalizeAi(scenario);
   state.planMeta = { model: 'demo', source: 'demo', analyzedAt: Date.now() };
   buildResults();
+  if(where==='3d'){
+    const { openViewer3d } = await import('./viewer3d.js');
+    if(!planInstanceIsCurrent(instance)) return;
+    openViewer3d();
+    return;
+  }
   go('results');
   toast('Loaded the sample pantry plan');
 }
