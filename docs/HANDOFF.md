@@ -251,7 +251,7 @@ npm run check:model-path  # the canary, by hand
 - **three.js stays in the 3D viewer.** The landing shows a static capture
   (`assets/product/hero-3d.webp`, 1100x858) instead of a live scene; three
   loads only through the dynamic `import('./screens/viewer3d.js')` in
-  `js/main.js` and `js/router.js`. Phone visitors come first. No test
+  `js/main.js` and `js/router.js`. So no visitor to the landing downloads three. No test
   guards it: a static import of `js/three/` from the boot path would pull
   it in. Recapture the image when the viewer's look changes.
 - **Boot** is 32 modules, 134KB gzipped (#222, from 46 and 265): the report,
