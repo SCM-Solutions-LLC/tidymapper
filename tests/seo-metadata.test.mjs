@@ -105,3 +105,67 @@ test('the landing page describes itself in JSON-LD that matches the page', () =>
   }
   assert.equal(ld.aggregateRating, undefined, 'there are no ratings to report');
 });
+
+/* PNG width, height and colour type from the IHDR chunk, which always comes
+   first after the 8-byte signature. */
+function pngHeader(path) {
+  const png = readFileSync(new URL(`../${path}`, import.meta.url));
+  return { width: png.readUInt32BE(16), height: png.readUInt32BE(20), colorType: png[25] };
+}
+
+/* Search results cut a description at about 160 characters. The share card
+   image is described for people who cannot see it, and both cards describe it
+   the same way; the size the page declares is the size of the file, because
+   a scraper that trusts a wrong size crops or skips the card. */
+test('the landing description fits a result and the share image is described and sized truthfully', () => {
+  const src = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const desc = /<meta name="description" content="([^"]+)"/.exec(src)[1];
+  assert.ok(desc.length <= 160, `the description is ${desc.length} characters`);
+
+  const ogAlt = /<meta property="og:image:alt" content="([^"]+)"/.exec(src)?.[1];
+  const twAlt = /<meta name="twitter:image:alt" content="([^"]+)"/.exec(src)?.[1];
+  assert.ok(ogAlt && ogAlt.length >= 20, 'the share image has no og:image:alt');
+  assert.equal(twAlt, ogAlt, 'the two share cards describe the image differently');
+
+  const { width, height } = pngHeader('assets/og.png');
+  assert.deepEqual([width, height], [1200, 630], 'og.png is not 1200x630');
+  assert.equal(/<meta property="og:image:width" content="(\d+)"/.exec(src)[1], String(width));
+  assert.equal(/<meta property="og:image:height" content="(\d+)"/.exec(src)[1], String(height));
+});
+
+/* The share card says what the hero says: scripts/render-og.mjs reads the
+   hero h1 when it draws assets/og.png. The capture cannot be read back here,
+   so this pins the source the script needs to find, and the alt text that
+   repeats the headline, to the h1 itself. A changed headline fails here until
+   someone re-renders the card and updates its alt. */
+test('the share card alt repeats the hero headline the card was drawn from', () => {
+  const src = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const h1 = /<div class="hero-copy">\s*<h1>([^<]+)<\/h1>/.exec(src)?.[1];
+  assert.ok(h1, 'render-og.mjs can no longer find the hero h1');
+  const ogAlt = /<meta property="og:image:alt" content="([^"]+)"/.exec(src)[1];
+  assert.ok(ogAlt.includes(h1), `og:image:alt does not repeat the hero headline "${h1}"`);
+});
+
+/* Safari before 26 draws no SVG favicon and shows a blank tab, and search
+   results want a bitmap in multiples of 48px. Every page lists a 48px PNG
+   ahead of the SVG, so browsers that can draw the SVG still take the SVG. */
+test('every page offers a PNG favicon ahead of the SVG one', () => {
+  for (const p of PAGES) {
+    const src = readFileSync(new URL(`../${p}.html`, import.meta.url), 'utf8');
+    const png = src.indexOf('<link rel="icon" href="assets/favicon-48.png" sizes="48x48" type="image/png" />');
+    const svg = src.indexOf('<link rel="icon" href="assets/favicon.svg" />');
+    assert.ok(png !== -1, `${p}.html has no PNG favicon`);
+    assert.ok(svg > png, `${p}.html lists the PNG favicon after the SVG`);
+  }
+  const { width, height, colorType } = pngHeader('assets/favicon-48.png');
+  assert.deepEqual([width, height], [48, 48], 'favicon-48.png is not 48x48');
+  assert.equal(colorType, 6, 'favicon-48.png has no alpha, so its rounded corners show a square');
+});
+
+/* The sign-in dialog's title sat at h3 with no h2 above it anywhere in the
+   dialog or before it in the page, a skipped level for anyone navigating by
+   heading. A dialog is its own section: its title is an h2. */
+test('the sign-in dialog title does not skip a heading level', () => {
+  const src = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(src, /<h2 class="auth-title" id="auth-title">/);
+});

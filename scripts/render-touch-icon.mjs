@@ -1,4 +1,10 @@
-/* Renders assets/apple-touch-icon.png from assets/favicon.svg.
+/* Renders assets/apple-touch-icon.png and assets/favicon-48.png from
+   assets/favicon.svg.
+
+   favicon-48.png is the same mark, corners kept and transparent around them,
+   for browsers that do not draw an SVG favicon (Safari before 26) and for
+   search results, which want a multiple of 48px. Pages list it before the SVG
+   so browsers that can draw the SVG still take the SVG.
 
    iOS asks for a PNG when someone adds the site to a home screen; without one
    it uses a screenshot of the page. The icon is the favicon drawn full bleed:
@@ -25,6 +31,10 @@ try {
   const page = await browser.newPage({ viewport: { width: SIZE, height: SIZE }, deviceScaleFactor: 1 });
   await page.setContent(`<style>html,body{margin:0}svg{display:block;width:${SIZE}px;height:${SIZE}px}</style>${square}`);
   writeFileSync(new URL('assets/apple-touch-icon.png', root), await page.screenshot({ type: 'png' }));
+
+  const small = await browser.newPage({ viewport: { width: 48, height: 48 }, deviceScaleFactor: 1 });
+  await small.setContent(`<style>html,body{margin:0;background:transparent}svg{display:block;width:48px;height:48px}</style>${favicon}`);
+  writeFileSync(new URL('assets/favicon-48.png', root), await small.screenshot({ type: 'png', omitBackground: true }));
 } finally {
   await browser.close();
 }

@@ -34,11 +34,11 @@
     },
     "og": {
       "file": "assets/og.png",
-      "alt": "TidyMap: a practical plan for one hard-working storage space",
+      "alt": "TidyMap: Photograph the mess. Get a plan for every shelf. Beside it, the sample pantry plan in the TidyMap 3D view, every shelf labeled.",
       "license": {
         "type": "first-party",
         "owner": "SCM Solutions LLC",
-        "note": "Capture of the live hero, 1200x630."
+        "note": "1200x630 share card rendered by scripts/render-og.mjs from scripts/og/og.html: the hero h1 beside the first-party 3D capture (product-hero-3d). Deliberately not the hero pantry photo, whose rights are unverified."
       },
       "status": "ready"
     }

@@ -407,7 +407,7 @@ textarea{resize:vertical;min-height:84px}
 .modal-x svg{width:15px;height:15px}
 /* sign-in: a warm, centered moment */
 .auth-modal{max-width:400px;text-align:center;padding:32px 28px 24px}
-.auth-title{font-size:var(--fs-lg);letter-spacing:-.01em}
+.auth-title{font-size:var(--fs-lg);font-weight:600;letter-spacing:-.01em;line-height:1.15}
 .auth-sub{margin:8px auto 20px;max-width:34ch}
 .auth-modal .field{text-align:left}
 .auth-modal .field > span{font-size:var(--fs-sm);color:var(--ink-2)}
