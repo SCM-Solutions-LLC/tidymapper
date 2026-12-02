@@ -122,6 +122,15 @@
 .story-3d{margin:0;min-width:0}
 /* Cropped to the cabinet: the render is two-thirds empty floor either side. */
 .story-3d img{width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;object-position:50% 0;background:var(--stock);padding:10px;box-shadow:var(--shadow-sm)}
+.story-3d .story-label{margin-top:0}
+.story-3d-shot{position:relative;cursor:pointer}
+.story-3d-shot:hover img{box-shadow:var(--shadow-md)}
+.story-3d-chip{
+  position:absolute;left:20px;bottom:20px;display:inline-flex;align-items:center;gap:6px;
+  padding:6px 10px;border-radius:10px;background:var(--stock);color:var(--ink);
+  font-family:var(--sans);font-weight:600;font-size:var(--fs-sm);box-shadow:var(--shadow-sm);
+}
+.story-3d-btn{margin-top:14px;display:inline-flex;align-items:center;gap:8px}
 .story-3d figcaption{font-family:var(--sans);font-size:var(--fs-sm);line-height:1.5;color:var(--ink-3);padding:10px 0 0}
 
 /* ---------- What a plan contains ----------

@@ -174,7 +174,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
   <div class="hero" id="start">
     <div class="hero-copy">
       <h1>Photograph the mess. Get a plan for every shelf.</h1>
-      <p class="hero-lede">Photograph a pantry, closet or garage as it is today. You get a shelf-by-shelf plan built around how your household uses it, starting with the containers you already own. About ten minutes of questions, free during early access, nothing to buy.</p>
+      <p class="hero-lede">Photograph a pantry, closet or garage as it is today. You get a shelf-by-shelf plan built around how your household uses it, starting with the containers you already own, and a 3D view of it you can turn and rearrange. About ten minutes of questions, free during early access, nothing to buy.</p>
       <div class="hero-actions">
         <button class="btn btn-primary" onclick="go('space')">Plan my space</button>
         <button class="btn btn-ghost" onclick="runDemo()">View a sample plan</button>
@@ -211,7 +211,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
        shrunk to fit were unreadable; the real thing is one click away. -->
   <div class="home-sec" id="product">
     <h2>What you get</h2>
-    <p class="sec-sub">Three parts, in every plan.</p>
+    <p class="sec-sub">Three parts, in every plan, and <a class="home-link" href="#sample-3d">a 3D view</a> of it.</p>
     <div class="product-shots zigzag">
       <figure class="product-shot">
         <figcaption>
@@ -274,9 +274,18 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
         </dl>
         <p class="story-foot">Nine steps, 45-90 minutes, $0 to start. <button class="home-link" onclick="runDemo()">Open the full sample plan</button></p>
       </div>
-      <figure class="story-3d">
-        <img data-img="product-hero-3d" src="assets/product/hero-3d.webp" width="1100" height="858" alt="The sample pantry plan in the TidyMap 3D view: every zone labeled, shelf by shelf" loading="lazy" onerror="this.closest('.story-3d').classList.add('hide')">
-        <figcaption>The same plan standing up, in the 3D view. Drag any item to a different shelf to try another arrangement.</figcaption>
+      <!-- The 3D view is a picture until it is asked for: three.js loads on
+           the tap, never with the page (tests/e2e/landing-3d-showcase.spec.mjs).
+           The picture repeats the button for the mouse, so it stays out of the
+           tab order and the reading. -->
+      <figure class="story-3d" id="sample-3d">
+        <p class="story-label">Interactive 3D view</p>
+        <div class="story-3d-shot" onclick="runDemo('3d')">
+          <img data-img="product-hero-3d" src="assets/product/hero-3d.webp" width="1100" height="858" alt="The sample pantry plan in the TidyMap 3D view: every zone labeled, shelf by shelf" loading="lazy" onerror="this.closest('.story-3d').classList.add('hide')">
+          <span class="story-3d-chip" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 9l10 6 10-6-10-6Z"/><path d="m2 15 10 6 10-6"/><path d="m2 9 10 6 10-6"/></svg> Open in 3D</span>
+        </div>
+        <figcaption>The same plan standing up. Spin it, zoom in, and drag any item to another shelf. Every plan comes with one.</figcaption>
+        <button class="btn btn-ghost story-3d-btn" onclick="runDemo('3d')"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 9l10 6 10-6-10-6Z"/><path d="m2 15 10 6 10-6"/><path d="m2 9 10 6 10-6"/></svg> Try it in 3D</button>
       </figure>
     </div>
   </div>
