@@ -61,9 +61,17 @@ function priceStr(p){
 function productVisual(p){
   const art = productArt(p.type);
   if(!p.img) return `<span class="pc-art card-visual">${art}</span>`;
+  /* An illustrative image is ours, generated to show the kind of thing, not a
+     photo of this exact listing: it says so on the image, so nobody buys
+     expecting the colour or finish it happens to show. A retailer photo, once
+     a licensed feed fills `img`, carries no img_kind and no label. */
+  const illus = p.img_kind === 'illustrative';
   return `<span class="pc-art card-visual has-photo">${art}` +
-    `<img src="${esc(p.img)}" alt="" loading="lazy" decoding="async" ` +
-    `onerror="this.parentElement.classList.remove('has-photo');this.remove()"></span>`;
+    `<img src="${esc(p.img)}" alt="${illus ? 'Illustration of ' + esc(p.name) : esc(p.name)}" ` +
+    `width="600" height="400" loading="lazy" decoding="async" ` +
+    `onerror="this.parentElement.classList.remove('has-photo');this.nextElementSibling&&this.nextElementSibling.remove();this.remove()">` +
+    (illus ? '<span class="pc-illus" aria-hidden="true">Illustration</span>' : '') +
+    `</span>`;
 }
 
 function productCard(p){

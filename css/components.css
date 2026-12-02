@@ -1155,6 +1155,9 @@ body[data-flow="1"] .site-footer{display:none}
 }
 .pc-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:var(--stock);z-index:2}
 .pc-art.has-photo .pc-art-svg{display:none}
+/* The label on a generated image (see productVisual): small, but on the image
+   itself, where a screenshot of the card keeps it. */
+.pc-illus{position:absolute;left:8px;bottom:8px;z-index:3;font-size:var(--fs-xs);line-height:1;padding:4px 7px;border-radius:999px;background:rgba(255,255,255,.88);color:var(--ink-2);border:1px solid var(--line)}
 .pc-body{display:flex;flex-direction:column;gap:7px;padding:14px 16px 15px;flex:1}
 .pc-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 .pc-brand{font-size:var(--fs-sm);font-weight:700;letter-spacing:.01em;text-transform:none;color:var(--ink-3)}
