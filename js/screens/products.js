@@ -67,7 +67,7 @@ function productVisual(p){
      a licensed feed fills `img`, carries no img_kind and no label. */
   const illus = p.img_kind === 'illustrative';
   return `<span class="pc-art card-visual has-photo">${art}` +
-    `<img src="${esc(p.img)}" alt="${illus ? 'Illustration of ' + esc(p.name) : esc(p.name)}" ` +
+    `<img${illus ? ' class="illus"' : ''} src="${esc(p.img)}" alt="${illus ? 'Illustration of ' + esc(p.name) : esc(p.name)}" ` +
     `width="600" height="400" loading="lazy" decoding="async" ` +
     `onerror="this.parentElement.classList.remove('has-photo');this.nextElementSibling&&this.nextElementSibling.remove();this.remove()">` +
     (illus ? '<span class="pc-illus" aria-hidden="true">Illustration</span>' : '') +

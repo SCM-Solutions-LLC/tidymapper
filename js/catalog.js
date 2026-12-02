@@ -8,8 +8,9 @@ import { targetScore, visualTypeFor, surfaceAcceptsOrganizer } from './three/org
 /* Dimension-aware product matching against the curated catalog
    (data/catalog.json: real SKUs with cross-referenced dimensions). Every entry
    also carries `checked` (when a person last looked at the listing),
-   `available` (whether it could still be bought then) and `img` (null until a
-   licensed photo exists). The matcher never offers a product marked
+   `available` (whether it could still be bought then) and `img`: a generated
+   illustration under assets/products/ (`img_kind: "illustrative"`, labelled as
+   such on the card) until a licensed retailer photo replaces it. The matcher never offers a product marked
    unavailable; a weekly workflow reads each retailer page and asks a person to
    flip the flag when a listing goes (scripts/check-product-links.mjs). Each
    `url` is the retailer's full product page, never a short link: the checker

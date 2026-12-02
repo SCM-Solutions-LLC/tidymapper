@@ -643,6 +643,8 @@ body[data-flow="1"] .site-footer{display:none}
 .prod{grid-template-columns:auto auto 1fr auto;align-items:flex-start}
 .prod .pic{width:76px;height:76px;border-radius:var(--radius-sm);background:var(--surface-2);border:1px solid var(--line);position:relative;overflow:hidden;display:grid;place-items:center}
 .prod .pic img{width:100%;height:100%;object-fit:contain;background:var(--stock)}
+/* Our own illustrations share one backdrop, so they fill the square. */
+.prod .pic img[src^="assets/products/"]{object-fit:cover}
 /* No photo yet: the category drawing (js/product-art.js), the same one the
    product library shows, fills the box instead of a generic type glyph. */
 .prod .pic .pic-ico{display:none;color:var(--clay);width:100%;height:100%}
@@ -1155,6 +1157,9 @@ body[data-flow="1"] .site-footer{display:none}
 }
 .pc-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:var(--stock);z-index:2}
 .pc-art.has-photo .pc-art-svg{display:none}
+/* Our own images share one backdrop, so they fill the box; a retailer photo
+   keeps contain, since its framing is not ours to crop. */
+.pc-art img.illus{object-fit:cover}
 /* The label on a generated image (see productVisual): small, but on the image
    itself, where a screenshot of the card keeps it. */
 .pc-illus{position:absolute;left:8px;bottom:8px;z-index:3;font-size:var(--fs-xs);line-height:1;padding:4px 7px;border-radius:999px;background:rgba(255,255,255,.88);color:var(--ink-2);border:1px solid var(--line)}
