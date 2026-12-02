@@ -167,8 +167,14 @@ photograph.
 
 ## Social / OG image
 
-`assets/og.png` (1200×630) is a capture of the live hero. Regenerate whenever
-the hero copy or palette changes. It stays a PNG on purpose: social scrapers
+`assets/og.png` (1200×630) is a share card rendered by
+`node scripts/render-og.mjs` from `scripts/og/og.html`: the hero h1 (read
+from `index.html` at render time) beside the first-party 3D capture, on the
+site's own tokens and fonts. It is not a screenshot of the live hero, which
+put buttons in the card and, since 2026-11-27, would spread the hero pantry
+photo whose rights are unverified. Re-render whenever the hero headline,
+palette, favicon or 3D capture changes, and update `og:image:alt` with it
+(`tests/seo-metadata.test.mjs` fails on a headline the alt does not repeat). It stays a PNG on purpose: social scrapers
 are the one audience that still handles WebP unevenly, and it is fetched by
 crawlers rather than by readers, so its weight is not on the page's critical
 path.

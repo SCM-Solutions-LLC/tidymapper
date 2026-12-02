@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- The share card that scripts/render-og.mjs captures to assets/og.png.
+     Not served: it is a layout for the capture, built from the site's own
+     tokens, fonts and first-party imagery. The headline is the landing h1 and
+     the picture is the sample plan in the 3D view (the hero pantry photo is
+     not ours to spread: data/images.json marks it unverified). -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="../../css/tokens.css" />
+<style>
+  html,body{margin:0}
+  body{width:1200px;height:630px;overflow:hidden;background:var(--paper);background-image:var(--paper-grain);color:var(--ink);
+    display:grid;grid-template-columns:600px 600px}
+  .copy{padding:64px 0 56px 72px;display:flex;flex-direction:column}
+  .brand{display:flex;align-items:center;gap:14px;font-family:var(--sans);font-weight:700;font-size:30px;letter-spacing:-0.01em}
+  .brand img{width:44px;height:44px;display:block}
+  h1{font-family:var(--serif);font-weight:400;font-size:68px;line-height:1.06;letter-spacing:-0.022em;margin:auto 0 0;text-wrap:balance}
+  p{font-family:var(--sans);font-size:24px;line-height:1.4;color:var(--ink-3);margin:26px 0 0}
+  /* The 3D capture as a print on the page, the way the landing shows it:
+     cropped to the cabinet so every shelf label is in frame. */
+  .shot{align-self:center;justify-self:center;position:relative;overflow:hidden;width:468px;height:530px;
+    border-radius:14px;box-shadow:0 0 0 1px oklch(0.245 0.009 75 / .10),0 18px 40px -18px oklch(0.245 0.009 75 / .35)}
+  .shot img{position:absolute;height:580px;left:-178px;top:-8px}
+</style>
+</head>
+<body>
+  <div class="copy">
+    <div class="brand"><img src="../../assets/favicon.svg" alt="" />TidyMap</div>
+    <h1 id="headline"></h1>
+    <p>A shelf-by-shelf plan from photos of your space. Free during early access.</p>
+  </div>
+  <div class="shot"><img src="../../assets/product/hero-3d.png" alt="" /></div>
+</body>
+</html>
