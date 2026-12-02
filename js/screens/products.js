@@ -68,7 +68,7 @@ function productVisual(p){
   const illus = p.img_kind === 'illustrative';
   return `<span class="pc-art card-visual has-photo">${art}` +
     `<img${illus ? ' class="illus"' : ''} src="${esc(p.img)}" alt="${illus ? 'Illustration of ' + esc(p.name) : esc(p.name)}" ` +
-    `width="600" height="400" loading="lazy" decoding="async" ` +
+    `width="720" height="450" loading="lazy" decoding="async" ` +
     `onerror="this.parentElement.classList.remove('has-photo');this.nextElementSibling&&this.nextElementSibling.remove();this.remove()">` +
     (illus ? '<span class="pc-illus" aria-hidden="true">Illustration</span>' : '') +
     `</span>`;
