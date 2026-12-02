@@ -1,8 +1,9 @@
 /* ============================================================
    Product illustrations — one per catalog category.
 
-   The catalog carries an `img` field (a real retailer photo), null on every
-   entry so far: displaying retailer photography means either an affiliate
+   The catalog carries an `img` field. Since 2026-12-02 most entries point at
+   a generated illustration (assets/products/, labelled on the card), because
+   real retailer photography is still blocked: displaying retailer photography means either an affiliate
    image API (Amazon's requires an approved Associates account, which the owner
    applied for in October 2026) or hotlinking, which breaks the moment a
    retailer rotates a URL. So a card, in the plan's shopping list as well as

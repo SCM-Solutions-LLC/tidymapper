@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { AREAS, ROOMS, SETUP_TYPES } from '../js/wizard-data.js';
 import { getDemoScenario } from '../js/demo-scenarios.js';
 import { hasProductArt, productArt } from '../js/product-art.js';
@@ -56,8 +56,25 @@ test('every product records when it was last checked and whether it is still sol
     assert.match(String(p.checked), /^\d{4}-\d{2}(-\d{2})?$/, `${p.id}: no checked date`);
     assert.equal(typeof p.available, 'boolean', `${p.id}: no available flag`);
     assert.ok('img' in p, `${p.id}: no img field (null until a licensed photo exists)`);
-    if (p.img != null) assert.match(p.img, /^https:\/\//, `${p.id}: img is not an https URL`);
+    if (p.img == null) continue;
+    /* Either a licensed retailer photo, or one of our own generated images,
+       which must ship with the site and say what it is: the card labels it
+       "Illustration" so nobody buys expecting the exact finish it shows. */
+    if (p.img_kind === 'illustrative') {
+      assert.match(p.img, /^assets\/products\/[a-z0-9-]+\.webp$/, `${p.id}: illustration outside assets/products`);
+      assert.ok(existsSync(new URL('../' + p.img, import.meta.url)), `${p.id}: ${p.img} is missing`);
+    } else {
+      assert.match(p.img, /^https:\/\//, `${p.id}: img is not an https URL and not marked illustrative`);
+    }
   }
+});
+
+test('a generated product image is labelled as an illustration on its library card', () => {
+  const src = readFileSync(new URL('../js/screens/products.js', import.meta.url), 'utf8');
+  assert.match(src, /img_kind === 'illustrative'/, 'the library card no longer checks img_kind');
+  assert.match(src, /class="pc-illus"[^>]*>Illustration</, 'the "Illustration" label is gone from the card');
+  assert.match(src, /'Illustration of ' \+ esc\(p\.name\)/, 'the alt text no longer says it is an illustration');
+  assert.match(src, /loading="lazy"/, 'library images are no longer lazy-loaded');
 });
 
 test('the plan draws the product category, hides nothing behind a generic glyph, and escapes catalog URLs', () => {
@@ -111,4 +128,18 @@ test('purchases stay optional: the page says so and offers the $0 route', () => 
   const page = html.slice(html.indexOf('id="screen-products"'), html.indexOf('id="screen-space"'));
   assert.match(page, /\$0/, 'the products page no longer mentions the $0 plan');
   assert.ok(page.includes("go('space')"), 'the products page no longer offers to plan the space');
+});
+
+/* The chip on each card is easy to miss in a screenshot crop or a quick scan,
+   so both product lists also say it in words, once, beside the price note. */
+test('both product lists say in words that the pictures are illustrations', async () => {
+  const { ILLUSTRATION_NOTE, isIllustration } = await import('../js/catalog.js');
+  assert.match(ILLUSTRATION_NOTE, /not official product photos/);
+  assert.ok(!/—/.test(ILLUSTRATION_NOTE), 'no em dash in user-facing copy');
+  assert.equal(isIllustration('assets/products/x.webp'), true);
+  assert.equal(isIllustration('https://m.media-amazon.com/x.jpg'), false);
+  assert.equal(isIllustration(null), false);
+  const results = readFileSync(new URL('../js/screens/results.js', import.meta.url), 'utf8');
+  assert.match(js, /some\(p => isIllustration\(p\.img\)\) \? ' ' \+ ILLUSTRATION_NOTE/, 'the library price note lost the illustration note');
+  assert.match(results, /some\(s=>isIllustration\(s\.img\)\)\?' '\+ILLUSTRATION_NOTE/, 'the plan price note lost the illustration note');
 });

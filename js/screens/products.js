@@ -1,6 +1,6 @@
 import { ROOMS, AREAS, SETUP_TYPES, fmtIn, areaFor } from '../wizard-data.js';
 import { isMetric } from '../state.js';
-import { loadCatalog, priceAsOf, fmtChecked, TYPE_LABEL } from '../catalog.js';
+import { loadCatalog, priceAsOf, fmtChecked, TYPE_LABEL, ILLUSTRATION_NOTE, isIllustration } from '../catalog.js';
 import { withAffiliate, affiliateRel, affiliatesConfigured, AFFILIATE_DISCLOSURE } from '../affiliates.js';
 import { productArt } from '../product-art.js';
 import { go } from '../router.js';
@@ -61,9 +61,17 @@ function priceStr(p){
 function productVisual(p){
   const art = productArt(p.type);
   if(!p.img) return `<span class="pc-art card-visual">${art}</span>`;
+  /* An illustrative image is ours, generated to show the kind of thing, not a
+     photo of this exact listing: it says so on the image, so nobody buys
+     expecting the colour or finish it happens to show. A retailer photo, once
+     a licensed feed fills `img`, carries no img_kind and no label. */
+  const illus = p.img_kind === 'illustrative';
   return `<span class="pc-art card-visual has-photo">${art}` +
-    `<img src="${esc(p.img)}" alt="" loading="lazy" decoding="async" ` +
-    `onerror="this.parentElement.classList.remove('has-photo');this.remove()"></span>`;
+    `<img${illus ? ' class="illus"' : ''} src="${esc(p.img)}" alt="${illus ? 'Illustration of ' + esc(p.name) : esc(p.name)}" ` +
+    `width="720" height="450" loading="lazy" decoding="async" ` +
+    `onerror="this.parentElement.classList.remove('has-photo');this.nextElementSibling&&this.nextElementSibling.remove();this.remove()">` +
+    (illus ? '<span class="pc-illus" aria-hidden="true">Illustration</span>' : '') +
+    `</span>`;
 }
 
 function productCard(p){
@@ -151,6 +159,7 @@ function renderList(){
   // This page carries every affiliate link on the site, so the FTC disclosure
   // that already accompanies the report's shopping card belongs here too.
   if(note) note.textContent = (asOf ? `Prices approximate, checked ${fmtChecked(asOf)}. Links open the retailer's own page.` : '')
+    + (catalog.products.some(p => isIllustration(p.img)) ? ' ' + ILLUSTRATION_NOTE : '')
     + (affiliatesConfigured() ? ' ' + AFFILIATE_DISCLOSURE : '');
 }
 

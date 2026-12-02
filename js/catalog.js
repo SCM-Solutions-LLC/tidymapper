@@ -8,8 +8,9 @@ import { targetScore, visualTypeFor, surfaceAcceptsOrganizer } from './three/org
 /* Dimension-aware product matching against the curated catalog
    (data/catalog.json: real SKUs with cross-referenced dimensions). Every entry
    also carries `checked` (when a person last looked at the listing),
-   `available` (whether it could still be bought then) and `img` (null until a
-   licensed photo exists). The matcher never offers a product marked
+   `available` (whether it could still be bought then) and `img`: a generated
+   illustration under assets/products/ (`img_kind: "illustrative"`, labelled as
+   such on the card) until a licensed retailer photo replaces it. The matcher never offers a product marked
    unavailable; a weekly workflow reads each retailer page and asks a person to
    flip the flag when a listing goes (scripts/check-product-links.mjs). Each
    `url` is the retailer's full product page, never a short link: the checker
@@ -50,6 +51,13 @@ export function priceAsOf(){
 
 /* A check date for people: "2026-07" reads "Jul 2026" and a full date
    "Oct 3, 2026". Anything else comes back as it was. */
+/* Our generated product pictures are not the retailer's photos. The card
+   labels each one; the price note under every product list says it once in
+   words too, so nobody reads a drawing as the exact item they will receive. */
+export const ILLUSTRATION_NOTE =
+  'Product pictures are our own illustrations, not official product photos. Check the retailer\u2019s listing for the exact item.';
+export function isIllustration(img){ return Boolean(img) && !/^https?:\/\//.test(img); }
+
 export function fmtChecked(s){
   const [y,m,d]=String(s||'').split('-').map(Number);
   if(!y||!m) return String(s||'');
