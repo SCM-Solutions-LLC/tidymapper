@@ -48,6 +48,16 @@
   font-display:swap;
   src:url("../vendor/fonts/literata-latin-italic-400.woff2") format("woff2");
 }
+/* Bricolage Grotesque, one static 800 instance (22KB) cut from the variable
+   font: the landing's headings only (2026-12-03). The owner found the page
+   boring with two quiet faces; a heavy display face is the page's voice. */
+@font-face{
+  font-family:"Bricolage Grotesque";
+  font-style:normal;
+  font-weight:800;
+  font-display:swap;
+  src:url("../vendor/fonts/bricolage-grotesque-latin-800.woff2") format("woff2");
+}
 @font-face{
   font-family:"Architects Daughter";
   font-style:normal;
@@ -63,6 +73,8 @@
   /* The pen: short margin notes only, never a sentence a reader must parse. */
   --hand:"Architects Daughter","Segoe Print","Bradley Hand",cursive;
   --mono:ui-monospace,"SF Mono",Menlo,"Cascadia Mono",monospace;
+  /* Landing headings only: heavy, friendly, a little odd. */
+  --display:"Bricolage Grotesque","Archivo",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
 
   /* ---- Type scale ------------------------------------------------------
      Every font-size on the site is one of these (tests/type-scale.test.mjs).
@@ -84,7 +96,7 @@
   --fs-chapter: clamp(20px, 3vw, 24px);    /* report chapters, gallery rooms */
   --fs-section: clamp(26px, 3.4vw, 34px);  /* h2 section heads */
   --fs-page:    clamp(30px, 4.6vw, 44px);  /* a screen's h1 */
-  --fs-display: clamp(40px, 5vw, 62px);    /* the landing hero only */
+  --fs-display: clamp(46px, 6vw, 80px);    /* the landing hero only */
 
   /* ---- Paper, ink and the colour family -------------------------------
      The page is warm paper, a step darker than white, so photographs and
@@ -212,6 +224,29 @@
   --tracking-tight: -0.012em;
   --tracking-label: 0.005em;
   --leading-display: 0.98;
+
+  /* ---- The landing's colour code (2026-12-03, "label maker") ------------
+     The landing page is the one place colour is loud, and every hue means
+     something: green is "do this" (buttons, links, the plan's eye level),
+     one label colour per room, one per shelf zone. Text on every field is
+     the ink (8:1 or more); green text clears 4.8:1 on the mint and the sun.
+     The app behind the buttons keeps the quiet paper and ink above. */
+  --brand:      oklch(0.44 0.12 158);  /* bottle green: white on it 6.8:1 */
+  --brand-deep: oklch(0.35 0.10 158);  /* pressed / hover, and its ledge */
+  --sun:        oklch(0.90 0.14 92);   /* the hero block */
+  --sun-2:      oklch(0.84 0.16 85);
+  --mint:       oklch(0.86 0.08 162);  /* "What you get" block */
+  --mint-f:     oklch(0.93 0.045 162); /* the eye-level row on a sheet */
+  --sky-band:   oklch(0.94 0.03 240);  /* "Who's behind this" block */
+  --coral:      oklch(0.76 0.13 25);   /* the signup card */
+  --room-kitchen: oklch(0.86 0.13 88);
+  --room-bedroom: oklch(0.80 0.09 245);
+  --room-bath:    oklch(0.83 0.09 185);
+  --room-garage:  oklch(0.77 0.12 35);
+  --zone-eye:   var(--brand);
+  --zone-low:   oklch(0.50 0.13 55);   /* 6:1 on the sheet */
+  --zone-top:   oklch(0.45 0.11 250);  /* 7:1 on the sheet */
+  --ink-deep:   oklch(0.20 0.015 75);  /* text on the colour blocks */
 
   /* A faint paper fibre over the page colour: fractal noise at 5% alpha. */
   --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .25 0 0 0 0 .18 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");

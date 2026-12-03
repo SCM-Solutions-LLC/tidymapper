@@ -114,6 +114,7 @@ function renderSpaces(){
     group.dataset.room = room.id;
     const cards = (AREAS[room.id] || []).map((a, i) => `
       <button type="button" class="room-card" data-room="${room.id}" data-area="${a.id}">
+        <span class="rc-tag" aria-hidden="true">${room.label}</span>
         <div class="rc-img card-visual">${art(a.artKey)}</div>
         <div class="rc-label"><h3>${a.label}</h3><p>${a.desc}</p></div>
       </button>`).join('');
@@ -249,29 +250,11 @@ function drawInArt(){
   });
 }
 
-/* The before print and the pen notes arrive after the headline, timed from
-   first paint by the head script's `entrance` class. On a phone the before
-   print starts below the fold, where that would play to nobody, so there it
-   waits (`later`) and arrives when it comes on screen. */
-function arriveBeforePrint(){
-  const print=document.querySelector('#screen-landing .hp-before');
-  if(!print || print.getBoundingClientRect().top < innerHeight) return;
-  print.classList.add('later');
-  if(!('IntersectionObserver' in window)) return;
-  const io=new IntersectionObserver(([e])=>{
-    if(!e.isIntersecting) return;
-    io.disconnect();
-    print.classList.add('arrive');
-  },{rootMargin:'0px 0px -10% 0px'});
-  io.observe(print);
-}
-
 function initEntrance(){
   if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   typeHeadline();
   revealSections();
   drawInArt();
-  arriveBeforePrint();
 }
 
 /* ---------- Landing setup: restore signup state ---------- */

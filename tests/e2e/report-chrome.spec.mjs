@@ -92,42 +92,37 @@ test('a step clip fills its band on a desktop instead of floating in it', async 
   expect(Math.abs(band.w - band.h * (video.w / video.h)), 'the band is wider than the clip it holds').toBeLessThanOrEqual(2);
 });
 
-/* The landing's rooms were once boxed by accident, by a retired picker's
-   rule sharing the class name, then on purpose as pastel cards (11-25). The
-   owner dropped those on 11-27 as reading generated: each room is a plain
-   group on the page, no fill and no box, told apart by its name. */
 for (const width of [390, 1280]) {
-  test(`at ${width} each landing room is a plain group, not a coloured card`, async ({ page }) => {
+  /* The tiles take their room's label colour (owner, 12-03, reversing the
+     plain groups of 11-27): every tile in a room shares one colour, and no
+     two rooms share one. */
+  test(`at ${width} each landing space tile wears its room's colour`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/index.html');
-    const rooms = await page.$$eval('#space-groups .space-group', (els) => els.map((el) => {
-      const cs = getComputedStyle(el);
-      return { room: el.dataset.room, border: cs.borderTopWidth, bg: cs.backgroundColor };
-    }));
-    expect(rooms.length).toBeGreaterThan(2);
-    for (const r of rooms) {
-      expect(r.room, 'a room group is not keyed by its room').toBeTruthy();
-      expect(r.border, `${r.room} is boxed again`).toBe('0px');
-      expect(r.bg, `${r.room} has a field colour again`).toBe('rgba(0, 0, 0, 0)');
+    const tiles = await page.$$eval('#space-groups .room-card', (els) => els.map((el) => ({ room: el.dataset.room, bg: getComputedStyle(el).backgroundColor })));
+    expect(tiles.length).toBeGreaterThan(8);
+    const byRoom = new Map();
+    for (const t of tiles) {
+      expect(t.bg, `a ${t.room} tile has no colour`).not.toBe('rgba(0, 0, 0, 0)');
+      if (byRoom.has(t.room)) expect(t.bg, `${t.room} tiles disagree on their colour`).toBe(byRoom.get(t.room));
+      byRoom.set(t.room, t.bg);
     }
+    expect(new Set(byRoom.values()).size, 'two rooms share a colour').toBe(byRoom.size);
   });
 }
 
-/* The hero caption is what says the photo is a professional's, not a TidyMap
-   result (11-27). The before print overlaps the after photo's corner by
-   design, and once covered the caption's first words, the ones that matter. */
+/* The hero caption is what says the after photo is a professional's, not a
+   TidyMap result (11-27). The before/after frame sits above it, tilted on a
+   desktop, and must never cover its words. */
 for (const width of [390, 1280]) {
-  test(`at ${width} the before print does not cover the hero caption`, async ({ page }) => {
+  test(`at ${width} the before/after frame does not cover the hero caption`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/index.html');
-    const cap = await page.locator('.hero-photo > figcaption').boundingBox();
-    const print = await page.locator('.hp-before').boundingBox();
-    // The caption's text box: a right-aligned line starts where its text does.
-    const textLeft = await page.locator('.hero-photo > figcaption').evaluate((el) => {
-      const r = document.createRange(); r.selectNodeContents(el);
-      return Math.min(...[...r.getClientRects()].map((c) => c.left));
-    });
-    const overlapsY = print.y < cap.y + cap.height && cap.y < print.y + print.height;
-    expect(overlapsY && textLeft < print.x + print.width, 'the before print covers the caption').toBe(false);
+    const cap = page.locator('.hero-photo > figcaption');
+    await expect(cap).toBeVisible();
+    await expect(cap).toContainText('not by TidyMap');
+    const capBox = await cap.boundingBox();
+    const frame = await page.locator('.xf-frame').boundingBox();
+    expect(frame.y + frame.height, 'the frame covers the caption').toBeLessThanOrEqual(capBox.y + 1);
   });
 }

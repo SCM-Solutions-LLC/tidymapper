@@ -3,13 +3,36 @@
 What is deployed, what is true of production, what is open, and why the code
 does the things that look arbitrary. Read it before changing anything.
 
-**Last refreshed: 2026-12-01, main at d5870f5 (after #248).** History (dated
+**Last refreshed: 2026-12-03 (landing redesign).** History (dated
 sessions, scorecard, closed items, and the full pre-trim text of every
 section condensed here) is in [`docs/handoff-archive.md`](handoff-archive.md).
 
 **Git wins.** This doc is refreshed per session, not per merge, so it can
 trail `main`. When it and `git log --oneline -20` disagree, git is right
 (CLAUDE.md). Re-derive specifics before acting on them (open item 8).
+
+## What the 2026-12-03 session changed
+
+- **Landing redesigned: "Label maker"** (owner request, overriding the item 6
+  freeze; `DESIGN.md` "The landing" section has the rules). The owner found
+  the beige landing boring and two recolours "very basic"; the gap was a
+  focal point and a voice, not hue. Sun-yellow hero with the pantry before
+  and after side by side in one frame and the sample plan's zones drawn on
+  the after; a scrolling label-tape strip; the spaces as room-coloured tiles
+  (room names kept as headings for screen readers); "What you get" on mint,
+  "Who's behind this" on sky, a coral signup card; green landing buttons;
+  Bricolage Grotesque 800 for the landing's headings (22KB, preloaded). The
+  app behind the buttons is unchanged. Motion stops under reduced motion.
+- **The hero's after photo is still a professional's, rights unconfirmed.**
+  It is temporary: replace both shots with a real TidyMap before and after
+  (item 6's friends) before launch, and keep them out of share images
+  (`assets/og.png` does not use them). The frame says "Before" and "After",
+  never "your plan", and `design.test.mjs` fails on "Your photo/plan".
+- **Guards rewritten**, not deleted: the hero frame and its labelled zones,
+  room-coloured tiles, AA contrast of every text colour on every block,
+  Bricolage held to the landing. `render-og.mjs` reads the h1 with its span
+  stripped. The phone before-shot weight test now runs at 2x (the pane is
+  about 130px wide, so a 3x phone rightly takes the 486px file).
 
 ## What the 2026-12-01 session changed
 

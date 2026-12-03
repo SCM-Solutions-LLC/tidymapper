@@ -13,8 +13,9 @@ const baseCss = readFileSync(new URL('../css/base.css', import.meta.url), 'utf8'
 const landing = html.slice(html.indexOf('id="screen-landing"'), html.indexOf('id="screen-space"'));
 
 test('hero leads with the practical promise', () => {
+  const h1 = (landing.match(/<h1>(.+?)<\/h1>/) || [])[1]?.replace(/<[^>]+>/g, '');
+  assert.equal(h1, 'Photograph the mess. Get a plan for every shelf.');
   for (const phrase of [
-    'Photograph the mess. Get a plan for every shelf.',
     'already own',
     'Plan my space',
     'View a sample plan',
@@ -23,8 +24,8 @@ test('hero leads with the practical promise', () => {
   }
 });
 
-test('no trendy display font or third-party font CDN', () => {
-  for (const bad of ['fonts.googleapis.com', 'Bricolage', 'Fraunces', 'DM Sans', 'IBM Plex']) {
+test('no third-party font CDN, and the one display face stays on the landing', () => {
+  for (const bad of ['fonts.googleapis.com', 'Fraunces', 'DM Sans', 'IBM Plex']) {
     assert.ok(!html.includes(bad), `font tell present in index.html: ${bad}`);
     assert.ok(!tokens.includes(bad), `font tell present in tokens.css: ${bad}`);
   }
@@ -37,6 +38,16 @@ test('no trendy display font or third-party font CDN', () => {
   assert.ok(html.includes('rel="preload" href="vendor/fonts/literata-latin-normal.woff2"'), 'Literata is not preloaded');
   assert.ok(!tokens.includes('@font-face{\n  font-family:"Bodoni'), 'a display serif is back');
   assert.ok(html.includes('rel="preload" href="vendor/fonts/archivo-latin-normal.woff2"'), 'Archivo is not preloaded');
+  /* Bricolage Grotesque (2026-12-03) is the landing's voice: one static 800
+     instance, self-hosted and preloaded, for the landing's headings only. The
+     app keeps Literata and Archivo, so no other stylesheet asks for it. */
+  assert.ok(tokens.includes('vendor/fonts/bricolage-grotesque-latin-800.woff2'), 'Bricolage is not self-hosted');
+  assert.ok(existsSync(new URL('../vendor/fonts/bricolage-grotesque-latin-800.woff2', import.meta.url)), 'the Bricolage file is missing');
+  assert.ok(html.includes('rel="preload" href="vendor/fonts/bricolage-grotesque-latin-800.woff2"'), 'Bricolage is not preloaded');
+  for (const f of ['base.css', 'components.css', 'screens.css', 'report.css', 'legal.css']) {
+    const css = readFileSync(new URL(`../css/${f}`, import.meta.url), 'utf8');
+    assert.ok(!css.includes('var(--display)') && !css.includes('Bricolage'), `${f} sets the landing's display face`);
+  }
 });
 
 test('Archivo is only ever asked for at the one width the shipped file has', () => {
@@ -87,24 +98,24 @@ test('signup asks plainly, with no exclusivity framing', () => {
   assert.ok(landing.includes('id="signup-email"'));
 });
 
-// The hero shows the change a plan makes, on a real pantry: the sample's
-// after photo with the plan's notes pinned to the shelves they describe, and
-// the same pantry before, as a smaller print. The notes are a real list, so a
-// screen reader hears them; the drawn Figure 1 this replaced (2026-11-24) was
-// a cupboard elevation the owner found read as generated.
-test('the hero is the sample pantry after its plan, with the plan\'s notes on it', () => {
+// The hero shows the change a plan makes (2026-12-03): the pantry before and
+// after side by side in one frame, with the sample plan's zones drawn on the
+// after photo as a labelled list, so a screen reader hears them. It replaced
+// the after photo with pen notes and a small before print, which buried the
+// transformation the page exists to sell.
+test('the hero shows the pantry before and after, with the plan\'s zones on it', () => {
   const hero = landing.slice(landing.indexOf('class="hero"'), landing.indexOf('id="spaces"'));
-  assert.ok(hero.includes('data-img="sample-after"'), 'the hero lost the after photo');
-  assert.ok(hero.includes('data-img="sample-before"'), 'the hero lost the before print');
-  assert.match(hero, /<ol class="hp-notes"[^>]*aria-label=/, 'the notes are not a labelled list');
-  assert.ok((hero.match(/<li style="--y:/g) || []).length >= 3, 'the photo carries too few notes to read as a plan');
-  assert.ok(!landing.includes('id="fig-el"'), 'Figure 1 is back beside the photo');
-  assert.match(landingCss, /\.hp-notes li\{[^}]*font-family:var\(--hand\)/, 'the notes are no longer in the pen');
-  // The photo is a professional organizer's, not a TidyMap result (owner,
-  // 11-27), so the caption must say so and never claim the plan made it.
+  assert.ok(hero.includes('class="xf-frame"'), 'the before and after left their shared frame');
+  assert.match(hero, /class="xf-pane xf-before">\s*<img data-img="sample-before"/, 'the before shot left the frame');
+  assert.match(hero, /class="xf-pane xf-after">\s*<img data-img="sample-after"/, 'the after photo left the frame');
+  assert.match(hero, /<ol class="xf-zones"[^>]*aria-label=/, 'the zones are not a labelled list');
+  assert.ok((hero.match(/<li style="--t:/g) || []).length >= 3, 'the photo carries too few zones to read as a plan');
+  // The after photo is a professional organizer's, not a TidyMap result
+  // (owner, 11-27), so the caption must say so and never claim the plan made it.
   const caption = (hero.match(/<figcaption>([^<]*)<\/figcaption>/) || [])[1] || '';
   assert.match(caption, /not by TidyMap/, 'the hero caption no longer says the photo is not a TidyMap result');
-  assert.ok(!/after its|sample pantry/i.test(caption), 'the hero caption claims the plan made this pantry');
+  assert.ok(!/after its|your plan/i.test(caption), 'the hero caption claims the plan made this pantry');
+  assert.ok(!/>\s*Your (photo|plan)\s*</.test(hero), 'the frame labels a professional\'s photo as the visitor\'s plan');
 });
 
 // The homepage sells the whole product, not the pantry it was first built
@@ -126,15 +137,15 @@ test('landing shows real evidence: sample-plan excerpt and the finished space', 
 });
 
 // A section about a finished plan showing a chaotic pantry argues against
-// itself. The before shot appears once, as the small print beside the hero's
-// after photo, never on its own and never in the sample-plan section.
-test('the before shot is only ever the small print beside the after', () => {
+// itself. The before shot appears once, in the hero's frame beside the after
+// photo, never on its own and never in the sample-plan section.
+test('the before shot only ever appears beside the after', () => {
   const sample = landing.slice(landing.indexOf('id="sample"'), landing.indexOf('id="about"'));
   // Counted per <img>, not per file name: its srcset names the file again
   // beside the smaller copy phones get.
   assert.ok(!/pantry-before(-\d+)?\.webp/.test(sample), 'the before shot is in the sample-plan section');
   assert.equal((landing.match(/<img[^>]*pantry-before(-\d+)?\.webp[^>]*>/g) || []).length, 1, 'the before shot appears more than once');
-  assert.match(landing, /<figure class="hp-before">\s*<img data-img="sample-before"/, 'the before shot left the hero print');
+  assert.match(landing, /<figure class="xf-pane xf-before">\s*<img data-img="sample-before"/, 'the before shot left the hero frame');
 });
 
 // A picture of text is not an explanation: app screenshots scaled down to fit
@@ -151,15 +162,55 @@ test('what-you-get explains with drawn panels, not shrunken screenshots', () => 
   assert.ok(!landing.includes('assets/product/wizard-household.png'), 'wizard screenshot re-inlined on the landing page');
 });
 
-// The landing lists the spaces as an index: the wizard's own buttons, each
-// with a small thumbnail of its drawing so the rows read apart (owner,
-// 11-25), and the space names set at a reading size so the list never
-// shrinks back to captions. Step 2 of the wizard keeps the full-size art.
-test('the spaces read as an index with thumbnails, not a gallery', () => {
-  assert.match(landingCss, /\.space-group \.room-card \.rc-img\{[^}]*width:64px/, 'the landing art grew back into a gallery, or vanished');
-  assert.match(landingCss, /\.space-group \.rc-label h3\{[^}]*font-size:var\(--fs-xl\)/, 'space names shrank below reading size');
+// The spaces are tiles coloured by room, like label-maker tape (owner,
+// 2026-12-03, reversing the plain index of 11-27). The room names stay real
+// headings for screen readers, each tile carries its room as a tag, and the
+// text on every tile is the ink, at a reading size.
+test('the spaces are tiles coloured by their room', () => {
+  for (const room of ['kitchen', 'bedroom', 'bath', 'garage']) {
+    assert.match(tokens, new RegExp(`--room-${room}:\\s*oklch\\(`), `no label colour for the ${room}`);
+  }
+  assert.match(landingCss, /\.space-group \.room-card\[data-room="garage"\]\{--c:var\(--room-garage\)\}/, 'tiles no longer take their room colour');
+  assert.match(landingCss, /\.space-room\{[^}]*clip-path:inset\(50%\)/, 'the room headings are hidden from screen readers, or shown twice');
+  assert.match(landingCss, /\.space-group \.rc-label h3\{[^}]*font-size:var\(--fs-lg\)/, 'space names shrank below reading size');
+  const landingJs = readFileSync(new URL('../js/screens/landing.js', import.meta.url), 'utf8');
+  assert.match(landingJs, /<h3 class="space-room">/, 'the room headings are gone');
+  assert.match(landingJs, /class="rc-tag" aria-hidden="true"/, 'the tile tag is read aloud on top of its heading');
   const componentsCss = readFileSync(new URL('../css/components.css', import.meta.url), 'utf8');
   assert.ok(!/(^|\})\s*\.room-card \.rc-img\{[^}]*display:none/.test(componentsCss), 'the wizard lost its card art');
+});
+
+/* Every colour block on the landing carries ink text, and green text sits
+   only on the sheet, the sun and the mint. Converted OKLCH to sRGB as the
+   plate test below does, then held to WCAG AA. */
+test('text on the landing\'s colour blocks clears AA', () => {
+  const lum = (L, C, H) => {
+    const a = C * Math.cos(H * Math.PI / 180), b = C * Math.sin(H * Math.PI / 180);
+    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+    const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+    const s = (L - 0.0894841775 * a - 1.2914855480 * b) ** 3;
+    const [r, g, bl] = [
+      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+      -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s,
+    ].map((x) => Math.min(1, Math.max(0, x)));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const tok = (name) => {
+    const t = new RegExp(`\\s--${name}:\\s*oklch\\(([\\d.]+) ([\\d.]+) ([\\d.]+)\\)`).exec(tokens);
+    assert.ok(t, `--${name} is not an oklch() token`);
+    return lum(+t[1], +t[2], +t[3]);
+  };
+  const ratio = (x, y) => (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  const ink = tok('ink-deep');
+  for (const bg of ['sun', 'sun-2', 'mint', 'mint-f', 'sky-band', 'coral', 'room-kitchen', 'room-bedroom', 'room-bath', 'room-garage', 'stock']) {
+    assert.ok(ratio(ink, tok(bg)) >= 4.5, `ink on --${bg} is under 4.5:1`);
+  }
+  for (const bg of ['stock', 'sun', 'mint', 'mint-f']) {
+    assert.ok(ratio(tok('brand'), tok(bg)) >= 4.5, `green on --${bg} is under 4.5:1`);
+  }
+  assert.ok(ratio(tok('brand'), tok('stock')) >= 4.5, 'button text on the green is under 4.5:1');
+  for (const z of ['zone-low', 'zone-top']) assert.ok(ratio(tok(z), tok('stock')) >= 4.5, `--${z} text on the sheet is under 4.5:1`);
 });
 
 // The rise-in once hid every landing section until it was scrolled to, so a
