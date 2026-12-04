@@ -167,8 +167,8 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
 <!-- ============================================================ 1. LANDING -->
 <section class="screen wide active" id="screen-landing">
 
-  <!-- Hero: the promise on the left; on the right a pantry a professional
-       organized (not a TidyMap result, and the caption says so), with notes
+  <!-- Hero: the promise on the left; on the right an AI illustration of an
+       organized pantry (not a TidyMap result, and the caption says so), with notes
        from the sample plan (js/demo-scenarios.js) on the shelves they
        describe and the same pantry before it, pinned underneath. -->
   <div class="hero" id="start">
@@ -183,16 +183,16 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     <figure class="hero-photo">
       <div class="hp-mat">
         <span class="hp-tape" aria-hidden="true"></span>
-        <img data-img="sample-after" src="assets/photos/ex-pantry-after.webp" width="542" height="715" alt="A professionally organized pantry: labeled jars and bins on every shelf, bulk stock up top, heavy items low" fetchpriority="high" onerror="this.closest('.hero').classList.add('no-photo')">
+        <img data-img="sample-after" src="assets/photos/ex-pantry-after.webp" width="768" height="1024" alt="Illustration of an organized reach-in pantry: baskets of bulk backups up top, colorful jars and fruit at eye level, heavy items low" fetchpriority="high" onerror="this.closest('.hero').classList.add('no-photo')">
         <ol class="hp-notes" aria-label="Notes from the plan">
           <li style="--y:13%">bulk + backups up top</li>
           <li style="--y:44%">daily: breakfast, coffee</li>
           <li style="--y:80%">heavy items low</li>
         </ol>
       </div>
-      <figcaption>Organized by a professional, not by TidyMap. Notes from our sample plan.</figcaption>
+      <figcaption>An AI illustration, not a TidyMap result. Notes from our sample plan.</figcaption>
       <figure class="hp-before">
-        <img data-img="sample-before" src="assets/photos/pantry-before.webp" srcset="assets/photos/pantry-before-340.webp 340w, assets/photos/pantry-before.webp 486w" sizes="(max-width: 480px) 100px, 162px" width="486" height="700" alt="The same pantry before: packets, foil trays and cans piled on every shelf" loading="lazy">
+        <img data-img="sample-before" src="assets/photos/pantry-before.webp" srcset="assets/photos/pantry-before-340.webp 340w, assets/photos/pantry-before.webp 486w" sizes="(max-width: 480px) 100px, 162px" width="486" height="648" alt="Illustration of the same pantry before: bags, boxes and cans piled on every shelf" loading="lazy">
         <figcaption>Before</figcaption>
       </figure>
     </figure>
@@ -220,7 +220,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
         </figcaption>
         <div class="wy-vis" data-photo aria-hidden="true">
           <!-- The eye-level shelf of the hero's after photo: the zone below, as it looks. -->
-          <div class="wy-photo"><img src="assets/photos/ex-pantry-after.webp" width="542" height="715" alt="" loading="lazy" onerror="this.parentNode.remove()"></div>
+          <div class="wy-photo"><img src="assets/photos/ex-pantry-after.webp" width="768" height="1024" alt="" loading="lazy" onerror="this.parentNode.remove()"></div>
           <div class="wy-rows">
             <div class="wy-zone">
               <span class="wy-zone-name">Eye level</span>
