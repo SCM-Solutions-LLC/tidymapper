@@ -100,10 +100,12 @@ test('the hero is the sample pantry after its plan, with the plan\'s notes on it
   assert.ok((hero.match(/<li style="--y:/g) || []).length >= 3, 'the photo carries too few notes to read as a plan');
   assert.ok(!landing.includes('id="fig-el"'), 'Figure 1 is back beside the photo');
   assert.match(landingCss, /\.hp-notes li\{[^}]*font-family:var\(--hand\)/, 'the notes are no longer in the pen');
-  // The photo is a professional organizer's, not a TidyMap result (owner,
-  // 11-27), so the caption must say so and never claim the plan made it.
+  // The picture is an AI illustration, not a TidyMap result (2026-12-04,
+  // replacing a professional organizer's photo whose rights were never
+  // confirmed), so the caption must say both and never claim the plan made it.
   const caption = (hero.match(/<figcaption>([^<]*)<\/figcaption>/) || [])[1] || '';
-  assert.match(caption, /not by TidyMap/, 'the hero caption no longer says the photo is not a TidyMap result');
+  assert.match(caption, /AI illustration/, 'the hero caption no longer says the picture is an AI illustration');
+  assert.match(caption, /not a TidyMap result/, 'the hero caption no longer says the picture is not a TidyMap result');
   assert.ok(!/after its|sample pantry/i.test(caption), 'the hero caption claims the plan made this pantry');
 });
 

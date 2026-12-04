@@ -329,10 +329,13 @@ The live work list; numbers are stable, full 10-13 text in the archive.
     overlapping: the sample capture is clean, other setups or camera angles
     may not be.
 
-27. **Hero photo rights (11-27).** The pantry before and after on the landing
-    is a professional organizer's, not a TidyMap result; the caption says so
-    and `data/images.json` marks both `unverified`. Get permission or replace
-    it with a real TidyMap before and after (item 6's friends are the source).
+27. **Hero photo rights (11-27, replaced 12-04).** The professional
+    organizer's before and after is gone: both files now hold an original AI
+    illustration (gpt-image-2, original prompt, no reference photo; the before
+    is an AI edit of the after), captioned "An AI illustration, not a TidyMap
+    result" and marked `ai-generated` in `data/images.json`. It is cleared for
+    share images. Still open: a real TidyMap before and after would be stronger
+    proof (item 6's friends are the source).
     `DESIGN.md` still names the trust line and the method list #248 removed
     (Color roles, Layout grids): fold into item 25.
 
