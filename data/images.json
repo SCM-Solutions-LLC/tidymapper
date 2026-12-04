@@ -4,11 +4,11 @@
   "images": {
     "sample-after": {
       "file": "assets/photos/ex-pantry-after.webp",
-      "alt": "Illustration of an organized reach-in pantry: baskets of bulk backups up top, jars at eye level, heavy items low",
+      "alt": "Illustration of an organized reach-in pantry: baskets of bulk backups up top, colorful jars and fruit at eye level, heavy items low",
       "license": {
         "type": "ai-generated",
         "owner": "SCM Solutions LLC",
-        "note": "Generated 2026-12-04 with OpenAI gpt-image-2 (through ElevenLabs) from an original text prompt; no reference photo was used. Replaces a professional organizer's photo whose rights were never confirmed. Labeled an AI illustration in the hero caption. Not a TidyMap result. Pure AI output may not be copyrightable, so others could reuse it; it carries no third-party claim."
+        "note": "Generated 2026-12-04 by the owner in their own ChatGPT account (OpenAI image model; OpenAI's terms assign the output to the user) from an original text prompt; no reference photo was used. Replaces a professional organizer's photo whose rights were never confirmed. Labeled an AI illustration in the hero caption. Not a TidyMap result. Pure AI output may not be copyrightable, so others could reuse it; it carries no third-party claim."
       },
       "status": "ready"
     },
@@ -18,7 +18,7 @@
       "license": {
         "type": "ai-generated",
         "owner": "SCM Solutions LLC",
-        "note": "An AI edit of sample-after (same model and date) into a cluttered version of the same pantry, so the pair reads as one space. Shown on the landing hero only as a small print beside the after photo."
+        "note": "An AI edit of sample-after in the same ChatGPT chat into a cluttered version of the same pantry, so the pair reads as one space. Shown on the landing hero only as a small print beside the after photo."
       },
       "status": "ready"
     },

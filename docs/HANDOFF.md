@@ -331,8 +331,10 @@ The live work list; numbers are stable, full 10-13 text in the archive.
 
 27. **Hero photo rights (11-27, replaced 12-04).** The professional
     organizer's before and after is gone: both files now hold an original AI
-    illustration (gpt-image-2, original prompt, no reference photo; the before
-    is an AI edit of the after), captioned "An AI illustration, not a TidyMap
+    illustration (made in the owner's ChatGPT account from an original prompt,
+    no reference photo; the before is an AI edit of the after; an earlier
+    ElevenLabs free-plan version was dropped because that plan has no
+    commercial license), captioned "An AI illustration, not a TidyMap
     result" and marked `ai-generated` in `data/images.json`. It is cleared for
     share images. Still open: a real TidyMap before and after would be stronger
     proof (item 6's friends are the source).
