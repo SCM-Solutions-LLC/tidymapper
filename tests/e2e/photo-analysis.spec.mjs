@@ -95,6 +95,33 @@ test('attaching photos actually sends them to the analysis backend', async ({ pa
   await expect(page.locator('#res-steps .task').first()).toContainText('Empty the shelf');
 });
 
+test('every photo the photos step accepts is sent for analysis', async ({ page }) => {
+  /* The photos step took six photos and the loading screen sent five, so the
+     sixth was silently ignored. Offer seven: the step keeps six, and all six
+     reach the backend. */
+  const calls = [];
+  await page.route('**/functions/v1/analyze-space', async (route) => {
+    calls.push(JSON.parse(route.request().postData() || '{}'));
+    await route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ plan: PLAN, model: 'test-model', requestId: 'test' }),
+    });
+  });
+
+  await driveToPhotos(page);
+  const buffer = readFileSync(PHOTO);
+  await page.setInputFiles('#photo-input', Array.from({ length: 7 }, (_, i) => (
+    { name: `shelf-${i + 1}.webp`, mimeType: 'image/webp', buffer }
+  )));
+  await expect(page.locator('#photo-tiles .wz-photo')).toHaveCount(6);
+
+  await finishWizard(page);
+  await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 40_000 });
+
+  expect(calls).toHaveLength(1);
+  expect(calls[0].images, 'each photo shown on the photos step is analyzed').toHaveLength(6);
+});
+
 test('the report credits the analysis once, and says what the plan is based on', async ({ page }) => {
   /* The masthead printed "Analyzed by Claude · Sonnet 4.6" in the byline and
      "Analyzed by Claude" again in the badge beside it: the same credit twice

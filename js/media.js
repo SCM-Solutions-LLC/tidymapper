@@ -86,6 +86,12 @@ const ENCODE_TIMEOUT_MS = 20000;
 export const ANALYSIS_MAX_EDGE = 1100;
 export const RENDER_MAX_EDGE = 1568;
 
+/* How many photos one analysis takes. The photos step caps uploads at this and
+   the loading screen sends this many, so a photo the user added is never
+   silently left out. It matches MAX_IMAGES in analyze-space, which rejects a
+   request with more, and the six key frames a video sends. */
+export const MAX_PHOTOS = 6;
+
 /**
  * @param {File|Blob} file
  * @param {{maxEdge?: number}} [opts]

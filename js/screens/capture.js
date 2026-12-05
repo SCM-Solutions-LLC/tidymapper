@@ -16,8 +16,7 @@ import { state } from '../state.js';
 import { toast, escapeHtml } from '../ui.js';
 import { backendConfigured } from '../config.js';
 import { assessImageFile, qualityLabel } from '../imageQuality.js';
-
-const MAX_PHOTOS = 6;
+import { MAX_PHOTOS } from '../media.js';
 
 /* Per-file quality verdicts, keyed by the File object so they survive reorder
    and removal. Advisory only: a flagged photo still uploads if the user keeps it. */
