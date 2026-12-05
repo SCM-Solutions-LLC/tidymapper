@@ -4,7 +4,7 @@ import { state, currentPlanInstance, planInstanceIsCurrent } from '../state.js';
 import { escapeHtml } from '../ui.js';
 import { backendConfigured } from '../config.js';
 import { analyzeSpace } from '../api.js';
-import { fileToScaledB64, extractVideoFrames, formatTime } from '../media.js';
+import { fileToScaledB64, extractVideoFrames, formatTime, MAX_PHOTOS } from '../media.js';
 import { normalizeAi, buildAnalysisContext } from '../plan.js';
 import { citeGoals } from '../personalize.js';
 import { go, getCurrentScreen } from '../router.js';
@@ -203,7 +203,7 @@ export function runLoading({ setupConfirmed=false, fallback=null }={}){
         // browser couldn't decode rejected the whole batch — before a single
         // request left the browser — so the user got the deterministic plan
         // and a bare "Analysis failed" with five perfectly good photos in hand.
-        const files=(state.uploadedFiles||[]).slice(0,5);
+        const files=(state.uploadedFiles||[]).slice(0,MAX_PHOTOS);
         const encoded = await Promise.all(files.map(f=>
           fileToScaledB64(f)
             .then(data=>({ media_type:'image/jpeg', data }))
@@ -214,7 +214,7 @@ export function runLoading({ setupConfirmed=false, fallback=null }={}){
           throw new Error('We could not read those photos. JPG or PNG versions usually work.');
         }
       }
-      const answer = await analyzeSpace(images.slice(0,6), buildAnalysisContext(),
+      const answer = await analyzeSpace(images.slice(0,MAX_PHOTOS), buildAnalysisContext(),
         controller ? { signal:controller.signal } : {});
       /* Checked before it is destructured, and checked for CONTENT rather than
          truthiness. A null body used to throw "Cannot destructure property
