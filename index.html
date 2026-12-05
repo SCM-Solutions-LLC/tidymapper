@@ -85,10 +85,11 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
   setTimeout(function(){document.documentElement.classList.remove('tw-pending')},2500);
 }
 </script>
-<!-- The two faces are swapped in on arrival (font-display:swap), so the sooner
+<!-- The faces are swapped in on arrival (font-display:swap), so the sooner
      they are requested the shorter the flash of the fallback. -->
 <link rel="preload" href="vendor/fonts/archivo-latin-normal.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="preload" href="vendor/fonts/literata-latin-normal.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="vendor/fonts/bricolage-grotesque-latin-800.woff2" as="font" type="font/woff2" crossorigin />
 <!-- critical-css:start -->
 <link rel="stylesheet" href="css/tokens.css" />
 <link rel="stylesheet" href="css/base.css" />
@@ -167,13 +168,15 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
 <!-- ============================================================ 1. LANDING -->
 <section class="screen wide active" id="screen-landing">
 
-  <!-- Hero: the promise on the left; on the right an AI illustration of an
-       organized pantry (not a TidyMap result, and the caption says so), with notes
-       from the sample plan (js/demo-scenarios.js) on the shelves they
-       describe and the same pantry before it, pinned underneath. -->
+  <!-- Hero: the promise on a sun-yellow block, and beside it the change a
+       plan makes: the pantry before, and organized, with the sample plan's
+       zones (js/demo-scenarios.js) drawn on the shelves they describe. Both
+       pictures are an AI illustration, not a TidyMap result, and the caption
+       says so. A real TidyMap before and after should replace them once one
+       exists (docs/HANDOFF.md item 6). -->
   <div class="hero" id="start">
     <div class="hero-copy">
-      <h1>Photograph the mess. Get a plan for every shelf.</h1>
+      <h1>Photograph the mess. Get a plan for <span class="hl">every shelf.</span></h1>
       <p class="hero-lede">Photograph a pantry, closet or garage as it is today. You get a shelf-by-shelf plan built around how your household uses it, starting with the containers you already own, and a 3D view of it you can turn and rearrange. About ten minutes of questions, free during early access, nothing to buy.</p>
       <div class="hero-actions">
         <button class="btn btn-primary" onclick="go('space')">Plan my space</button>
@@ -181,21 +184,33 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
       </div>
     </div>
     <figure class="hero-photo">
-      <div class="hp-mat">
-        <span class="hp-tape" aria-hidden="true"></span>
-        <img data-img="sample-after" src="assets/photos/ex-pantry-after.webp" width="768" height="1024" alt="Illustration of an organized reach-in pantry: baskets of bulk backups up top, colorful jars and fruit at eye level, heavy items low" fetchpriority="high" onerror="this.closest('.hero').classList.add('no-photo')">
-        <ol class="hp-notes" aria-label="Notes from the plan">
-          <li style="--y:13%">bulk + backups up top</li>
-          <li style="--y:44%">daily: breakfast, coffee</li>
-          <li style="--y:80%">heavy items low</li>
-        </ol>
+      <div class="xf-frame">
+        <figure class="xf-pane xf-before">
+          <img data-img="sample-before" src="assets/photos/pantry-before.webp" srcset="assets/photos/pantry-before-340.webp 340w, assets/photos/pantry-before.webp 486w" sizes="(max-width: 959px) 36vw, 210px" width="486" height="648" alt="Illustration of the same pantry before: bags, boxes and cans piled on every shelf">
+          <figcaption class="xf-tag">Before</figcaption>
+        </figure>
+        <div class="xf-pane xf-after">
+          <img data-img="sample-after" src="assets/photos/ex-pantry-after.webp" width="768" height="1024" alt="Illustration of the same pantry organized: baskets of bulk backups up top, colorful jars and fruit at eye level, heavy items low" fetchpriority="high" onerror="this.closest('.hero').classList.add('no-photo')">
+          <ol class="xf-zones" aria-label="Zones from the sample plan">
+            <li style="--t:2%;--h:22%;--z:var(--zone-top)"><span>Top shelf <b>backups</b></span></li>
+            <li style="--t:30%;--h:30%;--z:var(--zone-eye)"><span>Eye level <b>daily</b></span></li>
+            <li style="--t:66%;--h:32%;--z:var(--zone-low)"><span>Low <b>heavy things</b></span></li>
+          </ol>
+          <span class="xf-tag" aria-hidden="true">After</span>
+        </div>
+        <span class="xf-arrow" aria-hidden="true">&rarr;</span>
       </div>
-      <figcaption>An AI illustration, not a TidyMap result. Notes from our sample plan.</figcaption>
-      <figure class="hp-before">
-        <img data-img="sample-before" src="assets/photos/pantry-before.webp" srcset="assets/photos/pantry-before-340.webp 340w, assets/photos/pantry-before.webp 486w" sizes="(max-width: 480px) 100px, 162px" width="486" height="648" alt="Illustration of the same pantry before: bags, boxes and cans piled on every shelf" loading="lazy">
-        <figcaption>Before</figcaption>
-      </figure>
+      <figcaption>An AI illustration, not a TidyMap result. Zones from our sample plan.</figcaption>
     </figure>
+  </div>
+
+  <!-- The plan's own labels as a strip of label-maker tape. Decoration that
+       repeats copy found elsewhere, so it is hidden from screen readers; it
+       holds two copies of the run so it can scroll without a seam. -->
+  <div class="tape-strip" aria-hidden="true">
+    <div class="tape-run">
+      <span class="tape tape-kitchen">Pantry <b>eye level: breakfast</b></span><span class="tape tape-bedroom">Closet <b>shoes on the low rack</b></span><span class="tape tape-sun">Fridge <b>leftovers up front</b></span><span class="tape tape-bath">Vanity <b>meds up high</b></span><span class="tape tape-garage">Garage <b>heavy tools low</b></span><span class="tape tape-mint">Drawers <b>cutlery by the sink</b></span><span class="tape tape-bedroom">Linen <b>sets folded together</b></span><span class="tape tape-kitchen">Workbench <b>screws in clear bins</b></span><span class="tape tape-kitchen">Pantry <b>eye level: breakfast</b></span><span class="tape tape-bedroom">Closet <b>shoes on the low rack</b></span><span class="tape tape-sun">Fridge <b>leftovers up front</b></span><span class="tape tape-bath">Vanity <b>meds up high</b></span><span class="tape tape-garage">Garage <b>heavy tools low</b></span><span class="tape tape-mint">Drawers <b>cutlery by the sink</b></span><span class="tape tape-bedroom">Linen <b>sets folded together</b></span><span class="tape tape-kitchen">Workbench <b>screws in clear bins</b></span>
+    </div>
   </div>
 
   <!-- Every space TidyMap plans, rendered from the wizard's own data so the
@@ -209,7 +224,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
 
   <!-- Three pieces of a plan, drawn at a size you can read. App screenshots
        shrunk to fit were unreadable; the real thing is one click away. -->
-  <div class="home-sec" id="product">
+  <div class="home-sec home-band" id="product">
     <h2>What you get</h2>
     <p class="sec-sub">Three parts, in every plan, and <a class="home-link" href="#sample-3d">a 3D view</a> of it.</p>
     <div class="product-shots zigzag">
@@ -291,7 +306,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
   </div>
 
   <!-- Credibility -->
-  <div class="home-sec" id="about">
+  <div class="home-sec home-band" id="about">
     <h2>Who&rsquo;s behind this</h2>
     <div class="about-grid">
       <div class="about-lede">

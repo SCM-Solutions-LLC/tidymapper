@@ -126,14 +126,15 @@ test('three.js never loads on the landing page', async ({ page }) => {
   expect(urls.filter((u) => /\/vendor\/three\//.test(u)), 'three.js fetched before the 3D view was opened').toEqual([]);
 });
 
-/* The before shot is a print about 100px wide on a phone. The 486px file it
-   was cut from is 81KB; the 340px copy covers a 3x screen at that size. */
-test('a phone fetches the small copy of the before print, not the full file', async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+/* The before shot fills two fifths of the hero frame, about 130px wide on a
+   phone. The 486px file it was cut from is 81KB; the 340px copy covers a 2x
+   screen at that size. */
+test('a phone fetches the small copy of the before shot, not the full file', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const page = await context.newPage();
   const urls = await loadLanding(page);
-  await page.locator('.hp-before img').scrollIntoViewIfNeeded();
-  await expect.poll(() => page.locator('.hp-before img').evaluate((img) => /** @type {HTMLImageElement} */ (img).currentSrc)).toMatch(/pantry-before-340\.webp$/);
+  await page.locator('.xf-before img').scrollIntoViewIfNeeded();
+  await expect.poll(() => page.locator('.xf-before img').evaluate((img) => /** @type {HTMLImageElement} */ (img).currentSrc)).toMatch(/pantry-before-340\.webp$/);
   expect(urls.some((u) => /pantry-before\.webp$/.test(u)), 'the full-size before shot was downloaded on a phone').toBe(false);
   await context.close();
 });

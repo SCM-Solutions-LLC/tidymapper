@@ -12,14 +12,14 @@ import { execFileSync } from 'node:child_process';
 
 const root = new URL('../', import.meta.url);
 const index = readFileSync(new URL('index.html', root), 'utf8');
-const h1 = /<div class="hero-copy">\s*<h1>([^<]+)<\/h1>/.exec(index);
+const h1 = /<div class="hero-copy">\s*<h1>(.+?)<\/h1>/.exec(index);
 if (!h1) throw new Error('index.html: no hero h1 found');
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
 try {
   const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1, colorScheme: 'light' });
   await page.goto(new URL('scripts/og/og.html', root).href);
-  await page.evaluate((text) => { document.getElementById('headline').textContent = text; }, h1[1]);
+  await page.evaluate((text) => { document.getElementById('headline').textContent = text; }, h1[1].replace(/<[^>]+>/g, ''));
   await page.evaluate(() => document.fonts.ready);
   writeFileSync(new URL('assets/og.png', root), await page.screenshot({ type: 'png' }));
 } finally {

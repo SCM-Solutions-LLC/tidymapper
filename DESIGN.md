@@ -1,6 +1,6 @@
 ---
 name: TidyMap
-description: A shelf-by-shelf organization plan marked up like a professional organizer would: real photographs on warm paper, Literata for reading, an organizer's pen notes, ink buttons with soft corners, and olive as the one accent ink.
+description: A shelf-by-shelf organization plan marked up like a professional organizer would. The app is real photographs on warm paper, Literata for reading, an organizer's pen notes, ink buttons and olive as the one accent ink; the landing page is louder, a label maker's colour code on sun-yellow, mint and room-coloured blocks with a heavy Bricolage Grotesque for its headings.
 colors:
   paper: "oklch(0.951 0.013 82)"
   stock: "oklch(0.983 0.006 85)"
@@ -184,6 +184,21 @@ This replaced "The Warm Shelf" on 2026-11-24 (cream paper, terracotta buttons, p
 - Olive (`spot-ink`) for links, a phrase in a heading, check marks and numerals. Never a field larger than the faint `tint-2` / `sel-bg`.
 - Sage, butter and sky survive only as small marks that carry a word: a safety tag, a warning icon. Zones, callouts and notes are the plain sheet with a hairline.
 
+## The landing: "Label maker" (2026-12-03)
+
+The owner found the Marked-up Shelf landing boring, and two recolours of it still "very basic". What was missing was not hue but a focal point and a voice: the page never showed the change a plan makes (the before shot was a thumbnail under the after), and both faces were quiet. So the landing, and only the landing, now runs on a colour code where every hue means something, like an organizer's label maker. The app behind its buttons keeps everything else in this file.
+
+- **The hero is the transformation**, on a sun-yellow block (`sun`): the pantry before and after side by side in one dark frame, an arrow between them, and the sample plan's zones drawn on the after photo as coloured bands with label tags. The pictures are an AI illustration, not a TidyMap result, and the caption says so; replace them with a real TidyMap before and after when one exists. The frame says "Before" and "After", never "your plan".
+- **Green is "do this"** (`brand`, `brand-deep`): the landing's primary buttons (and the bar's button while the landing shows), links, the eye-level zone, ticks and progress. White on it is 6.8:1.
+- **One label colour per room** (`room-kitchen` amber, `room-bedroom` blue, `room-bath` teal, `room-garage` coral): the space tiles and the tape strip. Text on them is `ink-deep`, 8:1 or more.
+- **One colour per shelf zone** (`zone-eye` green, `zone-low` amber-brown, `zone-top` blue): the same everywhere the zones appear, in the hero, "What you get" and the sample plan, always beside the zone's name.
+- **Blocks, not boxes:** the hero on sun, "What you get" on `mint`, "Who's behind this" on `sky-band`, each running to the window's edges (`.home-band`); the signup is a `coral` card. Plan pieces on those blocks are stock sheets with 16px corners.
+- **Label tape:** a thin ink strip under the hero with the plan's own labels on room-coloured tape, scrolling slowly. It is decoration that repeats copy, so it is hidden from screen readers.
+- **Display face:** Bricolage Grotesque 800 (`--display`, one 22KB static instance, preloaded) for the landing's h1, h2s, product-shot titles and space names. Body text stays Literata; labels stay Archivo.
+- **Motion:** the headline types in, the zones land on the after photo one by one, the tape scrolls, tiles lift on hover, the plan's progress bars fill as their section rises. All of it stops under reduced motion.
+
+`tests/design.test.mjs` holds the contract: the frame and its labelled zone list, the honest caption, room-coloured tiles with real room headings, and AA contrast for every text colour on every block.
+
 ## Colors
 
 ### Paper and ink
@@ -222,10 +237,10 @@ The checklist clips are baked video (`remotion/`), coloured from `remotion/src/t
 **Character:** A book page with an organizer's notes on it. Headings are Literata at a book weight (400), so hierarchy comes from size and space, not bold; h3 and h4 take 600 to hold up at reading size. Archivo sets buttons, inputs, nav, labels, captions and data, where a serif would read as prose. Nothing is set in caps.
 
 ### Scale
-Every font-size is a token from `css/tokens.css`; `tests/type-scale.test.mjs` rejects any other. Eight set sizes: `--fs-2xs` 11px (the floor), `--fs-xs` 12, `--fs-sm` 13, `--fs-md` 14, `--fs-ui` 15, `--fs-body` 16, `--fs-lg` 18, `--fs-xl` 22. Six fluid ones for headings: `--fs-title`, `--fs-lede`, `--fs-chapter` `clamp(20px, 3vw, 24px)`, `--fs-section`, `--fs-page` `clamp(30px, 4.6vw, 44px)`, `--fs-display` `clamp(40px, 5vw, 62px)`.
+Every font-size is a token from `css/tokens.css`; `tests/type-scale.test.mjs` rejects any other. Eight set sizes: `--fs-2xs` 11px (the floor), `--fs-xs` 12, `--fs-sm` 13, `--fs-md` 14, `--fs-ui` 15, `--fs-body` 16, `--fs-lg` 18, `--fs-xl` 22. Six fluid ones for headings: `--fs-title`, `--fs-lede`, `--fs-chapter` `clamp(20px, 3vw, 24px)`, `--fs-section`, `--fs-page` `clamp(30px, 4.6vw, 44px)`, `--fs-display` `clamp(46px, 6vw, 80px)`.
 
 ### Hierarchy
-- **Display** (Literata 400, `--fs-display`, 1.06, -0.022em): the landing hero's h1 only, 14ch max, one plain sentence: no italic accent phrase (owner, 11-27).
+- **Display** (Bricolage Grotesque 800, `--fs-display`, 0.95, -0.035em): the landing hero's h1 only, 14ch max, one plain sentence with its last words in green; no italic accent phrase (owner, 11-27). The landing's h2s are Bricolage 800 at `--fs-page`.
 - **Headline** (Literata 400, `--fs-section`, 1.12): h2 section heads.
 - **Title** (Literata 600, `--fs-title`): h3. Landing space names and product-shot titles are Literata 400 at `--fs-xl`.
 - **Lede and body** (Literata 400, 1.6 to 1.65).
@@ -326,12 +341,13 @@ On the landing, the hero headline types in once per load, its letters arriving 4
 - **Do** keep focus rings 2px ink outlines and touch targets at 44px minimum.
 
 ### Don't:
-- **Don't** bring back cream with a terracotta accent, pastel-filled cards, or a grid of identical rounded cards.
-- **Don't** put a full-width dark band behind a landing section: tried 2026-11-26, the owner found it uninviting.
+- **Don't** bring back cream with a terracotta accent or washed-out pastel cards. The landing's room tiles are saturated label colours that mean a room; that is the one grid of tiles, and it is the landing's (owner, 12-03).
+- **Don't** take the landing back to beige paper and ink with the spaces as a grey list. The owner found it boring (12-02) and approved the label-maker landing (12-03); the quiet rules below are for the app.
+- **Don't** put a full-width dark band behind a landing section: tried 2026-11-26, the owner found it uninviting. The tape strip under the hero is a thin ink strip carrying colour, not a section's background; the colour blocks are light.
 - **Don't** tilt more than one thing on a screen, or add emoji, highlighter marks or stickers: warmth comes from the photographs and the pen, not decoration.
 - **Don't** set any text in caps, square off a button, or make a button a pill.
 - **Don't** use the pen for a paragraph, a control label or anything a reader must parse.
-- **Don't** add a gradient surface, a blur, or a fourth typeface.
+- **Don't** add a gradient surface, a blur, or a fifth typeface. Bricolage Grotesque is the fourth, and it stays on the landing's headings. The only gradient is the fade of a zone band over the hero's after photo.
 - **Don't** put a kicker or eyebrow above a heading.
 - **Don't** set an italic accent phrase in a heading, a row of check-marked claims under the buttons, or a numbered 1-2-3 method section: the owner found all three read as a generated landing (11-27).
-- **Don't** caption a photo as a TidyMap result unless a TidyMap plan produced it. The hero pantry is a professional's photo and says so.
+- **Don't** caption a photo as a TidyMap result unless a TidyMap plan produced it. The hero pantry is an AI illustration and says so.

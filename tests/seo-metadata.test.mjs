@@ -140,7 +140,7 @@ test('the landing description fits a result and the share image is described and
    someone re-renders the card and updates its alt. */
 test('the share card alt repeats the hero headline the card was drawn from', () => {
   const src = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  const h1 = /<div class="hero-copy">\s*<h1>([^<]+)<\/h1>/.exec(src)?.[1];
+  const h1 = /<div class="hero-copy">\s*<h1>(.+?)<\/h1>/.exec(src)?.[1]?.replace(/<[^>]+>/g, '');
   assert.ok(h1, 'render-og.mjs can no longer find the hero h1');
   const ogAlt = /<meta property="og:image:alt" content="([^"]+)"/.exec(src)[1];
   assert.ok(ogAlt.includes(h1), `og:image:alt does not repeat the hero headline "${h1}"`);
