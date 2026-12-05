@@ -4,21 +4,21 @@
   "images": {
     "sample-after": {
       "file": "assets/photos/ex-pantry-after.webp",
-      "alt": "A professionally organized pantry: labeled jars and bins on every shelf, snacks within reach, bulk stock up top",
+      "alt": "Illustration of an organized reach-in pantry: baskets of bulk backups up top, colorful jars and fruit at eye level, heavy items low",
       "license": {
-        "type": "unverified",
-        "owner": "unknown: a professional organizer's photo (a cropped watermark shows at the bottom edge)",
-        "note": "Not a TidyMap result (owner, 2026-11-27); the hero caption says so. Rights to ship it are unconfirmed: find the organizer and get permission, or replace it with a real TidyMap before and after."
+        "type": "ai-generated",
+        "owner": "SCM Solutions LLC",
+        "note": "Generated 2026-12-04 by the owner in their own ChatGPT account (OpenAI image model; OpenAI's terms assign the output to the user) from an original text prompt; no reference photo was used. Replaces a professional organizer's photo whose rights were never confirmed. Labeled an AI illustration in the hero caption. Not a TidyMap result. Pure AI output may not be copyrightable, so others could reuse it; it carries no third-party claim."
       },
       "status": "ready"
     },
     "sample-before": {
       "file": "assets/photos/pantry-before.webp",
-      "alt": "The same pantry before: packets, foil trays and cans piled on every shelf",
+      "alt": "Illustration of the same pantry before: bags, boxes and cans piled on every shelf",
       "license": {
-        "type": "unverified",
-        "owner": "unknown: the same source as sample-after",
-        "note": "The before shot of the same pantry as sample-after, from the same unverified source; shown on the landing hero only as a small print beside the after photo."
+        "type": "ai-generated",
+        "owner": "SCM Solutions LLC",
+        "note": "An AI edit of sample-after in the same ChatGPT chat into a cluttered version of the same pantry, so the pair reads as one space. Shown on the landing hero only as a small print beside the after photo."
       },
       "status": "ready"
     },
@@ -38,7 +38,7 @@
       "license": {
         "type": "first-party",
         "owner": "SCM Solutions LLC",
-        "note": "1200x630 share card rendered by scripts/render-og.mjs from scripts/og/og.html: the hero h1 beside the first-party 3D capture (product-hero-3d). Deliberately not the hero pantry photo, whose rights are unverified."
+        "note": "1200x630 share card rendered by scripts/render-og.mjs from scripts/og/og.html: the hero h1 beside the first-party 3D capture (product-hero-3d). It predates the AI hero illustration (2026-12-04), which is cleared to use here too."
       },
       "status": "ready"
     }

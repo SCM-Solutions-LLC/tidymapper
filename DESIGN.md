@@ -188,7 +188,7 @@ This replaced "The Warm Shelf" on 2026-11-24 (cream paper, terracotta buttons, p
 
 The owner found the Marked-up Shelf landing boring, and two recolours of it still "very basic". What was missing was not hue but a focal point and a voice: the page never showed the change a plan makes (the before shot was a thumbnail under the after), and both faces were quiet. So the landing, and only the landing, now runs on a colour code where every hue means something, like an organizer's label maker. The app behind its buttons keeps everything else in this file.
 
-- **The hero is the transformation**, on a sun-yellow block (`sun`): the pantry before and after side by side in one dark frame, an arrow between them, and the sample plan's zones drawn on the after photo as coloured bands with label tags. The after photo is a professional organizer's, not a TidyMap result, and is temporary until a real TidyMap before and after replaces it (`docs/HANDOFF.md` item 6). The frame says "Before" and "After", never "your plan".
+- **The hero is the transformation**, on a sun-yellow block (`sun`): the pantry before and after side by side in one dark frame, an arrow between them, and the sample plan's zones drawn on the after photo as coloured bands with label tags. The pictures are an AI illustration, not a TidyMap result, and the caption says so; replace them with a real TidyMap before and after when one exists. The frame says "Before" and "After", never "your plan".
 - **Green is "do this"** (`brand`, `brand-deep`): the landing's primary buttons (and the bar's button while the landing shows), links, the eye-level zone, ticks and progress. White on it is 6.8:1.
 - **One label colour per room** (`room-kitchen` amber, `room-bedroom` blue, `room-bath` teal, `room-garage` coral): the space tiles and the tape strip. Text on them is `ink-deep`, 8:1 or more.
 - **One colour per shelf zone** (`zone-eye` green, `zone-low` amber-brown, `zone-top` blue): the same everywhere the zones appear, in the hero, "What you get" and the sample plan, always beside the zone's name.
@@ -350,4 +350,4 @@ On the landing, the hero headline types in once per load, its letters arriving 4
 - **Don't** add a gradient surface, a blur, or a fifth typeface. Bricolage Grotesque is the fourth, and it stays on the landing's headings. The only gradient is the fade of a zone band over the hero's after photo.
 - **Don't** put a kicker or eyebrow above a heading.
 - **Don't** set an italic accent phrase in a heading, a row of check-marked claims under the buttons, or a numbered 1-2-3 method section: the owner found all three read as a generated landing (11-27).
-- **Don't** caption a photo as a TidyMap result unless a TidyMap plan produced it. The hero pantry is a professional's photo and says so.
+- **Don't** caption a photo as a TidyMap result unless a TidyMap plan produced it. The hero pantry is an AI illustration and says so.

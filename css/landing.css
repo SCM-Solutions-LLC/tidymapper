@@ -16,10 +16,14 @@
 .home-sec > h2{margin:0;color:var(--ink-deep);max-width:24ch;font-family:var(--display);font-weight:800;font-size:var(--fs-page);letter-spacing:-0.03em;line-height:1.05}
 .home-sec > .sec-sub{font-size:var(--fs-lg);line-height:1.6;color:var(--ink-3);margin:12px 0 0;max-width:58ch}
 
-/* A text button in a sentence. Padding makes it a 44px target; the negative
-   margins hand the space back, so the sentence is set as it was. */
+/* A text link in a sentence. Padding makes it a 44px target; the negative
+   margins hand the space back, so the sentence is set as it was. Inline, not
+   inline-block: an inline-block cannot break across lines, so a long link
+   jumped whole to the next line and left a gap at the end of the one before
+   (tester report, 2026-12-05). The ones in sentences are <a>, not <button>,
+   for the same reason: a button never wraps, whatever its display. */
 .home-link{
-  display:inline-block;background:none;border:none;padding:11px 3px;margin:-11px -3px;font:inherit;font-weight:600;
+  display:inline;background:none;border:none;padding:11px 3px;margin:-11px -3px;font:inherit;font-weight:600;
   color:var(--brand);cursor:pointer;
   text-decoration:underline;text-decoration-color:var(--brand);text-decoration-thickness:1px;text-underline-offset:3px;
 }

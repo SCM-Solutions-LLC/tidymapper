@@ -170,11 +170,10 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
 
   <!-- Hero: the promise on a sun-yellow block, and beside it the change a
        plan makes: the pantry before, and organized, with the sample plan's
-       zones drawn on the shelves they describe. The after photo is a
-       professional organizer's, not a TidyMap result, and the caption says so.
-       TEMPORARY: its rights are unconfirmed; replace both shots with a real
-       TidyMap before and after before launch (docs/HANDOFF.md item 6), and
-       keep them out of share images. -->
+       zones (js/demo-scenarios.js) drawn on the shelves they describe. Both
+       pictures are an AI illustration, not a TidyMap result, and the caption
+       says so. A real TidyMap before and after should replace them once one
+       exists (docs/HANDOFF.md item 6). -->
   <div class="hero" id="start">
     <div class="hero-copy">
       <h1>Photograph the mess. Get a plan for <span class="hl">every shelf.</span></h1>
@@ -187,11 +186,11 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     <figure class="hero-photo">
       <div class="xf-frame">
         <figure class="xf-pane xf-before">
-          <img data-img="sample-before" src="assets/photos/pantry-before.webp" srcset="assets/photos/pantry-before-340.webp 340w, assets/photos/pantry-before.webp 486w" sizes="(max-width: 959px) 36vw, 210px" width="486" height="700" alt="The same pantry before: packets, foil trays and cans piled on every shelf">
+          <img data-img="sample-before" src="assets/photos/pantry-before.webp" srcset="assets/photos/pantry-before-340.webp 340w, assets/photos/pantry-before.webp 486w" sizes="(max-width: 959px) 36vw, 210px" width="486" height="648" alt="Illustration of the same pantry before: bags, boxes and cans piled on every shelf">
           <figcaption class="xf-tag">Before</figcaption>
         </figure>
         <div class="xf-pane xf-after">
-          <img data-img="sample-after" src="assets/photos/ex-pantry-after.webp" width="542" height="715" alt="The same pantry organized: labeled jars and bins on every shelf, bulk stock up top, heavy items low" fetchpriority="high" onerror="this.closest('.hero').classList.add('no-photo')">
+          <img data-img="sample-after" src="assets/photos/ex-pantry-after.webp" width="768" height="1024" alt="Illustration of the same pantry organized: baskets of bulk backups up top, colorful jars and fruit at eye level, heavy items low" fetchpriority="high" onerror="this.closest('.hero').classList.add('no-photo')">
           <ol class="xf-zones" aria-label="Zones from the sample plan">
             <li style="--t:2%;--h:22%;--z:var(--zone-top)"><span>Top shelf <b>backups</b></span></li>
             <li style="--t:30%;--h:30%;--z:var(--zone-eye)"><span>Eye level <b>daily</b></span></li>
@@ -201,7 +200,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
         </div>
         <span class="xf-arrow" aria-hidden="true">&rarr;</span>
       </div>
-      <figcaption>Organized by a professional, not by TidyMap. Zones from our sample plan.</figcaption>
+      <figcaption>An AI illustration, not a TidyMap result. Zones from our sample plan.</figcaption>
     </figure>
   </div>
 
@@ -220,7 +219,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     <h2>Pick a space to start</h2>
     <p class="sec-sub">Ten spaces across four rooms. Tap one and the planner opens there.</p>
     <div class="space-groups" id="space-groups"></div>
-    <p class="space-foot">Each one is fitted to your setup, whether that is a cabinet, reach-in, walk-in, L-shaped run, drawer tower, vanity, fridge, utility shelving, or workbench, and to who has to reach it.</p>
+    <p class="space-foot">Then you pick the setup that looks like yours, from a reach-in pantry to a rolling tool chest. The plan is fitted to it, and to who has to reach it.</p>
   </div>
 
   <!-- Three pieces of a plan, drawn at a size you can read. App screenshots
@@ -236,7 +235,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
         </figcaption>
         <div class="wy-vis" data-photo aria-hidden="true">
           <!-- The eye-level shelf of the hero's after photo: the zone below, as it looks. -->
-          <div class="wy-photo"><img src="assets/photos/ex-pantry-after.webp" width="542" height="715" alt="" loading="lazy" onerror="this.parentNode.remove()"></div>
+          <div class="wy-photo"><img src="assets/photos/ex-pantry-after.webp" width="768" height="1024" alt="" loading="lazy" onerror="this.parentNode.remove()"></div>
           <div class="wy-rows">
             <div class="wy-zone">
               <span class="wy-zone-name">Eye level</span>
@@ -264,7 +263,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
       <figure class="product-shot">
         <figcaption>
           <h3>Optional purchases</h3>
-          <p>Sized to your shelves, only if you ask. The $0 plan works without them.<span id="affil-note" class="hide"> TidyMap may earn a commission on qualifying purchases made through retailer links. Prices stay the same for you.</span> <button class="home-link" onclick="openProducts()">Browse the product library</button></p>
+          <p>Sized to your shelves, only if you ask. The $0 plan works without them.<span id="affil-note" class="hide"> TidyMap may earn a commission on qualifying purchases made through retailer links. Prices stay the same for you.</span> <a class="home-link" href="#screen-products" onclick="openProducts();return false">Browse the product library</a></p>
         </figcaption>
         <div class="wy-vis" aria-hidden="true">
           <div class="wy-buy"><span class="wy-buy-art" data-art="clear-bin"></span><span class="wy-buy-name">4 &times; Clear bin<em>Fits a 14&Prime; shelf</em></span><span class="wy-buy-price">$52</span></div>
@@ -288,7 +287,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
           <div><dt>Lower shelf</dt><dd>Kid snacks and heavy items, so nobody climbs and nothing falls far.<span class="pen">heavy things first, 5 min</span></dd></div>
           <div><dt>Top shelf</dt><dd>Bulk overflow, paper goods and rarely used things.<span class="pen">backups go up, 10 min</span></dd></div>
         </dl>
-        <p class="story-foot">Nine steps, 45-90 minutes, $0 to start. <button class="home-link" onclick="runDemo()">Open the full sample plan</button></p>
+        <p class="story-foot">Nine steps, 45-90 minutes, $0 to start. <a class="home-link" href="#screen-results" onclick="runDemo();return false">Open the full sample plan</a></p>
       </div>
       <!-- The 3D view is a picture until it is asked for: three.js loads on
            the tap, never with the page (tests/e2e/landing-3d-showcase.spec.mjs).
@@ -321,7 +320,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
         </div>
         <div>
           <h3>Product suggestions</h3>
-          <p>They come from a hand-checked list of real retailer items, never invented ones, and they&rsquo;re chosen by what fits your shelves. <button class="home-link" onclick="openProducts()">See the whole list</button>.</p>
+          <p>They come from a hand-checked list of real retailer items, never invented ones, and they&rsquo;re chosen by what fits your shelves. <a class="home-link" href="#screen-products" onclick="openProducts();return false">See the whole list</a>.</p>
         </div>
       </div>
     </div>
@@ -338,7 +337,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
         <input type="email" id="signup-email" placeholder="Your email" autocomplete="email" spellcheck="false" aria-label="Email address" onkeydown="if(event.key==='Enter')requestInvite()">
         <button class="btn btn-primary" onclick="requestInvite()">Sign up</button>
       </div>
-      <p class="signup-done hide" id="signup-done">Thanks. We&rsquo;ll write to <strong data-invite-email></strong>.</p>
+      <p class="signup-done hide" id="signup-done">Thanks. We&rsquo;ll write to <strong data-invite-email>the address you gave</strong>.</p>
       <p class="signup-fine">A couple of emails a month at most. Unsubscribe any time.</p>
     </div>
   </div>

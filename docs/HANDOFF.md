@@ -23,8 +23,8 @@ trail `main`. When it and `git log --oneline -20` disagree, git is right
   "Who's behind this" on sky, a coral signup card; green landing buttons;
   Bricolage Grotesque 800 for the landing's headings (22KB, preloaded). The
   app behind the buttons is unchanged. Motion stops under reduced motion.
-- **The hero's after photo is still a professional's, rights unconfirmed.**
-  It is temporary: replace both shots with a real TidyMap before and after
+- **The hero pictures are #255's AI illustration**, so rights are settled.
+  Replace both shots with a real TidyMap before and after
   (item 6's friends) before launch, and keep them out of share images
   (`assets/og.png` does not use them). The frame says "Before" and "After",
   never "your plan", and `design.test.mjs` fails on "Your photo/plan".
@@ -352,10 +352,15 @@ The live work list; numbers are stable, full 10-13 text in the archive.
     overlapping: the sample capture is clean, other setups or camera angles
     may not be.
 
-27. **Hero photo rights (11-27).** The pantry before and after on the landing
-    is a professional organizer's, not a TidyMap result; the caption says so
-    and `data/images.json` marks both `unverified`. Get permission or replace
-    it with a real TidyMap before and after (item 6's friends are the source).
+27. **Hero photo rights (11-27, replaced 12-04).** The professional
+    organizer's before and after is gone: both files now hold an original AI
+    illustration (made in the owner's ChatGPT account from an original prompt,
+    no reference photo; the before is an AI edit of the after; an earlier
+    ElevenLabs free-plan version was dropped because that plan has no
+    commercial license), captioned "An AI illustration, not a TidyMap
+    result" and marked `ai-generated` in `data/images.json`. It is cleared for
+    share images. Still open: a real TidyMap before and after would be stronger
+    proof (item 6's friends are the source).
     `DESIGN.md` still names the trust line and the method list #248 removed
     (Color roles, Layout grids): fold into item 25.
 
