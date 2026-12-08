@@ -330,3 +330,9 @@
   .space-group .room-card{transition:none}
   .space-group .room-card:hover{translate:none}
 }
+
+/* ---------- Product library headings ----------
+   The library is a site page like this one (it keeps the marketing nav), so
+   its two heading levels speak in the landing's display face. The rest of
+   its styles are in components.css. */
+#screen-products .prod-mast h1,#screen-products .proom-head h2{font-family:var(--display)}

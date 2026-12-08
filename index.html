@@ -348,22 +348,51 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
 <section class="screen wide" id="screen-products">
   <div class="prod-mast">
     <h1>Products that help</h1>
-    <p class="sec-sub">Everything TidyMap can suggest, grouped by the space it belongs in. Every plan works at $0 without any of it. This is the shortcut for when you already know you want the bins.</p>
+    <p class="sec-sub">Everything TidyMap can suggest, sorted by room. Every plan works at $0 without any of it. This is the shortcut for when you already know you want the bins.</p>
   </div>
 
   <div class="prod-filters">
-    <div class="prod-filter">
-      <span class="prod-filter-label">Room</span>
-      <div class="chips" id="prod-room-filter"></div>
+    <div class="prod-search">
+      <label for="prod-search" class="sr-only">Search products</label>
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" id="prod-search" placeholder="Search products" autocomplete="off" spellcheck="false">
     </div>
     <div class="prod-filter">
-      <span class="prod-filter-label">Category</span>
-      <div class="chips" id="prod-type-filter"></div>
+      <span class="prod-filter-label" id="prod-room-label">Room</span>
+      <div class="chips" id="prod-room-filter" role="group" aria-labelledby="prod-room-label"></div>
+    </div>
+    <div class="prod-filter" hidden>
+      <span class="prod-filter-label" id="prod-space-label">Space</span>
+      <div class="chips" id="prod-space-filter" role="group" aria-labelledby="prod-space-label"></div>
+    </div>
+    <div class="prod-filter">
+      <span class="prod-filter-label" id="prod-type-label">Category</span>
+      <div class="chips" id="prod-type-filter" role="group" aria-labelledby="prod-type-label"></div>
     </div>
   </div>
 
+  <p class="prod-count" id="prod-count" role="status" aria-live="polite"></p>
   <p class="note" id="prod-asof"></p>
   <div id="prod-groups"></div>
+
+  <!-- The enlarged product picture (js/screens/products.js openZoom). -->
+  <dialog class="pzoom" id="prod-zoom" aria-labelledby="pzoom-title">
+    <div class="pzoom-bar">
+      <h2 id="pzoom-title"></h2>
+      <button type="button" class="pzoom-close" aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="pzoom-stage">
+      <img id="pzoom-img" alt="" width="720" height="450">
+      <span class="pc-illus pzoom-illus" aria-hidden="true">Illustration</span>
+    </div>
+    <div class="pzoom-foot">
+      <p id="pzoom-meta"></p>
+      <div class="pzoom-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="pzoom-toggle" aria-pressed="false">Zoom in</button>
+        <a class="btn btn-primary btn-sm" id="pzoom-link" target="_blank">View at the retailer</a>
+      </div>
+    </div>
+  </dialog>
 
   <div class="card pad prod-foot">
     <div>
