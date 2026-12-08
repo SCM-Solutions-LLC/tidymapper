@@ -15,7 +15,9 @@
    - IKEA:    no US affiliate program today, so links stay plain.
 
    Once any entry is filled in, the site automatically shows the
-   required FTC disclosure next to product links.
+   required FTC disclosure next to product links (with Amazon's own
+   sentence when Amazon is on) and marks paid links sponsored.
+   Launch order and programme rules: docs/affiliate-setup.md.
    ============================================================ */
 export const AFFILIATES = {
   'Amazon':              { param: 'tag', value: '' },
@@ -42,17 +44,30 @@ export function withAffiliate(url, retailer){
 }
 
 export function affiliatesConfigured(){
-  return Object.values(AFFILIATES).some(c => (c.param && c.value) || c.wrap);
+  return Object.keys(AFFILIATES).some(affiliateLive);
 }
 
 /* rel for an outbound retailer link. Once any program is live the links are
    paid placements, which search engines require be marked sponsored — and
    several programs' terms ask for the same. Plain links until then. */
 export function affiliateRel(retailer){
-  const cfg = AFFILIATES[retailer];
-  const paid = cfg && ((cfg.param && cfg.value) || cfg.wrap);
-  return paid ? 'noopener sponsored nofollow' : 'noopener';
+  return affiliateLive(retailer) ? 'noopener sponsored nofollow' : 'noopener';
 }
 
-export const AFFILIATE_DISCLOSURE =
-  'TidyMap may earn a commission on qualifying purchases made through these links. Prices stay the same for you.';
+/* Is this retailer's program switched on? */
+export function affiliateLive(retailer){
+  const cfg = AFFILIATES[retailer];
+  return !!(cfg && ((cfg.param && cfg.value) || cfg.wrap));
+}
+
+/* Amazon's Operating Agreement requires this exact sentence wherever its
+   links appear. Do not reword it. */
+export const AMAZON_ASSOCIATE_STATEMENT = 'As an Amazon Associate I earn from qualifying purchases.';
+
+/* The FTC disclosure shown beside product links. Empty while no program is
+   live, so an unconfigured site claims nothing it does not do. */
+export function affiliateDisclosure(){
+  if(!affiliatesConfigured()) return '';
+  const base = 'TidyMap may earn a commission on qualifying purchases made through these links. Prices stay the same for you.';
+  return affiliateLive('Amazon') ? `${base} ${AMAZON_ASSOCIATE_STATEMENT}` : base;
+}

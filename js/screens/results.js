@@ -7,7 +7,7 @@ import { areaFor, fmtFt, fmtIn, optionsForHousehold, SPACE_CFG, midSentence } fr
 import { planFromPhotos, planIsSample } from '../planProvenance.js';
 import { loadCatalog, catalogFailed, catalogProducts, matchProducts, selectionFor, reconcileSelection, fitBadge, searchLinks, priceAsOf, fmtChecked, TYPE_LABEL, packsFor, lineCost, packNote, ILLUSTRATION_NOTE, isIllustration } from '../catalog.js';
 import { productArt } from '../product-art.js';
-import { withAffiliate, affiliateRel, affiliatesConfigured, AFFILIATE_DISCLOSURE } from '../affiliates.js';
+import { withAffiliate, affiliateRel, affiliateDisclosure } from '../affiliates.js';
 import { backendConfigured } from '../config.js';
 import { renderAfter as renderAfterApi, renderAfterErrorMessage, analysisFailureCopy } from '../api.js';
 import { fileToScaledB64, RENDER_MAX_EDGE } from '../media.js';
@@ -777,9 +777,12 @@ export function renderShopping(){
   document.getElementById('res-shop-total').textContent=(total?'$'+Math.round(total):'$0')+(unpriced?'+':'');
   const asOf=priceAsOf();
   const note=document.getElementById('res-price-asof');
-  if(note) note.textContent=(asOf?`Prices approximate, checked ${fmtChecked(asOf)}. Links open the retailer's page.`:'')
-    +((state.shopping||[]).some(s=>isIllustration(s.img))?' '+ILLUSTRATION_NOTE:'')
-    +(affiliatesConfigured()?' '+AFFILIATE_DISCLOSURE:'');
+  // Disclosure first, so it reads as conspicuous rather than a footnote.
+  if(note) note.textContent=[
+    affiliateDisclosure(),
+    asOf?`Prices approximate, checked ${fmtChecked(asOf)}. Links open the retailer's page.`:'',
+    (state.shopping||[]).some(s=>isIllustration(s.img))?ILLUSTRATION_NOTE:'',
+  ].filter(Boolean).join(' ');
 }
 /* Practical, real tips matched to what each step asks the user to do */
 const TIP_RULES=[

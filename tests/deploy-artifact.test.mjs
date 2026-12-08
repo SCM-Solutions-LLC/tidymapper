@@ -27,7 +27,7 @@ test('the built site carries every page and asset directory a browser fetches, a
     for (const dir of ['assets', 'css', 'data', 'js', 'media', 'vendor']) {
       assert.ok(entries.has(dir), `${dir}/ is missing from the built site`);
     }
-    for (const html of ['index.html', '404.html', 'privacy.html', 'terms.html', 'security.html', 'cookies.html', 'accessibility.html']) {
+    for (const html of ['index.html', '404.html', 'privacy.html', 'terms.html', 'security.html', 'cookies.html', 'accessibility.html', 'affiliate-disclosure.html']) {
       assert.ok(entries.has(html), `${html} is missing from the built site`);
     }
     // Everything dev-only stays out: a contributor's node_modules, the test

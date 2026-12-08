@@ -387,7 +387,8 @@ Spotted 4 (5.5) vs 8 (4.6): 4.6 padded; inputs differed, 5.5's recall untested (
 ### Waiting on business input
 
 7. **Products.** Affiliate IDs in `js/affiliates.js` are empty, so all 31
-   products link plain, no disclosure. `available:false` entries need an
+   products link plain, no disclosure. Owner applies at go-live on the new
+   domain (2026-12-08); the order is in `docs/affiliate-setup.md`. `available:false` entries need an
    owner-checked replacement (`copco-basics-lazy-susan-9in`,
    `mdesign-open-front-bin-15in-2pk`, RISATORP, VARIERA, KUBBIS, Home Edit XL
    bin, Home Edit pantry labels). Want

@@ -6,7 +6,7 @@ import { loadResults } from '../planScreens.js';
 import { normalizeAi } from '../plan.js';
 import { submitInviteRequest } from '../db.js';
 import { submitFormErrorMessage } from '../api.js';
-import { affiliatesConfigured } from '../affiliates.js';
+import { affiliateDisclosure } from '../affiliates.js';
 import { hydrateImages } from '../images.js';
 import { ROOMS, AREAS, art } from '../wizard-data.js';
 import { productArt } from '../product-art.js';
@@ -265,7 +265,8 @@ export function initLanding(){
   }catch(e){}
 
   const affNote=document.getElementById('affil-note');
-  if(affNote && affiliatesConfigured()) affNote.classList.remove('hide');
+  const disclosure=affiliateDisclosure();
+  if(affNote && disclosure){ affNote.textContent=' '+disclosure; affNote.classList.remove('hide'); }
 
   // Drive keyed imagery from the manifest: fill ready photos, collapse the
   // slots whose art is still pending so no request 404s. Fire-and-forget;
