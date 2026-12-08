@@ -98,6 +98,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
 <link rel="stylesheet" href="css/screens.css" />
 <link rel="stylesheet" href="css/report.css" />
 <link rel="stylesheet" href="css/landing.css" />
+<link rel="stylesheet" href="css/app.css" />
 <script type="importmap">
 {
   "imports": {
@@ -377,25 +378,31 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
 <!-- Room and spot were two steps for a nine-item choice the homepage makes in
      one grid. One screen now, grouped by room; js/screens/wizard.js renderSpace. -->
 <section class="screen wizard" id="screen-space">
-  <div class="step-head"><span class="step-num">Step 1 of 11</span></div>
-  <h1>Which space needs sorting out?</h1>
-  <p class="wz-sub">Pick the one spot we'll plan first. Small wins stack up, and you can always come back for another. No account needed.</p>
+  <header class="app-band">
+    <div class="step-head"><span class="step-num">Step 1 of 11</span></div>
+    <h1>Which space needs sorting out?</h1>
+    <p class="wz-sub">Pick the one spot we'll plan first. Small wins stack up, and you can always come back for another. No account needed.</p>
+  </header>
   <div class="space-cards" id="space-cards"></div>
 </section>
 
 <!-- ============================================================ STEP 3 — SETUP -->
 <section class="screen wizard" id="screen-setup">
-  <div class="step-head"><span class="step-num">Step 2 of 11</span></div>
-  <h1>Which one looks like your pantry?</h1>
-  <p class="wz-sub">Go by the picture. This shapes your 3D layout and where each zone lands.</p>
+  <header class="app-band">
+    <div class="step-head"><span class="step-num">Step 2 of 11</span></div>
+    <h1>Which one looks like your pantry?</h1>
+    <p class="wz-sub">Go by the picture. This shapes your 3D layout and where each zone lands.</p>
+  </header>
   <div class="wz-setups" id="setup-cards"></div>
 </section>
 
 <!-- ============================================================ STEP 4 — MEASUREMENTS -->
 <section class="screen wizard" id="screen-measure">
-  <div class="step-head"><span class="step-num">Step 3 of 11</span></div>
-  <h1>How big is your pantry?</h1>
-  <p class="wz-sub">Close is plenty: drag the slider or type it in. This sizes your plan and the 3D preview.</p>
+  <header class="app-band">
+    <div class="step-head"><span class="step-num">Step 3 of 11</span></div>
+    <h1>How big is your pantry?</h1>
+    <p class="wz-sub">Close is plenty: drag the slider or type it in. This sizes your plan and the 3D preview.</p>
+  </header>
   <div class="wz-units" id="measure-units" role="group" aria-label="Measurement units"></div>
   <div class="wz-measures" id="measure-fields"></div>
   <p class="wz-measure-sum" id="measure-summary"></p>
@@ -403,13 +410,15 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
 
 <!-- ============================================================ STEP 5 — PHOTOS -->
 <section class="screen wizard" id="screen-capture">
-  <div class="step-head"><span class="step-num">Step 4 of 11</span></div>
-  <h1>Add a few honest photos</h1>
-  <!-- The landing page promises plans built from photos, so a visitor with none
-       to hand reasonably expects to be blocked here. Continue simply moved on
-       and said nothing, and the plan that followed was noticeably more generic.
-       Say what happens either way. -->
-  <p class="wz-sub">Mid-week mess and all. That's exactly what helps. A wide shot plus a couple of close-ups is perfect.</p>
+  <header class="app-band">
+    <div class="step-head"><span class="step-num">Step 4 of 11</span></div>
+    <h1>Add a few honest photos</h1>
+    <!-- The landing page promises plans built from photos, so a visitor with none
+         to hand reasonably expects to be blocked here. Continue simply moved on
+         and said nothing, and the plan that followed was noticeably more generic.
+         Say what happens either way. -->
+    <p class="wz-sub">Mid-week mess and all. That's exactly what helps. A wide shot plus a couple of close-ups is perfect.</p>
+  </header>
   <p class="wz-sub small">Photos are optional. Without them we build the plan from your measurements and answers, which works. It just won't describe what's actually on your shelves.</p>
   <div class="wz-photos" id="photo-tiles"></div>
   <input type="file" id="photo-input" accept="image/*" multiple class="hide">
@@ -435,9 +444,11 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
 
 <!-- ============================================================ STEP 6 — HOUSEHOLD -->
 <section class="screen wizard" id="screen-household">
-  <div class="step-head"><span class="step-num">Step 5 of 11</span></div>
-  <h1>Who uses this space?</h1>
-  <p class="wz-sub">This decides what goes within easy reach and what gets tucked up high or behind a latch.</p>
+  <header class="app-band">
+    <div class="step-head"><span class="step-num">Step 5 of 11</span></div>
+    <h1>Who uses this space?</h1>
+    <p class="wz-sub">This decides what goes within easy reach and what gets tucked up high or behind a latch.</p>
+  </header>
   <div class="wz-people" id="people-rows"></div>
   <div class="wz-kid-ages hide" id="kid-ages-block">
     <p class="wk-h">How old are the kids? <span class="muted">(pick any)</span></p>
@@ -475,9 +486,11 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
 
 <!-- ============================================================ STEP 7 — CONTENTS -->
 <section class="screen wizard" id="screen-contents">
-  <div class="step-head"><span class="step-num">Step 6 of 11</span></div>
-  <h1>What's kept in here?</h1>
-  <p class="wz-sub">Tap everything that lives in this space. We'll group them into zones that make sense together.</p>
+  <header class="app-band">
+    <div class="step-head"><span class="step-num">Step 6 of 11</span></div>
+    <h1>What's kept in here?</h1>
+    <p class="wz-sub">Tap everything that lives in this space. We'll group them into zones that make sense together.</p>
+  </header>
   <p class="wz-prefilled hide" id="contents-detected">
     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-11"/></svg>
     Pre-filled from your photos. Tap to fix anything
@@ -487,47 +500,57 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
 
 <!-- ============================================================ STEP 8 — GOALS -->
 <section class="screen wizard" id="screen-goals">
-  <div class="step-head"><span class="step-num">Step 7 of 11</span></div>
-  <h1>What bugs you most about it?</h1>
-  <p class="wz-sub">Be honest. The plan leans hardest on whatever you pick here.</p>
+  <header class="app-band">
+    <div class="step-head"><span class="step-num">Step 7 of 11</span></div>
+    <h1>What bugs you most about it?</h1>
+    <p class="wz-sub">Be honest. The plan leans hardest on whatever you pick here.</p>
+  </header>
   <div class="wz-goals" id="goal-list"></div>
 </section>
 
 <!-- ============================================================ STEP 9 — STYLE -->
 <section class="screen wizard" id="screen-style">
-  <div class="step-head"><span class="step-num">Step 8 of 11</span></div>
-  <h1>How do you like things kept?</h1>
-  <p class="wz-sub">Pick as many as feel like you. Together they set the tone of your plan.</p>
+  <header class="app-band">
+    <div class="step-head"><span class="step-num">Step 8 of 11</span></div>
+    <h1>How do you like things kept?</h1>
+    <p class="wz-sub">Pick as many as feel like you. Together they set the tone of your plan.</p>
+  </header>
   <div class="wz-styles" id="style-cards"></div>
 </section>
 
 <!-- ============================================================ STEP 10 — EFFORT -->
 <section class="screen wizard" id="screen-effort">
-  <div class="step-head"><span class="step-num">Step 9 of 11</span></div>
-  <h1>How big a project is this?</h1>
-  <p class="wz-sub">We'll size the steps to the time you actually have.</p>
+  <header class="app-band">
+    <div class="step-head"><span class="step-num">Step 9 of 11</span></div>
+    <h1>How big a project is this?</h1>
+    <p class="wz-sub">We'll size the steps to the time you actually have.</p>
+  </header>
   <div class="wz-efforts" id="effort-cards"></div>
 </section>
 
 <!-- ============================================================ STEP 11 — SHOPPING -->
 <section class="screen wizard" id="screen-shopping">
-  <div class="step-head"><span class="step-num">Step 10 of 11</span></div>
-  <h1>New containers, or work with what you have?</h1>
-  <p class="wz-sub">Either way the plan works. Product ideas are always optional and clearly marked.</p>
+  <header class="app-band">
+    <div class="step-head"><span class="step-num">Step 10 of 11</span></div>
+    <h1>New containers, or work with what you have?</h1>
+    <p class="wz-sub">Either way the plan works. Product ideas are always optional and clearly marked.</p>
+  </header>
   <div class="wz-shops" id="shopping-cards"></div>
 </section>
 
 <!-- ============================================================ STEP 12 — REVIEW -->
 <section class="screen wizard" id="screen-review">
-  <div class="step-head"><span class="step-num">Step 11 of 11</span></div>
-  <h1>Here's what we heard</h1>
-  <p class="wz-sub">Change anything that's off, then build your plan.</p>
+  <header class="app-band">
+    <div class="step-head"><span class="step-num">Step 11 of 11</span></div>
+    <h1>Here's what we heard</h1>
+    <p class="wz-sub">Change anything that's off, then build your plan.</p>
+  </header>
   <div class="wz-review" id="review-rows"></div>
 </section>
 
 <!-- ============================================================ LOADING -->
 <section class="screen" id="screen-loading">
-  <div style="text-align:center;padding:18px 0">
+  <div class="app-band app-band-center">
     <h1 id="load-title">Putting your plan together</h1>
     <p class="muted small" id="load-sub">Placing zones, sorting by reach, and keeping the little ones in mind.</p>
   </div>
@@ -543,7 +566,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
 
 <!-- ============================================================ 8. RESULTS REPORT -->
 <section class="screen wide report" id="screen-results">
-  <header class="report-mast plan-hero">
+  <header class="report-mast plan-hero app-band">
     <div class="plan-hero-copy">
       <h1 id="res-title">The pantry, with a place for everything</h1>
       <div class="report-byline">
@@ -782,8 +805,10 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
 
 <!-- ============================================================ 9. CUSTOMIZE -->
 <section class="screen" id="screen-customize">
-  <h1>Adjust your plan</h1>
-  <p class="muted small" style="margin-top:6px">Pick a change and we&rsquo;ll revise the plan.</p>
+  <header class="app-band">
+    <h1>Adjust your plan</h1>
+    <p class="muted small" style="margin-top:6px">Pick a change and we&rsquo;ll revise the plan.</p>
+  </header>
   <div class="grid grid-2" id="customize-opts" style="margin-top:18px"></div>
   <div id="customize-result" class="hide" style="margin-top:20px"></div>
   <!-- Someone who opens Adjust and changes their mind had no way out: the only
@@ -793,7 +818,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
 
 <!-- ============================================================ 10. SAVE / SHARE -->
 <section class="screen" id="screen-save">
-  <div style="text-align:center;padding:10px 0 0">
+  <div class="app-band app-band-center">
     <h1>Your plan is ready</h1>
     <p class="muted small" style="max-width:34ch;margin:8px auto 0">Save it, share it with the household, or start organizing your next space.</p>
   </div>
@@ -1009,7 +1034,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
 
 <!-- ============================================================ DASHBOARD -->
 <section class="screen wide" id="screen-dashboard">
-  <header class="report-mast" style="border-bottom-width:1px">
+  <header class="report-mast app-band">
     <h1>Your spaces</h1>
     <p class="dash-count" id="dash-count"></p>
     <div class="report-byline"><span id="dash-email"></span><span class="sep">&middot;</span><button type="button" class="byline-btn" onclick="dashSignOut()">Sign out</button></div>
@@ -1019,7 +1044,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
 
 <!-- ============================================================ DONE -->
 <section class="screen" id="screen-done">
-  <div style="text-align:center;padding:40px 0">
+  <div class="app-band app-band-center">
     <h1>Thank you</h1>
     <p class="muted" style="max-width:36ch;margin:10px auto 0">Your feedback tells us if a real plan beats a pretty picture. That&rsquo;s what we&rsquo;re here to find out.</p>
     <div style="display:flex;gap:11px;justify-content:center;flex-wrap:wrap;margin-top:26px">

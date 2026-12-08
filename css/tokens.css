@@ -230,7 +230,7 @@
      something: green is "do this" (buttons, links, the plan's eye level),
      one label colour per room, one per shelf zone. Text on every field is
      the ink (8:1 or more); green text clears 4.8:1 on the mint and the sun.
-     The app behind the buttons keeps the quiet paper and ink above. */
+     Since 2026-12-08 the app screens wear them too (css/app.css). */
   --brand:      oklch(0.44 0.12 158);  /* bottle green: white on it 6.8:1 */
   --brand-deep: oklch(0.35 0.10 158);  /* pressed / hover, and its ledge */
   --sun:        oklch(0.90 0.14 92);   /* the hero block */

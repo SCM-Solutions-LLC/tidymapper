@@ -245,6 +245,7 @@ function renderSpace(){
   ROOMS.forEach(room => {
     const group = document.createElement('div');
     group.className = 'wiz-space-group';
+    group.dataset.room = room.id;
     const heading = document.createElement('h2');
     heading.className = 'wiz-space-room';
     heading.textContent = room.label;

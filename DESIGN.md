@@ -186,7 +186,7 @@ This replaced "The Warm Shelf" on 2026-11-24 (cream paper, terracotta buttons, p
 
 ## The landing: "Label maker" (2026-12-03)
 
-The owner found the Marked-up Shelf landing boring, and two recolours of it still "very basic". What was missing was not hue but a focal point and a voice: the page never showed the change a plan makes (the before shot was a thumbnail under the after), and both faces were quiet. So the landing, and only the landing, now runs on a colour code where every hue means something, like an organizer's label maker. The app behind its buttons keeps everything else in this file.
+The owner found the Marked-up Shelf landing boring, and two recolours of it still "very basic". What was missing was not hue but a focal point and a voice: the page never showed the change a plan makes (the before shot was a thumbnail under the after), and both faces were quiet. So the landing now runs on a colour code where every hue means something, like an organizer's label maker. Since 2026-12-08 the app screens carry it too (next section).
 
 - **The hero is the transformation**, on a sun-yellow block (`sun`): the pantry before and after side by side in one dark frame, an arrow between them, and the sample plan's zones drawn on the after photo as coloured bands with label tags. The pictures are an AI illustration, not a TidyMap result, and the caption says so; replace them with a real TidyMap before and after when one exists. The frame says "Before" and "After", never "your plan".
 - **Green is "do this"** (`brand`, `brand-deep`): the landing's primary buttons (and the bar's button while the landing shows), links, the eye-level zone, ticks and progress. White on it is 6.8:1.
@@ -196,6 +196,17 @@ The owner found the Marked-up Shelf landing boring, and two recolours of it stil
 - **Label tape:** a thin ink strip under the hero with the plan's own labels on room-coloured tape, scrolling slowly. It is decoration that repeats copy, so it is hidden from screen readers.
 - **Display face:** Bricolage Grotesque 800 (`--display`, one 22KB static instance, preloaded) for the landing's h1, h2s, product-shot titles and space names. Body text stays Literata; labels stay Archivo.
 - **Motion:** the headline types in, the zones land on the after photo one by one, the tape scrolls, tiles lift on hover, the plan's progress bars fill as their section rises. All of it stops under reduced motion.
+
+## The app in the landing's colours (2026-12-08)
+
+The owner signed in and pressed "Plan my space" and found the bright landing gave way to plain beige: blank saved-space covers and a planner with nothing of the landing in it. Every app screen now carries the same colour code, in `css/app.css` (the only stylesheet besides `landing.css` that uses `--display`):
+
+- **A band at the top of each screen**, running to the window's edges like the hero: sun yellow on step 1 and "Your spaces", the room's colour from step 2 on and on the report, customize, save and done screens. `js/router.js` sets `body[data-room]` from the space being planned. The heading is Bricolage 800; text on the band is `ink-deep`.
+- **Green is "do this" everywhere**: every `.btn-primary`, the progress rail, the chosen chip (on mint).
+- **Step 1 is the landing's gallery, grouped**: one four-column grid (two on a phone) with Kitchen's four in one row, Bedroom and Bathroom & hall sharing the next, Garage last; each room headed by a label in its colour, each card in its room's colour with the drawing on a white inset. Chosen is a heavy ink frame and a tick.
+- **Setup cards** wear the room's colour; **saved spaces** are room-coloured cards showing the space's drawing, covered by its photo when one was saved.
+
+`tests/e2e/app-colour.spec.mjs` holds this contract.
 
 `tests/design.test.mjs` holds the contract: the frame and its labelled zone list, the honest caption, room-coloured tiles with real room headings, and AA contrast for every text colour on every block.
 

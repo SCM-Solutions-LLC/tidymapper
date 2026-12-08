@@ -39,8 +39,9 @@ test('no third-party font CDN, and the one display face stays on the landing', (
   assert.ok(!tokens.includes('@font-face{\n  font-family:"Bodoni'), 'a display serif is back');
   assert.ok(html.includes('rel="preload" href="vendor/fonts/archivo-latin-normal.woff2"'), 'Archivo is not preloaded');
   /* Bricolage Grotesque (2026-12-03) is the landing's voice: one static 800
-     instance, self-hosted and preloaded, for the landing's headings only. The
-     app keeps Literata and Archivo, so no other stylesheet asks for it. */
+     instance, self-hosted and preloaded, for the landing's headings. Since
+     2026-12-08 the app screens' headings use it too, from css/app.css alone,
+     so none of the older stylesheets asks for it. */
   assert.ok(tokens.includes('vendor/fonts/bricolage-grotesque-latin-800.woff2'), 'Bricolage is not self-hosted');
   assert.ok(existsSync(new URL('../vendor/fonts/bricolage-grotesque-latin-800.woff2', import.meta.url)), 'the Bricolage file is missing');
   assert.ok(html.includes('rel="preload" href="vendor/fonts/bricolage-grotesque-latin-800.woff2"'), 'Bricolage is not preloaded');
