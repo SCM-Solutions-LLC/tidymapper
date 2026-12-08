@@ -37,8 +37,10 @@ test('every setup keeps its zone labels inside a phone-width frame, at rest and 
         const facing = !n.userData.faceNormal || n.userData.faceNormal.dot(dir) < -0.12;
         const left = n.position.clone().addScaledVector(right, -n.scale.x / 2).project(cam).x;
         const rightEdge = n.position.clone().addScaledVector(right, n.scale.x / 2).project(cam).x;
+        const depth = -n.position.clone().applyMatrix4(cam.matrixWorldInverse).z;
         labels.push({
           text: n.userData.labelText, visible: n.visible, facing,
+          px: n.scale.y / (2 * depth * Math.tan(cam.fov * Math.PI / 360)) * h,
           left: +left.toFixed(3), right: +rightEdge.toFixed(3),
           ratio: n.scale.y / n.userData.baseScale.y,
         });
@@ -84,15 +86,12 @@ test('every setup keeps its zone labels inside a phone-width frame, at rest and 
       if (l.facing && !l.visible) hidden.push(`${at}: "${l.text}"`);
       if (l.visible && (l.left < -1 || l.right > 1)) clipped.push(`${at}: "${l.text}" spans ${l.left} to ${l.right}`);
     }
-    /* The distance rule scales every label alike and never below 0.55
-       (scene.js), so a label under either that floor or the size the rest
-       share was shrunk to fit, and has to be using the width it was shrunk
-       for. */
-    const shown = labels.filter((l) => l.visible);
-    const shared = Math.max(...shown.map((l) => l.ratio));
-    for (const l of shown) {
-      if ((l.ratio < shared - 1e-6 || l.ratio < 0.55 - 1e-6) && l.right - l.left < 1.85) {
-        shrunk.push(`${at}: "${l.text}" at ${l.ratio.toFixed(2)} of its size, ${(l.right - l.left).toFixed(2)} wide`);
+    /* Every shown label holds a 25px pill on screen (scene.js LABEL_MIN_PX,
+       12px type; QA 12-08 found 6px on a phone), so one under it was shrunk
+       to fit the frame, and has to be using the width it was shrunk for. */
+    for (const l of labels.filter((x) => x.visible)) {
+      if (l.px < 24.5 && l.right - l.left < 1.85) {
+        shrunk.push(`${at}: "${l.text}" ${l.px.toFixed(1)}px tall, ${(l.right - l.left).toFixed(2)} wide`);
       }
     }
   }
