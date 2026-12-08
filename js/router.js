@@ -210,9 +210,11 @@ export function go(id, opts={}){
   if(id==='viewer3d' && popping && from!=='viewer3d') import('./screens/viewer3d.js').then(m=>m.openViewer3d());
   if(id==='customize') loadCustomize().then(m=>{ if(current==='customize') m.buildCustomize(); },
     ()=>toast('Could not load these options. Check your connection and try again.'));
-  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active','entering'));
   const el=document.getElementById('screen-'+id);
+  // the rise plays on a change of screen, never on the page's first paint
   el.classList.add('active');
+  if(id!==from) el.classList.add('entering');
   current=id;
   // the appbar shows site navigation on the landing page and
   // workflow controls (Start over, My spaces) everywhere else

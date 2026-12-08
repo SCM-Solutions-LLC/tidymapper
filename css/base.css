@@ -209,7 +209,12 @@ main{padding:0 var(--pad,18px)}
    while wizard steps stay at a comfortable reading width. */
 .screen{display:none;padding:26px 0 120px;max-width:var(--maxw);margin:0 auto}
 .screen.wide{max-width:1100px}
-.screen.active{display:block;animation:rise .4s var(--ease)}
+.screen.active{display:block}
+/* Only a screen the visitor moves to rises in (js/router.js go). The landing
+   page at first paint is just there: fading it in from opacity 0 held its
+   largest paint back until the boot scripts ran, which put Lighthouse's
+   simulated LCP at 6.6s and the Performance score in the 50s (QA, 12-08). */
+.screen.active.entering{animation:rise .4s var(--ease)}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 
 .step-label{
