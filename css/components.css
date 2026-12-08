@@ -1262,3 +1262,13 @@ body[data-flow="1"] .site-footer{display:none}
 .v3d-add-row select{width:100%;min-width:0;padding:6px 8px;border:1px solid var(--line);
   border-radius:var(--radius-sm);background:var(--surface);color:var(--ink);font:inherit;font-size:var(--fs-sm)}
 
+/* On a phone a single line cut the zone names off at the right edge and
+   ellipsized the ones it kept ("Backup paper go…", QA 12-08), so there the
+   chips wrap and show their names whole. A mode switch can add a line here;
+   readable names matter more than a fixed height at this width. */
+@media (max-width:599px){
+  .cab-row{flex-wrap:wrap;overflow:visible}
+  .cab-item{flex:0 1 auto}
+  .cab-item .nm{max-width:none;white-space:normal;overflow:visible}
+  .ba .after .cab .cab-shelf{height:auto;min-height:56px;overflow:visible}
+}

@@ -122,6 +122,12 @@ export function dimsFtNums(){
   const n = (v, fb) => { const x = parseFloat(v); return Number.isFinite(x) && x > 0 ? x : fb; };
   return { w: n(f.w, dd.w), h: n(f.h, dd.h), d: n(f.d, dd.d) };
 }
+function dimsAreDefault(){
+  const dd = SETUP_DIMS[state.setup];
+  if(!dd) return false;
+  const n = dimsFtNums();
+  return n.w === dd.w && n.h === dd.h && n.d === dd.d;
+}
 function syncDims(){
   const n = dimsFtNums();
   state.dims = {
@@ -836,7 +842,9 @@ function renderReviewSummary(){
        together, and two rows read as two questions the wizard never asked. */
     ['Space', state.spaceTouched ? `${area.label} · ${room.label}` : dflt(`${area.label} · ${room.label}`), 'space'],
     ['Setup', state.setupLabel, 'setup'],
-    ['Measurements', measureSummary(state.setup, dimsFtNums(), isMetric()), 'measure'],
+    /* The setup's starting size is ours until it is changed, the same as the
+       household count below (QA, 12-08: Review marked no untouched size). */
+    ['Measurements', dimsAreDefault() ? dflt(measureSummary(state.setup, dimsFtNums(), isMetric())) : measureSummary(state.setup, dimsFtNums(), isMetric()), 'measure'],
     ['Photos', plural(state.uploadedFiles.length, 'photo'), 'capture'],
     /* Two adults is the wizard's starting count, not something anyone said,
        and this row presented it as heard. Same treatment as Effort below. */
