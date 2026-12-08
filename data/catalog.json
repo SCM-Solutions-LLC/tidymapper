@@ -51,17 +51,18 @@
     {
       "id": "mdesign-open-front-bin-xl-2pk",
       "type": "clear-bin",
-      "name": "mDesign Extra Large Stackable Open Front Storage Bin, 8.5\" Wide, 2 Pack, Clear",
+      "name": "mDesign Ligne Stackable Open Front Storage Bin, 7.5\" x 7.5\" x 6.25\", 2 Pack, Clear",
       "brand": "mDesign",
-      "dims_in": { "w": 8.5, "h": 7.25, "d": 8.5 },
+      "dims_in": { "w": 7.5, "h": 6.25, "d": 7.5 },
       "price_usd": 24.99,
       "pack": 2,
       "retailer": "Amazon",
-      "url": "https://www.amazon.com/mDesign-Household-Stackable-Organizer-Bathrooms/dp/B01CF5D6M6",
+      "url": "https://www.amazon.com/dp/B01K5K74ZI",
       "tags": ["clear", "stackable", "open-front", "2-pack", "pantry", "kids"],
       "dimsVerified": "cross-referenced",
       "img": "assets/products/mdesign-open-front-bin-xl-2pk.webp", "img_kind": "illustrative",
-      "checked": "2026-07",
+      "checked": "2026-12-08",
+      "note": "The old B01CF5D6M6 link redirected to this Ligne bin (7.5 x 7.5 x 6.25 in) by 2026-12-06; the 8.5 in bin it named has no live listing.",
       "available": true
     },
     {
@@ -226,14 +227,14 @@
       "type": "can-riser",
       "name": "Simple Trending Can Rack Organizer, Stackable Can Storage Dispenser, 36 Cans, White",
       "brand": "Simple Trending",
-      "dims_in": { "w": 17.375, "h": 13.75, "d": 13.0 },
+      "dims_in": { "w": 11.6, "h": 13.5, "d": 14.75 },
       "price_usd": 24.99,
       "retailer": "Amazon",
       "url": "https://www.amazon.com/Simple-Trending-Organizer-Stackable-Dispenser/dp/B07RWCQWN1",
       "tags": ["3-tier", "stackable", "adjustable-dividers", "metal", "pantry"],
       "dimsVerified": "cross-referenced",
       "img": "assets/products/simple-trending-can-rack-36-white.webp", "img_kind": "illustrative",
-      "checked": "2026-07",
+      "checked": "2026-12-06",
       "available": true
     },
     {
@@ -406,7 +407,7 @@
     {
       "id": "home-it-mop-broom-holder-5-slot",
       "type": "hook-rack",
-      "name": "HOME IT Broom and Mop Holder Wall Mount, 5 Slots and 6 Hooks, Off-White",
+      "name": "HOME IT Broom and Mop Holder Wall Mount, 5 Slots and 4 Hooks, Off-White",
       "brand": "Home-It",
       "dims_in": { "w": 15.5, "h": 2.75, "d": 2.5 },
       "price_usd": 11.99,
@@ -457,14 +458,15 @@
       "name": "Safety 1st Adhesive Magnetic Lock System, 8 Locks and 2 Keys, White",
       "brand": "Safety 1st",
       "dims_in": { "w": 5.6, "h": 11.3, "d": 1.8 },
-      "price_usd": 24.99,
+      "price_usd": 40.00,
       "pack": 8,
       "retailer": "Walmart",
       "url": "https://www.walmart.com/ip/Safety-1st-Adhesive-Magnetic-Lock-System-8-Locks-and-2-Keys-White-Toddler/586894580",
       "tags": ["kid-safe", "magnetic", "adhesive-mount", "no-drill", "cabinet", "package-dims"],
       "dimsVerified": "cross-referenced",
       "img": "assets/products/safety-1st-adhesive-magnetic-lock-8-locks-2-keys.webp", "img_kind": "illustrative",
-      "checked": "2026-07",
+      "checked": "2026-12-08",
+      "note": "In stock new on 2026-12-08 only from a marketplace seller at $40; the Out of stock line on the page is the open-box option.",
       "available": true
     },
     {
@@ -480,8 +482,9 @@
       "tags": ["kid-safe", "dual-action", "flexible-strap", "adhesive-mount", "cabinet", "appliance", "package-dims"],
       "dimsVerified": "cross-referenced",
       "img": "assets/products/munchkin-xtraguard-dual-action-latches-2pk.webp", "img_kind": "illustrative",
-      "checked": "2026-07",
-      "available": true
+      "checked": "2026-12-08",
+      "available": false,
+      "note": "Walmart said this item is out of stock on 2026-12-08 (QA tester report, confirmed by hand); Target does not carry it."
     }
   ]
 }
