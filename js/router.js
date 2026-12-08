@@ -238,9 +238,7 @@ export function go(id, opts={}){
       stepEl.style.display='inline';
     } else {
       stepEl.style.display='none';
-      // Also clear the text: `.step-counter:not(:empty) ~ .restart` hides
-      // "Start over" whenever the counter holds anything, so stale "Step 11
-      // of 11" text kept the button hidden for the rest of the session.
+      // Also clear the text, so a stale "Step 11 of 11" never lingers.
       stepEl.textContent='';
     }
   }
@@ -271,7 +269,9 @@ export function go(id, opts={}){
   // landing page's photo promise is enforced: photos were only ever held in
   // memory for the analysis, and they're dropped here.
   if(id==='done' && !getSession()) clearGuestMedia();
-  if(!getSession()) persistGuestDraft();
+  /* Signed in too: their answers have no other home until a plan exists, and
+     a reload mid-wizard lost them all (QA, 2026-12). */
+  persistGuestDraft();
   if(!popping) syncHistory(id, from, opts.replace);
   if(id!=='landing'){
     const heading=el.querySelector('h1,h2');
@@ -322,7 +322,10 @@ export function updateGate(){
   btn.disabled=!ok;
 }
 
-export function restart({ ask=true }={}){
+/* `to` is where the fresh start lands. Start over goes home; "Start another
+   space" means the planner, and sending it home made the tester start it a
+   second time from the landing page. */
+export function restart({ ask=true, to='landing' }={}){
   const hasProgress = current!=='landing' && (state.ai || state.uploadedFiles.length || WIZARD_STEPS.indexOf(current)>0);
   if(ask && hasProgress && !confirm('Start over? Your current answers will be cleared.')) return;
   /* Every wizard answer, from one list (js/state.js) — including the "did they
@@ -345,5 +348,5 @@ export function restart({ ask=true }={}){
      stop resolving to a screen; the current entry is replaced rather than
      pushed so Start over does not also grow the stack. */
   generation++;
-  go('landing', { replace:true });
+  go(to, { replace:true });
 }

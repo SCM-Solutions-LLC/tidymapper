@@ -167,7 +167,9 @@ body[data-screen="results"] .appbar .restart{display:none}
   display:none;font-family:var(--sans);font-stretch:var(--label-stretch);font-size:var(--fs-sm);font-weight:700;
   letter-spacing:var(--tracking-label);text-transform:none;color:var(--spot-ink);flex:none;
 }
-.step-counter:not(:empty) ~ .restart{display:none}
+/* Start over used to hide whenever the step counter showed, which is every
+   planner step: the one place it is for was the one place it never appeared
+   (QA, 2026-12). Both now share the row. */
 /* wizard screens surface their step number in the appbar; the in-page
    .step-head stays in the DOM as the router's source for it (see go()) */
 .viewer3d-only{display:none !important}

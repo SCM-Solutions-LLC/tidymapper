@@ -376,10 +376,11 @@ export function finishLoading(aiPromise, isCurrent=()=>true, run={ result:null }
       return;
     }
     if(result.error){
-      /* Most of api.js's messages already end "Showing the demo plan
-         instead."; the ones that do not (a rate limit says how long to wait)
-         get it appended as a sentence of its own. */
-      const tail = /demo plan/i.test(result.error) ? '' : ' Showing the demo plan instead.';
+      /* api.js says what went wrong; this says what happens next. It used to
+         say "Showing the demo plan instead", which a tester read as the plan
+         failing while a full plan opened a moment later. The plan that opens
+         is built from their answers, so that is what it says. */
+      const tail = ' Your photos were not analyzed, so your plan is built from your answers.';
       document.getElementById('load-sub').innerHTML =
         '<span style="color:var(--danger-ink)">'+escapeHtml(result.error)+tail+'</span>';
       if(fin){ fin.classList.remove('doing'); fin.classList.add('err'); }

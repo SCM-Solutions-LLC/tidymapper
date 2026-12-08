@@ -452,9 +452,9 @@ export function setUnits(u){
 
 export function isMetric(){ return state.units === 'metric'; }
 
-/* ---------- Guest persistence ----------
-   Signed-out visitors keep their last plan in localStorage so a reload
-   doesn't lose it. Media can't survive a reload (File objects), so only
+/* ---------- Draft persistence ----------
+   Every visitor keeps their last plan and answers in localStorage so a reload
+   doesn't lose it (signed-in visitors too, since 2026-12; sign-out clears it). Media can't survive a reload (File objects), so only
    serializable state is stored. */
 const DRAFT_KEY='tidymap_draft_v2';
 
@@ -479,6 +479,9 @@ export function persistGuestDraft(){
       ai:state.ai, planMeta:state.planMeta,
       stepDone:state.stepDone||[], upgradeChecked:state.upgradeChecked||null,
       shopping:state.shopping, arrangement:state.arrangement,
+      /* Signed in, the saved space this plan lives in: a reload reopens the
+         row rather than this copy (js/startup.js). Sign-out drops the draft. */
+      spaceId:state.activeSpaceId||null,
     }));
   }catch(_){ /* storage full/blocked — losing the draft is acceptable */ }
 }
@@ -496,7 +499,11 @@ export function restoreGuestDraft(){
     state.ai=d.ai||null; state.planMeta=d.planMeta||null;
     state.stepDone=d.stepDone||[]; state.upgradeChecked=d.upgradeChecked||null;
     state.shopping=d.shopping||null; state.arrangement=d.arrangement||null;
-    return { restored:true, planReady: !!d.planReady, lostMedia: !!d.hadMedia };
+    /* Pointed at its row straight away. Left null while startup fetched the
+       row, a session event in that wait saw a plan with no row and saved it
+       again: a second copy in My spaces on every reload. */
+    state.activeSpaceId=d.spaceId||null;
+    return { restored:true, planReady: !!d.planReady, lostMedia: !!d.hadMedia, spaceId: d.spaceId||null };
   }catch(_){ return false; }
 }
 
