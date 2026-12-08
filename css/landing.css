@@ -3,8 +3,8 @@
    "Label maker" (2026-12-03): colour blocks that each mean something.
    The promise on sun yellow beside the change a plan makes, a strip of
    label tape, one label colour per room, the plan on a mint block, and a
-   heavy display face for the headings. The app behind the buttons keeps
-   the quiet paper and ink. Colour tokens live in tokens.css.
+   heavy display face for the headings. The app screens share the colour
+   code (css/app.css). Colour tokens live in tokens.css.
    ============================================================ */
 
 /* A block of colour that runs to both edges of the window from inside the

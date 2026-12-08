@@ -8,6 +8,7 @@ import { buildDashboard } from './screens/dashboard.js';
 import { buildFeedback } from './screens/feedback.js';
 import { setArea, renderWizardScreen, wizardContextString, stepNumFor, WIZARD_STEPS } from './screens/wizard.js';
 import { closeAuth } from './screens/account.js';
+import { roomFor } from './wizard-data.js';
 
 /* ============================================================
    Flow / routing — the design-contract 11-step wizard:
@@ -223,6 +224,10 @@ export function go(id, opts={}){
   // nav and CTA in the appbar, where flow and report screens show workflow
   // controls instead.
   document.body.dataset.site=SITE_SCREENS.has(id)?'1':'';
+  /* The room's label colour (css/app.css): the planner, the report and its
+     screens wear the colour of the space being planned, the way the
+     landing's gallery tags it. */
+  document.body.dataset.room=roomFor(state.space).id;
   /* Every screen change, not only the ones that leave the site pages: the
      product library is itself a site page, and the menu that opened it stayed
      on screen over its heading. A menu is spent by the tap that uses it. */

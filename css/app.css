@@ -1,0 +1,127 @@
+/* ============================================================
+   TidyMap — the app behind the buttons, in the landing's colours.
+   Saawan, 2026-12-08: signing in or pressing "Plan my space" dropped
+   visitors from the bright landing into plain beige screens. Every app
+   screen now opens on a colour band, the planner and report wear the
+   colour of the room being planned (the same label colours as the
+   landing's gallery), buttons are the landing's bottle green, and
+   headings use its display face. Text on every colour is the deep ink,
+   8:1 or more; tokens live in tokens.css.
+   ============================================================ */
+
+/* The room being planned, set on <body> by js/router.js go(). */
+body{--room-c:var(--sun)}
+body[data-room="kitchen"]{--room-c:var(--room-kitchen)}
+body[data-room="bedroom"]{--room-c:var(--room-bedroom)}
+body[data-room="bath"]{--room-c:var(--room-bath)}
+body[data-room="garage"]{--room-c:var(--room-garage)}
+
+/* ---------- The band at the top of each app screen ----------
+   Full-bleed from inside the centred column, the way the landing's hero is:
+   a spread shadow paints the sides and the clip keeps it to the band. */
+.app-band{
+  --band:var(--room-c);
+  position:relative;
+  background:var(--band);box-shadow:0 0 0 100vmax var(--band);clip-path:inset(0 -100vmax);
+  margin:-26px 0 30px;padding:clamp(28px,5vh,52px) 0 clamp(26px,4vh,40px);
+  color:var(--ink-deep);
+}
+/* Before a space is chosen, and on the account's own list, the band is the
+   landing hero's yellow. */
+#screen-space .app-band,#screen-dashboard .app-band{--band:var(--sun)}
+.app-band-center{text-align:center}
+.app-band h1,#screen-viewer3d > h1,#screen-feedback h1{
+  font-family:var(--display);font-weight:800;letter-spacing:-0.03em;line-height:1.02;color:var(--ink-deep);
+}
+.app-band .wz-sub{margin-bottom:0;color:var(--ink-deep)}
+.app-band :is(.muted,.small,.dash-count,.report-byline,.report-byline *,p){color:var(--ink-deep)}
+.app-band .byline-btn{color:var(--ink-deep)}
+/* The report's masthead rule is the band's edge now. */
+.report-mast.app-band{border-bottom:none}
+
+/* ---------- Buttons: the landing's green, with its ledge ---------- */
+.btn-primary{
+  background:var(--brand);border-color:var(--brand);color:var(--stock);
+  box-shadow:0 2px 0 var(--brand-deep),0 10px 20px -12px oklch(0.35 0.1 158 / .7);
+}
+.btn-primary:hover,.btn-primary:active{background:var(--brand-deep);border-color:var(--brand-deep)}
+.btn-primary:disabled,.btn-primary[aria-disabled="true"]{box-shadow:none}
+/* The planner's progress rail under the bar. */
+#rail{background:var(--brand)}
+
+/* ---------- Step 1: every space, grouped by room ----------
+   One grid of four columns (two on a phone). Kitchen's four cards fill a
+   row; Bedroom and Bathroom & hall share the next; Garage takes the last.
+   Every card is the same width as on the landing, so no room sits alone in
+   the middle of a row. Each room is headed by a label in its colour. */
+#space-cards{display:grid;gap:30px 16px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#space-cards .wiz-space-group{margin:0;grid-column:1/-1;min-width:0}
+#space-cards .wiz-space-group .room-cards{display:grid;gap:16px;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:700px){
+  #space-cards{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #space-cards .wiz-space-group{grid-column:span 2}
+  #space-cards .wiz-space-group[data-room="kitchen"]{grid-column:1/-1}
+  #space-cards .wiz-space-group[data-room="kitchen"] .room-cards{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+#space-cards .wiz-space-room{
+  display:inline-block;margin:0 0 12px;padding:5px 12px;border:none;border-radius:6px;
+  font-family:var(--display);font-weight:800;font-size:var(--fs-lg);letter-spacing:-0.02em;line-height:1.2;
+  color:var(--ink-deep);background:var(--c,var(--room-kitchen));box-shadow:0 1px 2px oklch(0 0 0 / .15);
+}
+
+/* The room's colour, on the heading and on its cards. */
+[data-room="kitchen"]{--c:var(--room-kitchen)}
+[data-room="bedroom"]{--c:var(--room-bedroom)}
+[data-room="bath"]{--c:var(--room-bath)}
+[data-room="garage"]{--c:var(--room-garage)}
+body[data-room]{--c:initial}
+
+#space-cards .room-card{
+  max-width:none;width:100%;border:none;border-radius:14px;background:var(--c);
+  box-shadow:0 2px 0 oklch(0 0 0 / .08);
+}
+#space-cards .room-card .rc-img{margin:12px 12px 0;border:none;border-radius:10px;background:var(--stock)}
+#space-cards .room-card .rc-label{padding:12px 14px 16px}
+#space-cards .room-card .rc-label h3{font-family:var(--display);font-weight:800;letter-spacing:-0.02em;color:var(--ink-deep)}
+#space-cards .room-card .rc-label p{font-size:var(--fs-sm);line-height:1.4;color:var(--ink-deep)}
+#space-cards .room-card:hover{box-shadow:0 14px 26px -14px oklch(0 0 0 / .4)}
+#space-cards .room-card:focus-visible{outline:3px solid var(--ink-deep);outline-offset:3px}
+/* Chosen: a heavy ink frame and the tick, so the choice reads on any colour. */
+#space-cards .room-card.sel{box-shadow:inset 0 0 0 3px var(--ink-deep),0 2px 0 oklch(0 0 0 / .08)}
+#space-cards .room-card .rc-check{background:var(--ink-deep);top:18px;right:18px}
+
+/* ---------- The planner's other cards and choices ---------- */
+.wz-setup{background:var(--room-c);border-color:transparent}
+.wz-setup .ws-img{background:var(--stock);border-color:transparent}
+.wz-setup :is(h3,p,strong,span){color:var(--ink-deep)}
+.wz-setup:hover{border-color:var(--ink-deep)}
+.wz-setup.sel{background:var(--room-c);border-color:var(--ink-deep);box-shadow:inset 0 0 0 2px var(--ink-deep)}
+.wz-setup:focus-visible{outline:3px solid var(--ink-deep)}
+.wizard .chip.sel{background:var(--mint);border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand);color:var(--ink-deep)}
+.wizard .chip.sel::before{border-color:var(--brand-deep)}
+
+/* ---------- Your spaces ----------
+   Each card's cover is its room's colour with the space drawn on a white
+   inset, like the landing's gallery; a saved photo covers the drawing. */
+.dash-card{border:none;border-radius:14px;background:var(--c,var(--room-kitchen));box-shadow:0 2px 0 oklch(0 0 0 / .08)}
+.dash-card:hover{box-shadow:0 14px 26px -14px oklch(0 0 0 / .4)}
+.dash-cover{background:none;margin:12px 12px 0;border-radius:10px}
+.dash-art{position:absolute;inset:0;border:none;border-radius:10px}
+.dash-cover img{z-index:1;border-radius:10px}
+.dash-cover .dc-type{z-index:2;background:var(--c,var(--room-kitchen));color:var(--ink-deep);border-radius:4px;padding:3px 8px;box-shadow:0 1px 2px oklch(0 0 0 / .15)}
+.dash-body h2{font-family:var(--display);font-weight:800;letter-spacing:-0.02em;color:var(--ink-deep)}
+.dash-meta{color:var(--ink-deep)}
+.dash-prog{background:oklch(1 0 0 / .55)}
+.dash-prog > i{background:var(--brand)}
+.dash-acts .del{color:var(--ink-deep);text-decoration:underline;text-underline-offset:3px}
+.dash-new{border:2px dashed var(--ink-deep);border-radius:14px;background:var(--sun);color:var(--ink-deep);font-family:var(--display);font-weight:800;font-size:var(--fs-lg)}
+.dash-new:hover{border-color:var(--ink-deep);background:var(--sun-2);color:var(--ink-deep)}
+
+@media(prefers-reduced-motion:no-preference){
+  .dash-card{transition:translate var(--dur) var(--ease),box-shadow var(--dur) var(--ease)}
+}
+
+/* The tick on a chosen setup card, dark on every room colour. */
+.wz-setup .wz-check{background:var(--ink-deep);color:var(--stock);border-color:var(--stock)}
+/* The drawing sits a little low and small, clear of the space's tag. */
+.dash-art .card-art-svg{top:56%;height:70%}

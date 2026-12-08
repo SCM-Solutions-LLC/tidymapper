@@ -3,7 +3,7 @@ import { listSpaces, coverUrl, openSavedSpace, deleteSpace } from '../db.js';
 import { state, startPlanInstance, clearGuestDraft } from '../state.js';
 import { escapeHtml, toast } from '../ui.js';
 import { go, restart } from '../router.js';
-import { areaFor } from '../wizard-data.js';
+import { areaFor, roomFor, art } from '../wizard-data.js';
 import { loadResults } from '../planScreens.js';
 
 // The card chip names the area the same way the wizard did. areaFor() is the
@@ -42,8 +42,13 @@ export async function buildDashboard(){
     const pct=total?Math.round(done/total*100):0;
     const when=new Date(sp.updated_at).toLocaleDateString('en-US',{month:'short',day:'numeric'});
     const card=document.createElement('div'); card.className='dash-card';
+    /* Coloured by room and drawn like the landing's gallery, so a plan with
+       no saved photo still shows what it is. A photo, when there is one,
+       covers the drawing. */
+    const area=sp.space_type?areaFor(sp.space_type):null;
+    card.dataset.room=sp.space_type?roomFor(sp.space_type).id:'kitchen';
     card.innerHTML=`
-      <div class="dash-cover"><span class="dc-type">${escapeHtml(typeName(sp.space_type))}</span></div>
+      <div class="dash-cover"><div class="dash-art card-visual" aria-hidden="true">${area?art(area.artKey):''}</div><span class="dc-type">${escapeHtml(typeName(sp.space_type))}</span></div>
       <div class="dash-body">
         <h2>${escapeHtml(sp.name)}</h2>
         <div class="dash-meta"><span>Updated ${escapeHtml(when)}</span>${total?`<span>${done}/${total} steps</span>`:''}</div>

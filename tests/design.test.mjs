@@ -41,8 +41,8 @@ test('no third-party font CDN, and the one display face stays on the landing', (
   /* Bricolage Grotesque (2026-12-03) is the landing's voice: one static 800
      instance, self-hosted and preloaded, for the headings of the two site pages
      (the landing and, since 2026-12-08, the product library), both set in
-     landing.css. The app keeps Literata and Archivo, so no other stylesheet
-     asks for it. */
+     landing.css. Since 2026-12-08 the app screens' headings use it too, from
+     css/app.css alone, so none of the older stylesheets asks for it. */
   assert.ok(tokens.includes('vendor/fonts/bricolage-grotesque-latin-800.woff2'), 'Bricolage is not self-hosted');
   assert.ok(existsSync(new URL('../vendor/fonts/bricolage-grotesque-latin-800.woff2', import.meta.url)), 'the Bricolage file is missing');
   assert.ok(html.includes('rel="preload" href="vendor/fonts/bricolage-grotesque-latin-800.woff2"'), 'Bricolage is not preloaded');

@@ -23,6 +23,11 @@ trail `main`. When it and `git log --oneline -20` disagree, git is right
   "Who's behind this" on sky, a coral signup card; green landing buttons;
   Bricolage Grotesque 800 for the landing's headings (22KB, preloaded). The
   app behind the buttons is unchanged. Motion stops under reduced motion.
+- **The app now matches the landing** (2026-12-08, owner request; `DESIGN.md`
+  "The app in the landing's colours"). Colour band per screen (sun on step 1
+  and Your spaces, the room's colour after), green buttons, Bricolage
+  headings, step 1 as the landing's room-coloured gallery grouped by room,
+  room-coloured saved-space cards with the space's drawing. `css/app.css`.
 - **The hero pictures are #255's AI illustration**, so rights are settled.
   Replace both shots with a real TidyMap before and after
   (item 6's friends) before launch, and keep them out of share images
