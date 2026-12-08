@@ -94,7 +94,7 @@ test('the plan draws the product category, hides nothing behind a generic glyph,
 });
 
 test('the library hides products that are no longer sold, in the list and in the category chips', () => {
-  assert.match(js, /catalog\.products\.filter\(p => p\.type === n\.type && p\.available !== false\)/, 'areaBlock lists products that are no longer sold');
+  assert.match(js, /catalog\.products\.filter\(p => p\.type === type && p\.available !== false && inSpace\(p, areaId\)\)/, 'areaBlock lists products that are no longer sold, or ones the planner never picks for that space');
   assert.match(js, /catalog\.products\.filter\(p => p\.available !== false\)\.map\(p => p\.type\)/, 'the type chips offer a category whose only products are gone');
 });
 
