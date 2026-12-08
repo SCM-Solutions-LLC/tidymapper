@@ -51,9 +51,9 @@ test('a mid-wizard reload keeps measurements consistent from measure screen to p
   await next(page); // capture
   await next(page); // household — far enough that the draft has the answers
 
+  // A reload resumes the step it was on (QA, 12-08), with the answers intact.
   await page.reload();
-  await expect(page.locator('#screen-landing')).toHaveClass(/active/);
-  await page.locator('#screen-landing .btn-primary').first().click();
+  await expect(page.locator('#screen-household')).toHaveClass(/active/);
 
   // The measure screen and its summary show the saved 12′, not the default.
   await page.evaluate(() => window.go('measure'));
