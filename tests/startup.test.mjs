@@ -264,3 +264,72 @@ test('a restored draft does not open the report once the visitor has moved on', 
   assert.deepEqual(await initializing, { status:'skipped-navigation' });
   assert.deepEqual(h.calls, []);
 });
+
+/* ---------- reloads keep your place (QA, 2026-12) ----------
+   A reload mid-wizard landed on the homepage, and a signed-in reload kept
+   nothing at all: the draft was guest-only and the address never named the
+   saved space. */
+
+test('a mid-wizard reload goes back to the step the address names', async()=>{
+  const h=harness({
+    hash:'#goals', resumeSteps:['space','goals','review'],
+    restoreGuestDraft:()=>({ restored:true, planReady:false, lostMedia:false }),
+  });
+  assert.deepEqual(await initializeRoute(h.deps), { status:'resumed-step' });
+  assert.deepEqual(h.calls, [['go','goals'], ['toast','Your answers are still here.']]);
+});
+
+test('a reload on an address that is not a wizard step stays put', async()=>{
+  const h=harness({
+    hash:'#res-steps', resumeSteps:['space','goals','review'],
+    restoreGuestDraft:()=>({ restored:true, planReady:false, lostMedia:false }),
+  });
+  assert.deepEqual(await initializeRoute(h.deps), { status:'restored-answers' });
+  assert.deepEqual(h.calls, [['toast','Your answers are still here. Pick up where you left off.']]);
+});
+
+test('a signed-in reload reopens the saved space the draft names', async()=>{
+  const loaded={ data:{ progress:{ stepsDone:[true] } } };
+  const h=harness({
+    getSession:()=>({ access_token:'test' }),
+    restoreGuestDraft:()=>({ restored:true, planReady:true, spaceId:'space-9' }),
+    fetchSpace:async(id)=>{ h.calls.push(['fetch',id]); return loaded; },
+    saveRestoredPlan:()=>h.calls.push('save'),
+  });
+  assert.deepEqual(await initializeRoute(h.deps), { status:'restored-space' });
+  assert.deepEqual(h.calls, [['fetch','space-9'], 'buildResults', ['progress',[true]], ['go','results']]);
+});
+
+test('a signed-in reload whose saved space is gone keeps the answers, not the plan', async()=>{
+  const h=harness({
+    getSession:()=>({ access_token:'test' }),
+    restoreGuestDraft:()=>({ restored:true, planReady:true, spaceId:'deleted' }),
+    fetchSpace:async()=>{ throw new Error('not found'); },
+    dropRestoredPlan:()=>h.calls.push('drop'),
+    saveRestoredPlan:()=>h.calls.push('save'),
+  });
+  assert.deepEqual(await initializeRoute(h.deps), { status:'space-unavailable' });
+  assert.equal(h.calls[0], 'drop');
+  assert.ok(!h.calls.includes('save'), 'a deleted space must not be saved back');
+  assert.ok(!h.calls.some(c=>Array.isArray(c) && c[0]==='go'));
+});
+
+test('a signed-in reload of a plan that was never saved restores and saves it', async()=>{
+  const h=harness({
+    getSession:()=>({ access_token:'test' }),
+    restoreGuestDraft:()=>({ restored:true, planReady:true, spaceId:null }),
+    saveRestoredPlan:()=>h.calls.push('save'),
+  });
+  assert.deepEqual(await initializeRoute(h.deps), { status:'restored-draft' });
+  assert.deepEqual(h.calls.slice(0,4), ['buildResults', ['progress',[]], ['go','results'], 'save']);
+});
+
+test('a signed-in reload mid-wizard goes back to the step too', async()=>{
+  const h=harness({
+    getSession:()=>({ access_token:'test' }),
+    hash:'#measure', resumeSteps:['space','measure'],
+    restoreGuestDraft:()=>({ restored:true, planReady:false, lostMedia:false }),
+  });
+  assert.deepEqual(await initializeRoute(h.deps), { status:'resumed-step' });
+  assert.deepEqual(h.calls[0], ['go','measure']);
+});

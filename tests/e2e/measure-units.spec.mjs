@@ -97,11 +97,10 @@ test('the units choice survives a reload, and the plan does not carry it', async
   expect(draft, 'no draft was written, so this assertion would prove nothing').toBeTruthy();
   expect(draft).not.toContain('metric');
 
-  /* A reload lands back on the landing screen (the draft is offered, not
-     resumed in place), so the toggle is checked where it renders. */
+  /* A reload resumes the measure step itself (QA, 12-08), where the toggle
+     renders. */
   await page.reload();
-  await expect(page.locator('#screen-landing')).toHaveClass(/active/);
-  await page.locator('#screen-landing .btn-primary').first().click();
+  await expect(page.locator('#screen-measure')).toHaveClass(/active/);
   await page.evaluate(() => window.go('measure'));
   await expect(page.locator('.wz-unit.on')).toHaveText('cm');
   await expect(page.locator('#measure-summary')).toContainText('cm');

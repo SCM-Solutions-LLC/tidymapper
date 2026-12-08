@@ -30,6 +30,10 @@ export async function initializeRoute({
   toast,
   loadSharedPlan,
   applySharedPlan,
+  hash='',
+  resumeSteps=[],
+  dropRestoredPlan=()=>{},
+  saveRestoredPlan=()=>{},
 }){
   const instance=currentPlanInstance();
   const owned=()=>currentScreen()==='landing' && planInstanceIsCurrent(instance);
@@ -64,8 +68,21 @@ export async function initializeRoute({
     }
   }
 
-  const spaceId=params.get('space');
-  if(spaceId && getSession()){
+  /* A reload used to keep a signed-in visitor nowhere: the draft below was
+     written for guests only and the address never named the saved space, so
+     the plan, its progress and any half-finished answers were all gone
+     (QA, 2026-12). The draft is now written for everyone and records the
+     saved space it belongs to; the space row, not the draft's copy of the
+     plan, is what reopens. A ?space= link still wins over the draft. */
+  const signedIn=!!getSession();
+  let spaceId=params.get('space');
+  let res=null;
+  let fromDraft=false;
+  if(signedIn && !spaceId){
+    res=restoreGuestDraft();
+    if(res && res.spaceId){ spaceId=res.spaceId; fromDraft=true; }
+  }
+  if(spaceId && signedIn){
     try{
       const [loaded]=await Promise.all([fetchSpace(spaceId), prepareResults()]);
       if(!owned()) return { status:'skipped-navigation' };
@@ -75,45 +92,59 @@ export async function initializeRoute({
       go('results');
       return { status:'restored-space' };
     }catch(e){
-      toast(e.message);
+      if(!fromDraft){ toast(e.message); }
+      else {
+        /* The space the draft names is gone (deleted on another device) or
+           unreachable. Its answers stay; its plan does not, or the next save
+           would bring back a space the visitor deleted. */
+        if(!owned()) return { status:'skipped-navigation' };
+        dropRestoredPlan();
+        toast('We could not reopen your last plan. Your saved spaces are under “My spaces”.');
+        return { status:'space-unavailable' };
+      }
     }
   }
 
   if(!owned()) return { status:'skipped-navigation' };
-  if(!getSession()){
-    const res=restoreGuestDraft();
-    if(res && res.planReady){
-      const savedSteps=[...(getStepDone()||[])];
-      /* The draft is applied already (restoring it is how we learn there is
-         a plan), so a visitor who moves on while the report loads keeps their
-         answers and stays where they went. A report that cannot load leaves
-         the draft on disk: main.js clears a draft that fails to restore, and
-         a dropped connection is not a broken plan. */
-      try{
-        await prepareResults();
-      }catch(_){
-        if(!owned()) return { status:'skipped-navigation' };
-        toast('We could not reopen your last plan just now. Reload the page to try again.');
-        return { status:'results-unavailable' };
-      }
+  if(!signedIn) res=restoreGuestDraft();
+  if(res && res.planReady){
+    const savedSteps=[...(getStepDone()||[])];
+    /* The draft is applied already (restoring it is how we learn there is
+       a plan), so a visitor who moves on while the report loads keeps their
+       answers and stays where they went. A report that cannot load leaves
+       the draft on disk: main.js clears a draft that fails to restore, and
+       a dropped connection is not a broken plan. */
+    try{
+      await prepareResults();
+    }catch(_){
       if(!owned()) return { status:'skipped-navigation' };
-      buildResults();
-      applySavedProgress(savedSteps);
-      go('results');
-      toast('Welcome back. We restored your last plan.');
-      return { status:'restored-draft' };
+      toast('We could not reopen your last plan just now. Reload the page to try again.');
+      return { status:'results-unavailable' };
     }
-    /* A reload part-way through the wizard keeps every answer but lands here on
-       the landing page, which reads as having lost the session — so people
-       start again from scratch on top of answers that were never gone. Say so. */
-    if(res && res.restored){
-      /* The photos never survive a reload (they live in memory only), and the
-         old line let "still here" cover them. Say which half came back. */
-      toast(res.lostMedia
-        ? 'Your answers are still here, but the photos you added were not kept. Add them again on the photo step.'
-        : 'Your answers are still here. Pick up where you left off.');
-      return { status:'restored-answers' };
-    }
+    if(!owned()) return { status:'skipped-navigation' };
+    buildResults();
+    applySavedProgress(savedSteps);
+    go('results');
+    // Signed in with no saved space behind it: the reload beat the first
+    // autosave, or it failed. Save it now, or every later edit goes nowhere.
+    if(signedIn) saveRestoredPlan();
+    toast('Welcome back. We restored your last plan.');
+    return { status:'restored-draft' };
+  }
+  if(res && res.restored){
+    /* A reload part-way through the wizard used to land on the landing page
+       with every answer kept, which reads as having lost the session: people
+       started again on top of answers that were never gone. The address names
+       the step they were on, so that is where they go back to. */
+    const step=String(hash||'').replace(/^#/,'');
+    const resumed=resumeSteps.includes(step);
+    if(resumed) go(step);
+    /* The photos never survive a reload (they live in memory only), and the
+       old line let "still here" cover them. Say which half came back. */
+    toast(res.lostMedia
+      ? 'Your answers are still here, but the photos you added were not kept. Add them again on the photo step.'
+      : (resumed ? 'Your answers are still here.' : 'Your answers are still here. Pick up where you left off.'));
+    return { status: resumed ? 'resumed-step' : 'restored-answers' };
   }
   return { status:'unchanged' };
 }

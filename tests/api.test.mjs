@@ -65,7 +65,7 @@ test('a 429 from analyze-space says how long to wait', async ()=>{
 });
 
 test('the report banner tells a rate limit from an outage', ()=>{
-  const outage = analysisFailureCopy('Analysis failed on our side. Showing the demo plan instead.', null);
+  const outage = analysisFailureCopy('Analysis failed on our side.', null);
   assert.match(outage.heading, /couldn.t analyze your photos this time/i);
   assert.match(outage.detail, /^Analysis failed on our side\./);
   assert.match(outage.detail, /based on your selections, not your photos/);

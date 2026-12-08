@@ -63,6 +63,9 @@ export function openAuth(intent){
   document.getElementById('auth-step-email').classList.remove('hide');
   document.getElementById('auth-step-code').classList.add('hide');
   document.getElementById('auth-msg').textContent='';
+  /* The code belongs to the last sign-in. Left in the box, it came back after
+     signing out, under a new address it was never sent to. */
+  /** @type {HTMLInputElement} */ (document.getElementById('auth-code')).value='';
   document.getElementById('auth-modal').classList.remove('hide');
   document.body.style.overflow='hidden';
   document.addEventListener('keydown', handleModalKey);

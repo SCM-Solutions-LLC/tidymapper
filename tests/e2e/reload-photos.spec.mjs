@@ -25,6 +25,7 @@ test('a reload that lost the photos says so', async ({ page }) => {
   await page.reload();
   await expect(page.locator('#toast')).toContainText('photos you added were not kept', { timeout: 5_000 });
   await expect(page.locator('#toast')).toContainText('answers are still here');
+  await expect(page.locator('#screen-household')).toHaveClass(/active/);
 });
 
 test('a reload with no photos to lose says only that the answers are here', async ({ page }) => {
@@ -35,5 +36,7 @@ test('a reload with no photos to lose says only that the answers are here', asyn
   await page.locator('#space-cards .room-card', { hasText: 'Pantry' }).first().click();
   await page.locator('#flow-next').click();
   await page.reload();
-  await expect(page.locator('#toast')).toHaveText('Your answers are still here. Pick up where you left off.', { timeout: 5_000 });
+  await expect(page.locator('#toast')).toHaveText('Your answers are still here.', { timeout: 5_000 });
+  // and back on the step the reload happened on, not the homepage (QA, 2026-12)
+  await expect(page.locator('#screen-setup')).toHaveClass(/active/);
 });

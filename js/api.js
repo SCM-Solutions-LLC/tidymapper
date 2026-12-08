@@ -77,7 +77,7 @@ async function callFn(name, body, { signal }={}){
        putting "that took longer than expected" over a newer analysis. */
     if(signal && signal.aborted) throw new ApiError('That request was canceled.', { code:'aborted' });
     if(e && (e.name==='TimeoutError' || e.name==='AbortError')){
-      throw new ApiError('That took longer than expected. Showing the demo plan instead.', { code:'timeout' });
+      throw new ApiError('That took longer than expected.', { code:'timeout' });
     }
     throw new ApiError('Could not reach the analysis service. Check your connection.', { code:'network' });
   }
@@ -94,11 +94,11 @@ async function callFn(name, body, { signal }={}){
     }
     if(res.status === 413) throw new ApiError('Those photos are too large. Try fewer or smaller photos.', { code:'too_large' });
     if(res.status === 504){
-      throw new ApiError('The AI took longer than expected. Showing the demo plan instead.', {
+      throw new ApiError('The AI took longer than expected.', {
         code:(data && data.error) || 'timeout',
       });
     }
-    throw new ApiError('Analysis failed on our side. Showing the demo plan instead.', { code:(data && data.error) || 'http_'+res.status });
+    throw new ApiError('Analysis failed on our side.', { code:(data && data.error) || 'http_'+res.status });
   }
   return data;
 }

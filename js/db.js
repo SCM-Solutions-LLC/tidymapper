@@ -2,7 +2,7 @@ import { supa, getUser, getSession } from './auth.js';
 import { submitForm, ApiError } from './api.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 import { state, wizardAnswers, applyWizardAnswers, resetPlanRecord,
-         currentPlanInstance, planInstanceIsCurrent } from './state.js';
+         currentPlanInstance, planInstanceIsCurrent, persistGuestDraft } from './state.js';
 import { toast } from './ui.js';
 import { areaFor, roomFor } from './wizard-data.js';
 import { track } from './telemetry.js';
@@ -148,7 +148,12 @@ export async function persistSpace(c, userId, snapshot, { auto=false }={}){
        column with a different space's answers. The row itself is still
        written and still theirs — it is only the in-memory pointer that is
        withheld, because the plan it pointed at is gone. */
-    if(planInstanceIsCurrent(snapshot.planInstance)) state.activeSpaceId = spaceId;
+    if(planInstanceIsCurrent(snapshot.planInstance)){
+      state.activeSpaceId = spaceId;
+      // The draft names the row from here on, so a reload reopens it rather
+      // than restoring an unsaved copy and inserting it a second time.
+      persistGuestDraft();
+    }
     // Only the insert is reported. An update is a re-save of a space that has
     // already been counted, and counting it again would make one diligent user
     // look like a growing funnel.

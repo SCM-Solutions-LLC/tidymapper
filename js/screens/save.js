@@ -69,7 +69,7 @@ export function buildSave(){
         doShare();
         return;
       }
-      if(t==='Start another space'){ restart(); return; }
+      if(t==='Start another space'){ restart({ to:'space' }); return; }
       if(t==='Compare before &amp; after'){ go('results'); setTimeout(()=>scrollIntoViewSafely(document.getElementById('after-tabs')),200); return; }
       /* These two answered "coming soon" for a plan already sitting complete
          in memory. Everything either one needs is on the client. */
