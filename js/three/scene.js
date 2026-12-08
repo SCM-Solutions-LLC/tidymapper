@@ -1030,6 +1030,9 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
   const camRight=new THREE.Vector3();
   const inView=new THREE.Vector3();
   const LABEL_SIDE_LIMIT=0.96;
+  /* On-screen height of a zone label's pill, in CSS px. The sprite's canvas
+     is (13 + 7) · 1.35 units tall for 13px type, so 25px draws 12px text. */
+  const LABEL_MIN_PX=25;
 
   function setZoneLabels(on){
     zoneLabelsOn=!!on;
@@ -1042,7 +1045,9 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     camera.getWorldDirection(camDir);
     camera.updateMatrixWorld();
     camRight.setFromMatrixColumn(camera.matrixWorld, 0);
-    const halfTanH=Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*camera.aspect;
+    const halfTanV=Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
+    const halfTanH=halfTanV*camera.aspect;
+    const frameH=renderer.domElement.clientHeight;
     const dist=camera.position.distanceTo(controls.target);
     /* Below the reference distance labels stay their authored size; past it
        they shrink in proportion, with a floor so they never vanish entirely. */
@@ -1062,6 +1067,17 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
       inView.copy(anchor).applyMatrix4(camera.matrixWorldInverse);
       const depth=-inView.z;
       if(depth<=0){ label.position.copy(anchor); continue; }
+      /* Scaled in the world alone, the text came out about 6px tall on a
+         phone and 7px on a laptop at the opening camera (QA, 12-08). Hold it
+         at a readable size on screen; the width fit below still wins in a
+         frame too narrow for the whole label. */
+      if(base && frameH>0){
+        const floor=LABEL_MIN_PX/frameH*2*depth*halfTanV;
+        if(label.scale.y<floor){
+          const grow=floor/label.scale.y;
+          label.scale.set(label.scale.x*grow, floor, 1);
+        }
+      }
       const half=LABEL_SIDE_LIMIT*depth*halfTanH;
       if(label.scale.x>2*half){
         const fit=2*half/label.scale.x;
