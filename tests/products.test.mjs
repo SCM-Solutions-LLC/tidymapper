@@ -6,10 +6,11 @@ import { getDemoScenario } from '../js/demo-scenarios.js';
 import { hasProductArt, productArt } from '../js/product-art.js';
 
 // The product library page is an index of the same catalog the planner draws
-// from, grouped by space. It has no product data of its own: the catalog
-// supplies the items, and each space's own plan supplies the categories. These
-// tests pin that, so the page can't quietly drift into a second source of
-// truth — a hand-maintained shop page that disagrees with the plans.
+// from, sorted by room. It has no product data of its own: the catalog
+// supplies the items and where each one is listed (`library_spaces`), and a
+// space's own plan supplies a category's sentence when that space is picked.
+// These tests pin that, and hold each listing to a space the planner could
+// pick the product for.
 
 const catalog = JSON.parse(readFileSync(new URL('../data/catalog.json', import.meta.url), 'utf8'));
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -21,7 +22,8 @@ const typesFor = id => new Set((getDemoScenario(id, null, KID_HOUSEHOLD).product
 
 test('the page carries no product data of its own', () => {
   assert.match(js, /loadCatalog/, 'products page no longer reads the shared catalog');
-  assert.match(js, /getDemoScenario/, 'product categories are no longer derived from the plans');
+  assert.match(js, /getDemoScenario/, 'a space no longer explains its categories in its own plan\'s words');
+  assert.match(js, /p\.library_spaces/, 'where a product is listed no longer comes from the catalog');
   assert.ok(!/https?:\/\/(www\.)?(amazon|target|walmart|containerstore|ikea)/i.test(js),
     'a retailer URL is hardcoded on the products page; links must come from the catalog');
   assert.ok(!/price_usd\s*[:=]\s*\d/.test(js), 'a price is hardcoded on the products page');
@@ -94,8 +96,38 @@ test('the plan draws the product category, hides nothing behind a generic glyph,
 });
 
 test('the library hides products that are no longer sold, in the list and in the category chips', () => {
-  assert.match(js, /catalog\.products\.filter\(p => p\.type === type && p\.available !== false && inSpace\(p, areaId\)\)/, 'areaBlock lists products that are no longer sold, or ones the planner never picks for that space');
-  assert.match(js, /catalog\.products\.filter\(p => p\.available !== false\)\.map\(p => p\.type\)/, 'the type chips offer a category whose only products are gone');
+  assert.match(js, /catalog\.products\.filter\(p => p\.available !== false && listedIn\(p\)\.length\)/, 'the library lists products that are no longer sold, or ones listed nowhere');
+  assert.match(js, /\.filter\(id => inSpace\(p, id\)\)/, 'the library lists a product under a space the planner would never pick it for');
+});
+
+/* Where each product is listed is a person's choice per product, not the
+   sample plans': those put the same bins under eight spaces, the over-door
+   pantry rack under Cabinets only, and a mop holder in the bedroom closet
+   (owner, 2026-12-08). */
+test('every product says where the library lists it, and only where the planner could pick it', async () => {
+  const { inSpace } = await import('../js/catalog.js');
+  for (const p of catalog.products) {
+    assert.ok(Array.isArray(p.library_spaces) && p.library_spaces.length, `${p.id}: no library_spaces`);
+    for (const id of p.library_spaces) {
+      assert.ok(AREA_IDS.includes(id), `${p.id}: unknown space ${id}`);
+      assert.ok(inSpace(p, id), `${p.id}: listed under ${id}, where the planner never picks it`);
+    }
+    assert.equal(new Set(p.library_spaces).size, p.library_spaces.length, `${p.id}: a space listed twice`);
+  }
+});
+
+test('every space has something in the library', () => {
+  const offered = catalog.products.filter(p => p.available !== false);
+  const empty = AREA_IDS.filter(id => !offered.some(p => p.library_spaces.includes(id)));
+  assert.deepEqual(empty, [], `spaces with nothing listed: ${empty.join(', ')}`);
+});
+
+test('the owner\'s placements hold: door rack and mop holder in the pantry, no mop holder in a bedroom', () => {
+  const byId = id => catalog.products.find(p => p.id === id);
+  assert.ok(byId('smart-design-over-door-pantry-organizer-6-basket').library_spaces.includes('pantry'));
+  const mop = byId('home-it-mop-broom-holder-5-slot');
+  assert.ok(mop.library_spaces.includes('pantry'));
+  assert.ok(!mop.library_spaces.some(id => ['closet', 'dresser'].includes(id)), 'the mop holder is back in a bedroom');
 });
 
 test('every space that asks for a category has products to show for it', () => {
@@ -114,7 +146,7 @@ test('every area names the setups it covers, so the page can group by setup', ()
 });
 
 test('the screen and its slots exist, and the site chrome covers it', () => {
-  for (const slot of ['id="screen-products"', 'id="prod-room-filter"', 'id="prod-type-filter"', 'id="prod-groups"']) {
+  for (const slot of ['id="screen-products"', 'id="prod-room-filter"', 'id="prod-space-filter"', 'id="prod-type-filter"', 'id="prod-search"', 'id="prod-groups"', 'id="prod-zoom"']) {
     assert.ok(html.includes(slot), `products screen slot missing: ${slot}`);
   }
   const router = readFileSync(new URL('../js/router.js', import.meta.url), 'utf8');

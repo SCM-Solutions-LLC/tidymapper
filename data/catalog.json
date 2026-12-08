@@ -5,6 +5,7 @@
     {
       "id": "idesign-kitchen-binz-deep-bin-14in",
       "type": "clear-bin",
+      "library_spaces": ["pantry", "cabinet", "fridge", "bathroom"],
       "name": "iDesign Kitchen Binz Plastic Deep Stackable Organizer with Handle, 14.5\" x 8\" x 6\"",
       "brand": "iDesign",
       "dims_in": { "w": 8.0, "h": 6.0, "d": 14.5 },
@@ -20,6 +21,7 @@
     {
       "id": "home-edit-large-bin-10x10",
       "type": "clear-bin",
+      "library_spaces": ["pantry", "closet", "bathroom", "linen", "workbench"],
       "name": "The Home Edit Large Bin, 10\" x 10\" x 6\" Plastic Modular Storage System",
       "brand": "The Home Edit",
       "dims_in": { "w": 10.0, "h": 6.0, "d": 10.0 },
@@ -35,6 +37,7 @@
     {
       "id": "home-edit-xl-bin-10x20",
       "type": "clear-bin",
+      "library_spaces": ["pantry", "closet", "linen", "garage"],
       "name": "The Home Edit XL Bin, Clear Plastic Storage Bin, 10\" x 20\" x 6\"",
       "brand": "The Home Edit",
       "dims_in": { "w": 10.0, "h": 6.0, "d": 20.0 },
@@ -51,6 +54,7 @@
     {
       "id": "mdesign-open-front-bin-xl-2pk",
       "type": "clear-bin",
+      "library_spaces": ["pantry", "bathroom", "closet", "dresser"],
       "name": "mDesign Ligne Stackable Open Front Storage Bin, 7.5\" x 7.5\" x 6.25\", 2 Pack, Clear",
       "brand": "mDesign",
       "dims_in": { "w": 7.5, "h": 6.25, "d": 7.5 },
@@ -68,6 +72,7 @@
     {
       "id": "mdesign-open-front-bin-15in-2pk",
       "type": "clear-bin",
+      "library_spaces": ["pantry", "cabinet", "bathroom"],
       "name": "mDesign Open Front Stackable Plastic Food Storage Organizer Bin, 15\" Wide, 2 Pack, Clear",
       "brand": "mDesign",
       "dims_in": { "w": 15.0, "h": 6.25, "d": 7.75 },
@@ -85,6 +90,7 @@
     {
       "id": "idesign-fridge-freezer-bin-14x8x4-2pk",
       "type": "clear-bin",
+      "library_spaces": ["fridge"],
       "name": "iDesign Plastic Refrigerator and Freezer Storage Bin, Set of 2, 14.5\" x 8\" x 4\"",
       "brand": "iDesign",
       "dims_in": { "w": 8.0, "h": 4.0, "d": 14.5 },
@@ -103,6 +109,7 @@
     {
       "id": "brightroom-y-weave-basket-medium",
       "type": "basket",
+      "library_spaces": ["closet", "linen", "pantry"],
       "name": "Y-Weave Medium Decorative Storage Basket - Brightroom",
       "brand": "Brightroom",
       "dims_in": { "w": 11.5, "h": 5.25, "d": 13.88 },
@@ -118,6 +125,7 @@
     {
       "id": "brightroom-y-weave-basket-half-medium",
       "type": "basket",
+      "library_spaces": ["closet", "linen", "pantry"],
       "name": "Y-Weave Half Medium Decorative Storage Basket - Brightroom",
       "brand": "Brightroom",
       "dims_in": { "w": 6.3, "h": 5.3, "d": 13.6 },
@@ -133,6 +141,7 @@
     {
       "id": "ikea-risatorp-wire-basket",
       "type": "basket",
+      "library_spaces": ["pantry", "garage"],
       "name": "IKEA RISATORP Wire Basket, White, 9 3/4\" x 10 1/4\" x 7\"",
       "brand": "IKEA",
       "dims_in": { "w": 9.75, "h": 7.0, "d": 10.25 },
@@ -149,6 +158,7 @@
     {
       "id": "copco-basics-lazy-susan-9in",
       "type": "turntable",
+      "library_spaces": ["pantry", "cabinet", "fridge", "bathroom"],
       "name": "Copco Non-Skid Pantry Cabinet Lazy Susan Turntable, 9-Inch",
       "brand": "Copco",
       "dims_in": { "w": 9.0, "h": 1.5, "d": 9.0 },
@@ -165,6 +175,7 @@
     {
       "id": "copco-basics-lazy-susan-12in",
       "type": "turntable",
+      "library_spaces": ["pantry", "cabinet", "fridge", "bathroom"],
       "name": "Copco Basics Non-Skid Pantry Cabinet Lazy Susan Turntable, 12-Inch",
       "brand": "Copco",
       "dims_in": { "w": 12.0, "h": 1.5, "d": 12.0 },
@@ -180,6 +191,7 @@
     {
       "id": "oxo-good-grips-turntable-16in",
       "type": "turntable",
+      "library_spaces": ["pantry", "cabinet", "fridge"],
       "name": "OXO Good Grips 16-Inch Lazy Susan Turntable",
       "brand": "OXO",
       "dims_in": { "w": 16.0, "h": 1.5, "d": 16.0 },
@@ -194,6 +206,7 @@
     {
       "id": "simplehouseware-can-rack-36-chrome",
       "type": "can-riser",
+      "library_spaces": ["pantry", "cabinet"],
       "name": "Simple Houseware Stackable Can Rack Organizer, 36 Cans, Chrome",
       "brand": "SimpleHouseware",
       "dims_in": { "w": 17.0, "h": 13.75, "d": 11.5 },
@@ -209,6 +222,7 @@
     {
       "id": "simplehouseware-can-rack-36-white",
       "type": "can-riser",
+      "library_spaces": ["pantry", "cabinet"],
       "name": "Simple Houseware Stackable Can Rack Organizer, 36 Cans, White",
       "brand": "SimpleHouseware",
       "dims_in": { "w": 17.0, "h": 13.75, "d": 11.5 },
@@ -224,6 +238,7 @@
     {
       "id": "simple-trending-can-rack-36-white",
       "type": "can-riser",
+      "library_spaces": ["pantry", "cabinet"],
       "name": "Simple Trending Can Rack Organizer, Stackable Can Storage Dispenser, 36 Cans, White",
       "brand": "Simple Trending",
       "dims_in": { "w": 11.6, "h": 13.5, "d": 14.75 },
@@ -239,6 +254,7 @@
     {
       "id": "ikea-variera-shelf-insert-11in",
       "type": "shelf-riser",
+      "library_spaces": ["cabinet", "pantry"],
       "name": "IKEA VARIERA Shelf Insert, White, 12 5/8\" x 11\" x 6 1/4\"",
       "brand": "IKEA",
       "dims_in": { "w": 12.625, "h": 6.25, "d": 11.0 },
@@ -255,6 +271,7 @@
     {
       "id": "simplehouseware-expandable-shelf-large",
       "type": "shelf-riser",
+      "library_spaces": ["pantry", "cabinet", "bathroom"],
       "name": "Simple Houseware Expandable Stackable Cabinet and Counter Shelf Organizer, Silver, 12.75\" W x 9\" D x 5.9\" H",
       "brand": "SimpleHouseware",
       "dims_in": { "w": 12.75, "h": 5.9, "d": 9.0 },
@@ -270,6 +287,7 @@
     {
       "id": "simplehouseware-counter-shelf-white",
       "type": "shelf-riser",
+      "library_spaces": ["pantry", "cabinet", "bathroom"],
       "name": "Simple Houseware Expandable Stackable Kitchen Counter Shelf Organizer, White, 11.25\" L x 7.9\" W x 5.4\" H",
       "brand": "SimpleHouseware",
       "dims_in": { "w": 11.25, "h": 5.4, "d": 7.9 },
@@ -285,6 +303,7 @@
     {
       "id": "smart-design-over-door-pantry-organizer-6-basket",
       "type": "door-rack",
+      "library_spaces": ["pantry"],
       "name": "Smart Design Over the Door Pantry Organizer Rack with 6 Baskets, White, 18.5\" x 63.2\"",
       "brand": "Smart Design",
       "dims_in": { "w": 18.5, "h": 63.2, "d": 6.7 },
@@ -300,6 +319,7 @@
     {
       "id": "simplehouseware-over-cabinet-door-organizer",
       "type": "door-rack",
+      "library_spaces": ["cabinet", "bathroom"],
       "name": "Simple Houseware Over the Cabinet Door Organizer Holder, Silver",
       "brand": "SimpleHouseware",
       "dims_in": { "w": 12.5, "h": 18.5, "d": 3.6 },
@@ -315,6 +335,7 @@
     {
       "id": "oxo-pop-container-big-square-short-2-8qt",
       "type": "airtight-container",
+      "library_spaces": ["pantry", "cabinet"],
       "name": "OXO Good Grips POP Container, Big Square Short 2.8 Qt",
       "brand": "OXO",
       "dims_in": { "w": 6.3, "h": 6.7, "d": 6.3 },
@@ -330,6 +351,7 @@
     {
       "id": "oxo-pop-container-big-square-medium-4-4qt",
       "type": "airtight-container",
+      "library_spaces": ["pantry", "cabinet"],
       "name": "OXO Good Grips POP Container, Big Square Medium 4.4 Qt",
       "brand": "OXO",
       "dims_in": { "w": 6.5, "h": 9.5, "d": 6.5 },
@@ -345,6 +367,7 @@
     {
       "id": "oxo-pop-container-big-square-tall-6qt",
       "type": "airtight-container",
+      "library_spaces": ["pantry", "cabinet"],
       "name": "OXO Good Grips POP Container, Big Square Tall 6.0 Qt",
       "brand": "OXO",
       "dims_in": { "w": 6.3, "h": 13.1, "d": 6.3 },
@@ -360,6 +383,7 @@
     {
       "id": "madesmart-classic-large-silverware-tray",
       "type": "drawer-organizer",
+      "library_spaces": ["drawers", "dresser", "bathroom", "workbench"],
       "name": "madesmart Classic Large Silverware Tray, 6 Compartments, White",
       "brand": "madesmart",
       "dims_in": { "w": 16.0, "h": 1.88, "d": 12.9 },
@@ -375,6 +399,7 @@
     {
       "id": "oxo-large-expandable-utensil-organizer",
       "type": "drawer-organizer",
+      "library_spaces": ["drawers"],
       "name": "OXO Good Grips Large Expandable Utensil Organizer",
       "brand": "OXO",
       "dims_in": { "w": 15.5, "h": 2.25, "d": 16.75 },
@@ -390,6 +415,7 @@
     {
       "id": "ikea-kubbis-rack-7-hooks",
       "type": "hook-rack",
+      "library_spaces": ["closet", "linen", "garage"],
       "name": "IKEA KUBBIS Rack with 7 Hooks, White",
       "brand": "IKEA",
       "dims_in": { "w": 41.75, "h": 3.5, "d": 3.9 },
@@ -406,6 +432,7 @@
     {
       "id": "home-it-mop-broom-holder-5-slot",
       "type": "hook-rack",
+      "library_spaces": ["pantry", "garage"],
       "name": "HOME IT Broom and Mop Holder Wall Mount, 5 Slots and 4 Hooks, Off-White",
       "brand": "Home-It",
       "dims_in": { "w": 15.5, "h": 2.75, "d": 2.5 },
@@ -421,6 +448,7 @@
     {
       "id": "home-edit-clear-pantry-labels-24pk",
       "type": "label-set",
+      "library_spaces": ["pantry", "cabinet"],
       "name": "The Home Edit Clear Pantry Labels, Pack of 24",
       "brand": "The Home Edit",
       "dims_in": { "w": 3.5, "h": 1.65, "d": 0.01 },
@@ -438,6 +466,7 @@
     {
       "id": "talented-kitchen-157-pantry-labels",
       "type": "label-set",
+      "library_spaces": ["pantry", "cabinet"],
       "name": "Talented Kitchen 157 Script Pantry Labels for Food Containers, Black on Clear",
       "brand": "Talented Kitchen",
       "dims_in": { "w": 1.5, "h": 1.5, "d": 0.01 },
@@ -454,6 +483,7 @@
     {
       "id": "safety-1st-secure-to-explore-magnetic-locks-2-locks-1-key",
       "type": "safety-latch",
+      "library_spaces": ["cabinet", "bathroom", "garage"],
       "name": "Safety 1st Secure-to-Explore Adhesive Magnetic Locks, 2 Locks and 1 Key, White",
       "brand": "Safety 1st",
       "dims_in": {"w": 2.77, "h": 1.92, "d": 2.27},
@@ -472,6 +502,7 @@
     {
       "id": "munchkin-xtraguard-dual-action-latches-2pk",
       "type": "safety-latch",
+      "library_spaces": ["cabinet", "bathroom", "garage"],
       "name": "Munchkin XtraGuard Dual Action Multi-Use Safety Latches, White, 2 Pack",
       "brand": "Munchkin",
       "dims_in": { "w": 6.7, "h": 1.45, "d": 4.7 },
