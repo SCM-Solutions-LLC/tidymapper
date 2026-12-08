@@ -182,15 +182,13 @@
       "name": "OXO Good Grips 16-Inch Lazy Susan Turntable",
       "brand": "OXO",
       "dims_in": { "w": 16.0, "h": 1.5, "d": 16.0 },
-      "price_usd": 22.99,
-      "retailer": "Walmart",
-      "url": "https://www.walmart.com/ip/Multi-Purpose-Turntable-16-inch/131483980",
+      "price_usd": 31.99,
+      "retailer": "Amazon",
+      "url": "https://www.amazon.com/dp/B000QA2IJ0",
       "tags": ["non-slip", "large", "deep-shelf", "countertop", "corner-cabinet"],
       "dimsVerified": "cross-referenced",
       "img": "assets/products/oxo-good-grips-turntable-16in.webp", "img_kind": "illustrative",
-      "checked": "2026-12-08",
-      "available": false,
-      "note": "The Walmart page said it could not find the item on 2026-12-08 (QA tester report, confirmed by hand)."
+      "checked": "2026-12-08", "available": true
     },
     {
       "id": "simplehouseware-can-rack-36-chrome",
