@@ -1100,57 +1100,94 @@ body[data-flow="1"] .site-footer{display:none}
 .flow-ctx{flex:1;text-align:center;font-size:var(--fs-xs);color:var(--ink-3);padding:0 8px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* ---------- Product library (#screen-products) ----------
-   A browsable index of the same catalog the planner draws from, grouped by
-   space. Deliberately plainer than the plan's product blocks: no fit badges
+   A browsable index of the same catalog the planner draws from, sorted by
+   room. Deliberately plainer than the plan's product blocks: no fit badges
    or checkboxes, because nothing here has been measured against a real space
-   yet — that is what the planner is for. */
-.prod-mast{max-width:60ch}
-.prod-mast h1{font-size:var(--fs-section);font-weight:700;letter-spacing:-.02em;margin:0}
-.prod-mast .sec-sub{font-size:var(--fs-body);line-height:1.6;color:var(--ink-2);margin:10px 0 0}
+   yet; that is what the planner is for. It wears the landing's colours
+   (2026-12-08): the sun masthead, one label colour per room, green buttons. */
+#screen-products,#screen-products [data-room="kitchen"]{--c:var(--room-kitchen)}
+#screen-products [data-room="bedroom"]{--c:var(--room-bedroom)}
+#screen-products [data-room="bath"]{--c:var(--room-bath)}
+#screen-products [data-room="garage"]{--c:var(--room-garage)}
+#screen-products .btn-primary,body:has(#screen-products.active) .appbar .btn-primary{background:var(--brand);border-color:var(--brand);box-shadow:0 2px 0 var(--brand-deep)}
+#screen-products .btn-primary:hover,body:has(#screen-products.active) .appbar .btn-primary:hover{background:var(--brand-deep);border-color:var(--brand-deep)}
 
-.prod-filters{display:grid;gap:14px;margin:26px 0 18px;padding:18px;background:var(--tint);border:var(--rule);border-radius:var(--radius-lg)}
+.prod-mast{
+  --band:var(--sun);
+  margin-top:-26px;padding:clamp(32px,6vh,60px) 0 clamp(28px,5vh,48px);
+  background:var(--band);box-shadow:0 0 0 100vmax var(--band);clip-path:inset(0 -100vmax);
+}
+.prod-mast h1{font-family:var(--sans);font-size:var(--fs-page);font-weight:800;letter-spacing:-.03em;line-height:1.02;margin:0;color:var(--ink-deep)}
+.prod-mast .sec-sub{font-size:var(--fs-lg);line-height:1.6;color:var(--ink-deep);margin:12px 0 0;max-width:58ch}
+
+.prod-filters{
+  display:grid;gap:16px;margin:-6px 0 14px;padding:18px;position:relative;
+  background:var(--stock);border-radius:16px;box-shadow:0 18px 36px -24px oklch(0.30 0.03 70 / .55),0 0 0 1px var(--line);
+}
 .prod-filter{display:grid;gap:8px}
-.prod-filter-label{font-size:var(--fs-sm);font-weight:700;letter-spacing:.01em;text-transform:none;color:var(--ink-3)}
+.prod-filter[hidden]{display:none}
+.prod-filter-label{font-family:var(--sans);font-size:var(--fs-sm);font-weight:700;color:var(--ink-3)}
 .prod-filters .chip{font-size:var(--fs-md);padding:8px 14px}
-
-.parea{padding:8px 0 6px;border-top:1px solid var(--line)}
-.parea:first-of-type{border-top:none}
-.parea-head{
-  display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;
-  padding:20px 0;cursor:pointer;list-style:none;
+/* Room chips carry their label colour: a swatch until picked, filled after. */
+.prod-filters .chip[data-room]::after{content:"";display:inline-block;width:10px;height:10px;margin-left:8px;border-radius:3px;background:var(--c);box-shadow:inset 0 0 0 1px oklch(0 0 0 / .15)}
+.prod-filters .chip[data-room].sel{background:var(--c);border-color:var(--ink-deep);box-shadow:inset 0 0 0 1px var(--ink-deep);color:var(--ink-deep)}
+.prod-filters .chip[data-room].sel::after{display:none}
+.prod-filters .chip[data-room].sel::before{border-color:var(--ink-deep)}
+.prod-search{position:relative}
+.prod-search svg{position:absolute;left:14px;top:50%;translate:0 -50%;color:var(--ink-3);pointer-events:none}
+.prod-search input{
+  width:100%;min-height:48px;padding:10px 14px 10px 42px;font:inherit;font-size:var(--fs-body);color:var(--ink);
+  background:var(--paper,var(--stock));border:var(--rule-2);border-radius:12px;
 }
-.parea-head::-webkit-details-marker{display:none}
-.parea-head:hover h2{color:var(--primary)}
-.parea-titles{display:grid;gap:3px;position:relative;padding-left:26px;flex:1;min-width:0}
-/* disclosure chevron, rotating with the open state */
-.parea-titles::before{
-  content:"";position:absolute;left:2px;top:9px;width:8px;height:8px;
-  border-right:2px solid var(--ink-3);border-bottom:2px solid var(--ink-3);
-  transform:rotate(-45deg);transition:transform .18s ease;
-}
-.parea[open] .parea-titles::before{transform:rotate(45deg)}
-.parea-head h2{font-size:var(--fs-xl);font-weight:900;font-family:var(--sans);letter-spacing:-.015em;margin:0;color:var(--ink);transition:color .15s}
-.parea-setups{font-size:var(--fs-sm);color:var(--ink-3);margin:0}
-.parea-count{font-size:var(--fs-xs);color:var(--ink-3);margin:0}
+.prod-search input:focus-visible{outline:3px solid var(--brand);outline-offset:1px}
+.prod-count{font-family:var(--sans);font-weight:700;font-size:var(--fs-ui);color:var(--ink-deep);margin:18px 0 2px}
+.prod-empty{padding:32px 0;display:grid;gap:12px;justify-items:start}
+.prod-empty p{margin:0;font-size:var(--fs-body)}
 
-.ptype{margin-top:22px;padding-left:26px}
-.ptype h3{font-size:var(--fs-ui);font-weight:700;margin:0;color:var(--ink);display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+/* One block per room, tinted with its label colour, its name on a tape. */
+.proom:not([data-room]){--c:var(--mint)}
+.proom{margin-top:28px;padding:0 clamp(12px,2.4vw,24px) clamp(16px,2.4vw,24px);border-radius:20px;background:color-mix(in oklch,var(--c) 26%,var(--stock));scroll-margin-top:calc(var(--appbar-h,57px) + 12px)}
+.proom-head{
+  display:flex;gap:12px 16px;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  margin:0 calc(-1 * clamp(12px,2.4vw,24px));padding:16px clamp(12px,2.4vw,24px);
+  background:var(--c);border-radius:20px 20px 0 0;
+}
+.proom-head h2{font-family:var(--sans);font-size:var(--fs-xl);font-weight:800;letter-spacing:-.02em;margin:0;color:var(--ink-deep)}
+.proom-sub{font-family:var(--sans);font-size:var(--fs-sm);color:var(--ink-deep);margin:2px 0 0}
+.proom-plan{background:var(--ink-deep);color:var(--stock);border-color:var(--ink-deep)}
+.proom-plan:hover{background:var(--brand-deep);border-color:var(--brand-deep)}
+
+.ptype{margin-top:22px}
+.ptype h3{font-family:var(--sans);font-size:var(--fs-lg);font-weight:800;letter-spacing:-.01em;margin:0;color:var(--ink-deep);display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.ptype-n{font-size:var(--fs-xs);font-weight:700;min-width:22px;padding:2px 7px;border-radius:99px;text-align:center;background:var(--stock);color:var(--ink-2)}
 .ptype-tag{
   font-size:var(--fs-2xs);font-weight:600;letter-spacing:.02em;color:var(--clay);
   background:var(--primary-bg);border:1px solid var(--primary-line);border-radius:var(--radius-pill);padding:2px 9px;
 }
-.ptype-why{font-size:var(--fs-md);line-height:1.6;color:var(--ink-2);margin:4px 0 0;max-width:60ch}
+.ptype-why{font-size:var(--fs-md);line-height:1.6;color:var(--ink-2);margin:4px 0 0;max-width:62ch}
 
-.pcards{display:grid;gap:12px;margin-top:14px;grid-template-columns:1fr}
-@media(min-width:640px){.pcards{grid-template-columns:repeat(2,1fr)}}
-@media(min-width:1000px){.pcards{grid-template-columns:repeat(3,1fr)}}
+/* Two across even on a phone, so a room is a few screens, not twenty. */
+.pcards{display:grid;gap:10px;margin-top:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:760px){.pcards{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}}
+@media(min-width:1100px){.pcards{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:599px){
+  .pc-body{padding:10px 11px 12px;gap:6px}
+  .pc-name{font-size:var(--fs-sm);line-height:1.4}
+  .pc-meta{flex-direction:column;gap:2px}
+  .pc-illus{left:6px;bottom:6px;font-size:var(--fs-2xs)}
+  .pc-zoom-hint{right:6px;bottom:6px;width:26px;height:26px}
+  /* chip rows scroll sideways instead of stacking five deep */
+  .prod-filters .chips{flex-wrap:nowrap;overflow-x:auto;margin:0 -18px;padding:2px 18px 6px;scrollbar-width:none}
+  .prod-filters .chips::-webkit-scrollbar{display:none}
+  .prod-filters .chip{flex:none}
+}
 .pcard{
   display:flex;flex-direction:column;
-  background:var(--stock);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow-sm);overflow:hidden;
+  background:var(--stock);border-radius:14px;box-shadow:0 2px 0 oklch(0 0 0 / .06),0 10px 24px -18px oklch(0.30 0.03 70 / .6);overflow:hidden;
 }
-/* Category drawing by default; a real retailer photo covers it when the
-   catalog has one (see js/product-art.js for why that is the fallback order) */
-.pc-art{display:block;position:relative;isolation:isolate;aspect-ratio:16/10;border-bottom:1px solid var(--line)}
+/* Category drawing by default; an image covers it when the catalog has one
+   (see js/product-art.js for why that is the fallback order). */
+.pc-art{display:block;position:relative;isolation:isolate;aspect-ratio:16/10;border-bottom:1px solid var(--line);overflow:hidden}
 .pc-art .pc-art-svg{
   position:absolute;left:50%;top:50%;width:74%;height:74%;
   transform:translate(-50%,-50%);
@@ -1163,15 +1200,53 @@ body[data-flow="1"] .site-footer{display:none}
 /* The label on a generated image (see productVisual): small, but on the image
    itself, where a screenshot of the card keeps it. */
 .pc-illus{position:absolute;left:8px;bottom:8px;z-index:3;font-size:var(--fs-xs);line-height:1;padding:4px 7px;border-radius:999px;background:rgba(255,255,255,.88);color:var(--ink-2);border:1px solid var(--line)}
+
+/* The picture is a button that opens it large. With a mouse it also
+   magnifies in place under the pointer. */
+.pc-zoom{display:block;width:100%;padding:0;margin:0;border:0;background:none;font:inherit;color:inherit;text-align:inherit;cursor:zoom-in}
+.pc-zoom:disabled{cursor:default}
+.pc-zoom:focus-visible{outline:3px solid var(--brand);outline-offset:-3px}
+.pc-zoom-hint{
+  position:absolute;right:8px;bottom:8px;z-index:3;width:30px;height:30px;border-radius:50%;
+  display:grid;place-items:center;background:var(--ink-deep);color:var(--stock);
+}
+.pc-zoom:disabled .pc-zoom-hint{display:none}
+.pc-zoom.magnify img{transform:scale(2);transform-origin:var(--zx,50%) var(--zy,50%)}
+.pc-zoom.magnify .pc-zoom-hint{opacity:0}
+
 .pc-body{display:flex;flex-direction:column;gap:7px;padding:14px 16px 15px;flex:1}
 .pc-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 .pc-brand{font-size:var(--fs-sm);font-weight:700;letter-spacing:.01em;text-transform:none;color:var(--ink-3)}
-.pc-price{font-size:var(--fs-ui);font-weight:700;color:var(--ink);white-space:nowrap}
+.pc-price{font-size:var(--fs-ui);font-weight:800;color:var(--ink-deep);white-space:nowrap}
 .pc-name{font-size:var(--fs-md);line-height:1.45;font-weight:600;color:var(--ink);text-decoration:none}
-.pc-name:hover{color:var(--primary);text-decoration:underline;text-underline-offset:3px}
+.pc-name:hover{color:var(--brand);text-decoration:underline;text-underline-offset:3px}
+/* The spaces in this room it suits, as label tape. */
+.pc-spaces{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:2px 0 0;padding:0}
+.pc-spaces li{font-family:var(--sans);font-size:var(--fs-2xs);font-weight:700;line-height:1;padding:5px 8px;border-radius:4px;background:var(--c);color:var(--ink-deep);box-shadow:inset 0 -2px 0 oklch(0 0 0 / .1)}
 .pc-meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:auto;padding-top:4px}
 .pc-dims,.pc-retailer{font-size:var(--fs-xs);color:var(--ink-3)}
 .pc-dims{font-family:var(--mono);letter-spacing:-.02em}
+
+/* The enlarged picture. */
+.pzoom{
+  width:min(960px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 24px);padding:0;
+  border:0;border-radius:18px;background:var(--stock);color:var(--ink);overflow:hidden;
+  box-shadow:0 30px 80px -20px oklch(0 0 0 / .5);
+}
+.pzoom[open]{display:flex;flex-direction:column}
+.pzoom::backdrop{background:oklch(0.2 0.015 75 / .72)}
+.pzoom-bar{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:14px 14px 10px 18px}
+.pzoom-bar h2{font-family:var(--sans);font-size:var(--fs-ui);font-weight:700;line-height:1.35;margin:4px 0 0;color:var(--ink-deep)}
+.pzoom-close{flex:none;width:44px;height:44px;display:grid;place-items:center;border:var(--rule-2);border-radius:50%;background:var(--stock);color:var(--ink)}
+.pzoom-close:focus-visible,.pzoom-stage:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.pzoom-stage{position:relative;flex:1 1 auto;min-height:0;overflow:hidden;background:var(--stock);cursor:zoom-in;touch-action:manipulation}
+.pzoom-stage img{display:block;width:100%;height:auto;max-height:calc(100dvh - 200px);object-fit:contain}
+.pzoom-stage.zoomed{overflow:auto;cursor:zoom-out;overscroll-behavior:contain}
+.pzoom-stage.zoomed img{width:200%;max-height:none;max-width:none}
+.pzoom-stage.zoomed .pzoom-illus{position:sticky;display:inline-block;left:8px;bottom:8px;margin-top:-34px}
+.pzoom-foot{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;padding:12px 18px 16px;border-top:1px solid var(--line)}
+.pzoom-foot p{margin:0;font-size:var(--fs-sm);color:var(--ink-3)}
+.pzoom-actions{display:flex;gap:10px;flex-wrap:wrap}
 
 .prod-foot{margin-top:34px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .prod-foot > div{flex:1;min-width:220px}
