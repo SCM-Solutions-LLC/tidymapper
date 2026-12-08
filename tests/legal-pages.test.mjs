@@ -28,6 +28,7 @@ const PAGES = {
   'security.html': 'Security',
   'cookies.html': 'Cookies',
   'accessibility.html': 'Accessibility',
+  'affiliate-disclosure.html': 'Affiliate links',
 };
 const FILES = Object.keys(PAGES);
 

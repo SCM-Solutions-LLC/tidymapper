@@ -23,7 +23,7 @@ const PAGES = readdirSync(new URL(root)).filter((f) => f.endsWith('.html')).sort
 
 test('the site is the set of pages we think it is', () => {
   assert.deepEqual(PAGES, [
-    '404.html', 'accessibility.html', 'cookies.html',
+    '404.html', 'accessibility.html', 'affiliate-disclosure.html', 'cookies.html',
     'index.html', 'privacy.html', 'security.html', 'terms.html',
   ]);
 });
@@ -149,7 +149,7 @@ test('the 404 page is a complete page that leads somewhere', () => {
 
   /* The point of a custom 404 is the way out. */
   assert.ok(src.includes('href="index.html"'), '404 has no link home');
-  for (const page of ['privacy.html', 'terms.html', 'security.html', 'cookies.html', 'accessibility.html']) {
+  for (const page of ['privacy.html', 'terms.html', 'security.html', 'cookies.html', 'accessibility.html', 'affiliate-disclosure.html']) {
     assert.ok(src.includes(`href="${page}"`), `404 does not link to ${page}`);
   }
   assert.ok(src.includes('mailto:contact@scmsolutions.org'), '404 gives no way to report the bad link');

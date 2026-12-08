@@ -1,5 +1,38 @@
 # Turning on the affiliate program
 
+## Launch checklist (do these in order)
+
+Nothing here is joined yet, on purpose. Every program reviews the site you
+apply with, and Amazon starts a clock the day it approves you.
+
+1. **Own domain live.** Point the new domain at GitHub Pages, then update
+   everything that still says `scmsolutions.org/tidymaps`: every
+   `rel="canonical"`, `sitemap.xml`, `robots.txt`, share/OG URLs, and the
+   Supabase auth Site URL and redirect list (the magic-code email and the
+   confirm-signup link both read it). Check one sign-in end to end.
+2. **Pages a reviewer looks for.** Privacy, Terms and
+   `affiliate-disclosure.html` are linked from every footer already. Re-read
+   them for the new domain and name, and make sure a contact address works.
+3. **Real content and some traffic first.** Amazon needs a live, public site
+   with original content, and it closes the account if it does not see
+   **3 qualifying sales within 180 days of approval**. Apply when visitors are
+   actually arriving, not the day the domain resolves.
+4. **Apply.** Amazon Associates (list the new domain as your site), then
+   Impact for Target and Walmart. Container Store via CJ or Impact.
+5. **Switch on.** Paste each ID into `js/affiliates.js` (step 2 below) and
+   deploy. That one edit tags the links, marks them `rel="sponsored nofollow"`,
+   shows the disclosure beside product links on the Products page, in the
+   plan's shopping list and on the homepage, and turns the Affiliate links page
+   from "not in any program" to naming the live ones. Amazon's required
+   sentence, "As an Amazon Associate I earn from qualifying purchases.", is
+   added automatically whenever the Amazon tag is set.
+6. **Verify.** Click one product per retailer and confirm the tag or network ID
+   is in the destination URL, then look for the disclosure above the links.
+
+There is one switch per retailer, not one per product. A product's own URL is
+tagged (Amazon) or wrapped in the network's deep link (Impact, CJ) at render
+time, so a new product needs no affiliate data of its own.
+
 TidyMap already routes every outbound retailer link through
 `js/affiliates.js`. Nothing else in the app needs to change — filling in the
 IDs below is what switches the program on.
@@ -10,7 +43,10 @@ IDs below is what switches the program on.
   fallback links get your tracking ID appended (Amazon) or get wrapped in the
   network's deep-link URL (Target, Walmart, The Container Store).
 - The FTC disclosure appears automatically: next to the shopping list on every
-  plan, and in the "Optional purchases" block on the homepage.
+  plan, on the Products page, and in the "Optional purchases" block on the
+  homepage. With Amazon on, it ends with Amazon's required sentence.
+- `affiliate-disclosure.html` (footer: "Affiliate links") names the live
+  programs instead of saying none are on.
 - The links are marked `rel="sponsored nofollow"`, which search engines require
   for paid placements and several programs ask for in their terms.
 
@@ -32,8 +68,8 @@ program actually accepts you.
    | IKEA | no US program today | links stay plain; nothing to do |
 
    Amazon needs a live site with real content before it will approve you, and
-   it requires a qualifying sale within 180 days of approval or the account is
-   closed. Apply once the homepage is up, not before.
+   it requires 3 qualifying sales within 180 days of approval or the account is
+   closed. See the launch checklist above for when to apply.
 
 2. **Paste the IDs into `js/affiliates.js`.**
 
@@ -85,8 +121,8 @@ to: showing a retailer's photography means either their image API or a
 hotlink, and both have a cost.
 
 - **Amazon** photos require the Product Advertising API, which requires an
-  approved Associates account with qualifying sales. The owner is applying
-  (October 2026). Until approval, displaying their images is outside the
+  approved Associates account with qualifying sales. The owner applies at
+  go-live on the new domain (decided 2026-12-08). Until approval, displaying their images is outside the
   licence; once it lands, a scheduled job can fill `img`, `price_usd`,
   `available` and `checked` from the API, and nothing on the cards changes.
 - **Impact-based programs** (Target, Walmart, The Container Store) generally

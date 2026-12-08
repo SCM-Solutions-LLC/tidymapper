@@ -172,6 +172,6 @@ test('both product lists say in words that the pictures are illustrations', asyn
   assert.equal(isIllustration('https://m.media-amazon.com/x.jpg'), false);
   assert.equal(isIllustration(null), false);
   const results = readFileSync(new URL('../js/screens/results.js', import.meta.url), 'utf8');
-  assert.match(js, /some\(p => isIllustration\(p\.img\)\) \? ' ' \+ ILLUSTRATION_NOTE/, 'the library price note lost the illustration note');
-  assert.match(results, /some\(s=>isIllustration\(s\.img\)\)\?' '\+ILLUSTRATION_NOTE/, 'the plan price note lost the illustration note');
+  assert.match(js, /some\(p => isIllustration\(p\.img\)\) \? ILLUSTRATION_NOTE/, 'the library price note lost the illustration note');
+  assert.match(results, /some\(s=>isIllustration\(s\.img\)\)\?ILLUSTRATION_NOTE/, 'the plan price note lost the illustration note');
 });
