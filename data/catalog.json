@@ -188,8 +188,9 @@
       "tags": ["non-slip", "large", "deep-shelf", "countertop", "corner-cabinet"],
       "dimsVerified": "cross-referenced",
       "img": "assets/products/oxo-good-grips-turntable-16in.webp", "img_kind": "illustrative",
-      "checked": "2026-07",
-      "available": true
+      "checked": "2026-12-08",
+      "available": false,
+      "note": "The Walmart page said it could not find the item on 2026-12-08 (QA tester report, confirmed by hand)."
     },
     {
       "id": "simplehouseware-can-rack-36-chrome",

@@ -28,7 +28,13 @@ export function buildCapture(){
   renderPhotoTiles();
   const input = document.getElementById('photo-input');
   if(input) input.onchange = () => { handleFiles(input.files); input.value = ''; };
+  const camera = document.getElementById('camera-input');
+  if(camera) camera.onchange = () => { handleFiles(camera.files); camera.value = ''; };
 }
+
+/* A touch screen is where a camera is at hand. Desktop browsers ignore
+   capture= and would show a second button that opens the same file dialog. */
+const hasTouchCamera = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
 export function renderPhotoTiles(){
   const grid = document.getElementById('photo-tiles');
@@ -75,6 +81,16 @@ export function renderPhotoTiles(){
       <span>Add photos</span>`;
     add.onclick = () => document.getElementById('photo-input').click();
     grid.appendChild(add);
+    if(hasTouchCamera()){
+      const shoot = document.createElement('button');
+      shoot.type = 'button';
+      shoot.className = 'wz-photo-add wz-photo-camera';
+      shoot.innerHTML = `
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+      <span>Take a photo</span>`;
+      shoot.onclick = () => document.getElementById('camera-input').click();
+      grid.appendChild(shoot);
+    }
   }
   // Advisory line: a retake usually gives a better plan, but nothing is blocked.
   const note = document.getElementById('photo-quality-note');

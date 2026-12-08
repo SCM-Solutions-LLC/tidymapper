@@ -413,6 +413,10 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
   <p class="wz-sub small">Photos are optional. Without them we build the plan from your measurements and answers, which works. It just won't describe what's actually on your shelves.</p>
   <div class="wz-photos" id="photo-tiles"></div>
   <input type="file" id="photo-input" accept="image/*" multiple class="hide">
+  <!-- Chrome on Android 14+ answers accept="image/*" with the system photo
+       picker, which has no camera. capture= opens the camera directly, so
+       phones get a second tile for it (js/screens/capture.js). -->
+  <input type="file" id="camera-input" accept="image/*" capture="environment" class="hide">
   <p class="small hide" id="photo-quality-note" style="margin:12px 0 0;color:var(--clay)"></p>
   <div class="wz-analyzing hide" id="photo-analyzing">
     <span class="wz-spin"></span>
