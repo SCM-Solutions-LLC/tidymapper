@@ -38,6 +38,24 @@ export function getCurrentScreen(){
   return current;
 }
 
+/* go() writes the draft when a step is left, so a reload kept every answer
+   except the ones given on the step still open: add a kid on Step 5, reload,
+   and the planner came back on Step 5 saying "Your answers are still here"
+   with Kids at 0 (QA retest, 2026-12-10). Write it again as the page goes.
+   `visibilitychange` to hidden, not `beforeunload`, which mobile browsers do
+   not fire reliably; `pagehide` covers the bfcache path. Wizard steps only:
+   every other screen already saves through its own path, and a page closing
+   on the landing page has nothing to add. Guarded for the Node suite. */
+function persistOpenStep(){
+  if(WIZARD_STEPS.includes(current)) persistGuestDraft();
+}
+if(typeof document!=='undefined' && typeof document.addEventListener==='function'){
+  document.addEventListener('visibilitychange', ()=>{
+    if(document.visibilityState==='hidden') persistOpenStep();
+  });
+  if(typeof addEventListener==='function') addEventListener('pagehide', persistOpenStep);
+}
+
 /* ============================================================
    Browser history
 
