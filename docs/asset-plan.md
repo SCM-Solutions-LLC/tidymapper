@@ -1,4 +1,4 @@
-# TidyMap asset plan — real photography & product screenshots
+# TidyMapper asset plan — real photography & product screenshots
 
 The landing page is designed around real assets, not illustrations. Product
 screenshots are generated from the app itself (see below). The photographs

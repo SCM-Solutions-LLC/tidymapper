@@ -4,7 +4,7 @@
    Three-step space selection (room → area → setup type), setup-specific
    default measurements, and per-space question sets (categories, goals,
    styles, detection). Content is lifted verbatim from the design
-   prototype (TidyMap Wizard.dc.html); ids map onto the production
+   prototype (TidyMapper Wizard.dc.html); ids map onto the production
    space ids used by demo scenarios, the plan engine, and saved plans.
    ============================================================ */
 

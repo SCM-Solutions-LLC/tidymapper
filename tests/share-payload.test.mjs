@@ -113,7 +113,7 @@ test('malformed rows and plans degrade to null instead of throwing', () => {
   assert.equal(sanitizeSharedPlan(null), null);
   assert.equal(sanitizeSharedPlan('not-an-object'), null);
   const p = sharedSpacePayload({ name: '', plan: null });
-  assert.equal(p.name, 'A TidyMap plan');
+  assert.equal(p.name, 'A TidyMapper plan');
   assert.equal(p.plan, null);
 });
 
@@ -319,7 +319,7 @@ test('a space named after the household falls back to a generic name', () => {
     plan: { summary: 'Two shelves of snacks.' },
     household: { kids: { present: 'yes', ages: ['Toddler'] } },
   });
-  assert.equal(p.name, 'A TidyMap plan');
+  assert.equal(p.name, 'A TidyMapper plan');
   assert.equal(p.plan.summary, 'Two shelves of snacks.');
 });
 

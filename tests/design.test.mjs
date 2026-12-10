@@ -112,12 +112,12 @@ test('the hero shows the pantry before and after, with the plan\'s zones on it',
   assert.match(hero, /class="xf-pane xf-after">\s*<img data-img="sample-after"/, 'the after photo left the frame');
   assert.match(hero, /<ol class="xf-zones"[^>]*aria-label=/, 'the zones are not a labelled list');
   assert.ok((hero.match(/<li style="--t:/g) || []).length >= 3, 'the photo carries too few zones to read as a plan');
-  // The pictures are an AI illustration, not a TidyMap result (2026-12-04,
+  // The pictures are an AI illustration, not a TidyMapper result (2026-12-04,
   // replacing a professional organizer's photo whose rights were never
   // confirmed), so the caption must say both and never claim the plan made it.
   const caption = (hero.match(/<figcaption>([^<]*)<\/figcaption>/) || [])[1] || '';
   assert.match(caption, /AI illustration/, 'the hero caption no longer says the picture is an AI illustration');
-  assert.match(caption, /not a TidyMap result/, 'the hero caption no longer says the picture is not a TidyMap result');
+  assert.match(caption, /not a TidyMapper result/, 'the hero caption no longer says the picture is not a TidyMapper result');
   assert.ok(!/after its|your plan/i.test(caption), 'the hero caption claims the plan made this pantry');
   assert.ok(!/>\s*Your (photo|plan)\s*</.test(hero), 'the frame labels an illustration as the visitor\'s plan');
 });

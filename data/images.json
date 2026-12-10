@@ -8,7 +8,7 @@
       "license": {
         "type": "ai-generated",
         "owner": "SCM Solutions LLC",
-        "note": "Generated 2026-12-04 by the owner in their own ChatGPT account (OpenAI image model; OpenAI's terms assign the output to the user) from an original text prompt; no reference photo was used. Replaces a professional organizer's photo whose rights were never confirmed. Labeled an AI illustration in the hero caption. Not a TidyMap result. Pure AI output may not be copyrightable, so others could reuse it; it carries no third-party claim."
+        "note": "Generated 2026-12-04 by the owner in their own ChatGPT account (OpenAI image model; OpenAI's terms assign the output to the user) from an original text prompt; no reference photo was used. Replaces a professional organizer's photo whose rights were never confirmed. Labeled an AI illustration in the hero caption. Not a TidyMapper result. Pure AI output may not be copyrightable, so others could reuse it; it carries no third-party claim."
       },
       "status": "ready"
     },
@@ -24,7 +24,7 @@
     },
     "product-hero-3d": {
       "file": "assets/product/hero-3d.webp",
-      "alt": "The sample pantry plan in the TidyMap 3D view: every zone labeled, shelf by shelf",
+      "alt": "The sample pantry plan in the TidyMapper 3D view: every zone labeled, shelf by shelf",
       "license": {
         "type": "first-party",
         "owner": "SCM Solutions LLC",
@@ -34,7 +34,7 @@
     },
     "og": {
       "file": "assets/og.png",
-      "alt": "TidyMap: Photograph the mess. Get a plan for every shelf. Beside it, the sample pantry plan in the TidyMap 3D view, every shelf labeled.",
+      "alt": "TidyMapper: Photograph the mess. Get a plan for every shelf. Beside it, the sample pantry plan in the TidyMapper 3D view, every shelf labeled.",
       "license": {
         "type": "first-party",
         "owner": "SCM Solutions LLC",

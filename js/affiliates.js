@@ -1,7 +1,7 @@
 /* ============================================================
    Affiliate link configuration.
 
-   TidyMap can earn a commission when someone buys through a product
+   TidyMapper can earn a commission when someone buys through a product
    link. To turn this on, join each retailer's program and paste your
    IDs below. Shoppers pay the same price either way.
 
@@ -68,6 +68,6 @@ export const AMAZON_ASSOCIATE_STATEMENT = 'As an Amazon Associate I earn from qu
    live, so an unconfigured site claims nothing it does not do. */
 export function affiliateDisclosure(){
   if(!affiliatesConfigured()) return '';
-  const base = 'TidyMap may earn a commission on qualifying purchases made through these links. Prices stay the same for you.';
+  const base = 'TidyMapper may earn a commission on qualifying purchases made through these links. Prices stay the same for you.';
   return affiliateLive('Amazon') ? `${base} ${AMAZON_ASSOCIATE_STATEMENT}` : base;
 }

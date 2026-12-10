@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Accessibility · TidyMap</title>
-<meta name="description" content="TidyMap's accessibility commitment, what we test automatically on every change, the gaps we know about, and how to tell us about one." />
+<title>Accessibility · TidyMapper</title>
+<meta name="description" content="TidyMapper's accessibility commitment, what we test automatically on every change, the gaps we know about, and how to tell us about one." />
 <link rel="canonical" href="https://scmsolutions.org/tidymaps/accessibility.html" />
 <meta name="theme-color" content="#23201c" />
 <meta name="color-scheme" content="light dark" />
@@ -23,14 +23,14 @@
 
 <header class="appbar">
   <div class="appbar-inner">
-    <a class="brand" href="index.html">TidyMap</a>
+    <a class="brand" href="index.html">TidyMapper</a>
   </div>
 </header>
 
 <main class="legal" id="main" tabindex="-1">
-  <a class="back" href="index.html">&larr; Back to TidyMap</a>
+  <a class="back" href="index.html">&larr; Back to TidyMapper</a>
   <h1>Accessibility</h1>
-  <p class="updated">Last reviewed October 25, 2026 &middot; TidyMap is built by SCM Solutions LLC</p>
+  <p class="updated">Last reviewed October 25, 2026 &middot; TidyMapper is built by SCM Solutions LLC</p>
 
   <nav aria-label="Legal documents">
     <ul class="legal-nav">
@@ -43,10 +43,10 @@
     </ul>
   </nav>
 
-  <p class="legal-lede">TidyMap aims to meet <strong>WCAG 2.1 Level AA</strong>. This page says how we hold ourselves to that, and names the places we currently fall short.</p>
+  <p class="legal-lede">TidyMapper aims to meet <strong>WCAG 2.1 Level AA</strong>. This page says how we hold ourselves to that, and names the places we currently fall short.</p>
 
   <h2>What we check on every change</h2>
-  <p>Accessibility here is a test that fails the build, not a promise in a document. Every change to TidyMap runs an automated WCAG 2.0 and 2.1 A/AA scan across most of what you can reach: the landing page, every step of the planner, the finished report, the screens past it, the sign-in dialog, and these legal pages. <strong>That scan currently reports zero violations, and a change that introduces one does not ship.</strong></p>
+  <p>Accessibility here is a test that fails the build, not a promise in a document. Every change to TidyMapper runs an automated WCAG 2.0 and 2.1 A/AA scan across most of what you can reach: the landing page, every step of the planner, the finished report, the screens past it, the sign-in dialog, and these legal pages. <strong>That scan currently reports zero violations, and a change that introduces one does not ship.</strong></p>
   <p>Three screens sit outside that scan, and we would rather name them than round up. The progress screen shown while a plan is being written and the 3D layout view are checked for their heading structure but not scanned in full. The dashboard you see when signed in is not scanned at all, because the scan runs without an account.</p>
   <p>Automated scanning catches perhaps a third of real accessibility problems, so a few things a scanner cannot see are tested separately: that every confirmation and error is announced through a live region rather than appearing silently, and that a selected card reports its state to a screen reader instead of only looking chosen.</p>
 
@@ -65,7 +65,7 @@
   <ul>
     <li><strong>The 3D layout view is a drawing on a canvas, and a screen reader cannot read the drawing.</strong> It is operable without a mouse: Tab reaches it, the arrow keys choose an item and carry it to another shelf, Space picks it up and puts it down, and each move is announced through a live region. What no assistive technology can do is take in the picture itself. Nothing in it is exclusive: every zone, product, and move it depicts is also in the written plan and the checklist, which is the accessible path through the same information.</li>
     <li><strong>The better plan needs photographs.</strong> You can finish the planner without uploading anything, and what you get is a real plan built from your measurements, your setup and your answers. What it cannot do is describe what is actually on your shelves, because nothing looked at them. There is no way to type a description of the space instead, so the fuller plan is out of reach for anyone who cannot photograph the room.</li>
-    <li><strong>No independent audit.</strong> Our testing is automated plus our own manual checks. TidyMap has not been reviewed by an accessibility specialist or tested with disabled users, and we do not publish a VPAT. We would like to change this.</li>
+    <li><strong>No independent audit.</strong> Our testing is automated plus our own manual checks. TidyMapper has not been reviewed by an accessibility specialist or tested with disabled users, and we do not publish a VPAT. We would like to change this.</li>
     <li><strong>AI-written text is not style-checked for reading level.</strong> Plans are generated, so their wording varies, and we cannot promise a consistent plain-language grade across every plan.</li>
   </ul>
 
@@ -83,7 +83,7 @@
 <footer class="site-footer">
   <div class="footer-inner">
     <div class="footer-brand">
-      <span>TidyMap</span>
+      <span>TidyMapper</span>
     </div>
     <div class="footer-links">
       <span>Built by <a href="https://scmsolutions.org">SCM Solutions</a> &middot; <a href="mailto:contact@scmsolutions.org">contact@scmsolutions.org</a></span>

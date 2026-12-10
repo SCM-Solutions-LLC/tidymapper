@@ -112,7 +112,7 @@ for (const width of [390, 1280]) {
 }
 
 /* The hero caption is what says the pictures are an AI illustration, not a
-   TidyMap result (11-27, illustration since 12-04). The before/after frame sits above it, tilted on a
+   TidyMapper result (11-27, illustration since 12-04). The before/after frame sits above it, tilted on a
    desktop, and must never cover its words. */
 for (const width of [390, 1280]) {
   test(`at ${width} the before/after frame does not cover the hero caption`, async ({ page }) => {
@@ -120,7 +120,7 @@ for (const width of [390, 1280]) {
     await page.goto('/index.html');
     const cap = page.locator('.hero-photo > figcaption');
     await expect(cap).toBeVisible();
-    await expect(cap).toContainText('not a TidyMap result');
+    await expect(cap).toContainText('not a TidyMapper result');
     const capBox = await cap.boundingBox();
     const frame = await page.locator('.xf-frame').boundingBox();
     expect(frame.y + frame.height, 'the frame covers the caption').toBeLessThanOrEqual(capBox.y + 1);

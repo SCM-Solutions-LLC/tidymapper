@@ -1,4 +1,4 @@
-# TidyMap engineering handoff
+# TidyMapper engineering handoff
 
 What is deployed, what is true of production, what is open, and why the code
 does the things that look arbitrary. Read it before changing anything.
@@ -29,7 +29,7 @@ trail `main`. When it and `git log --oneline -20` disagree, git is right
   headings, step 1 as the landing's room-coloured gallery grouped by room,
   room-coloured saved-space cards with the space's drawing. `css/app.css`.
 - **The hero pictures are #255's AI illustration**, so rights are settled.
-  Replace both shots with a real TidyMap before and after
+  Replace both shots with a real TidyMapper before and after
   (item 6's friends) before launch, and keep them out of share images
   (`assets/og.png` does not use them). The frame says "Before" and "After",
   never "your plan", and `design.test.mjs` fails on "Your photo/plan".
@@ -64,7 +64,7 @@ trail `main`. When it and `git log --oneline -20` disagree, git is right
   the spaces index is plain groups on the page, not pastel room cards, which
   reverses 11-25, and the clay tokens are deleted. The email signup stays:
   with no users it is the only way back. `design.test.mjs` guards all of it.
-- **The hero pantry photo is not a TidyMap result.** It is a professional
+- **The hero pantry photo is not a TidyMapper result.** It is a professional
   organizer's (a cropped watermark shows at the bottom edge); the caption now
   says so, and `data/images.json` marks both shots `unverified`. Open: get
   permission or replace it with a real before and after (item 6's friends
@@ -362,9 +362,9 @@ The live work list; numbers are stable, full 10-13 text in the archive.
     illustration (made in the owner's ChatGPT account from an original prompt,
     no reference photo; the before is an AI edit of the after; an earlier
     ElevenLabs free-plan version was dropped because that plan has no
-    commercial license), captioned "An AI illustration, not a TidyMap
+    commercial license), captioned "An AI illustration, not a TidyMapper
     result" and marked `ai-generated` in `data/images.json`. It is cleared for
-    share images. Still open: a real TidyMap before and after would be stronger
+    share images. Still open: a real TidyMapper before and after would be stronger
     proof (item 6's friends are the source).
     `DESIGN.md` still names the trust line and the method list #248 removed
     (Color roles, Layout grids): fold into item 25.

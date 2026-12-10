@@ -245,7 +245,7 @@ const MAILTO_LIMIT = 1800;
 export async function sendShoppingList() {
   if (!state.ai) { toast('Build a plan first.'); return; }
   const body = shoppingListText();
-  const href = `mailto:?subject=${encodeURIComponent('TidyMap shopping list')}&body=${encodeURIComponent(body)}`;
+  const href = `mailto:?subject=${encodeURIComponent('TidyMapper shopping list')}&body=${encodeURIComponent(body)}`;
   if (href.length <= MAILTO_LIMIT) {
     location.href = href;
     toast('Opening your email with the list.');

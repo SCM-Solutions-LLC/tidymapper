@@ -371,7 +371,7 @@ export function sharedSpacePayload(row) {
      generic one rather than arriving blank. */
   const name = redactText(patterns, String(row.name || '')).trim();
   return {
-    name: name || 'A TidyMap plan',
+    name: name || 'A TidyMapper plan',
     spaceType: row.space_type || null,
     goal: row.goal || null,
     dims: row.dims || null,

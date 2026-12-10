@@ -556,7 +556,7 @@ export function applySharedSpace(payload){
   state.sharedSpaceId=payload.spaceType||null;
   state.upgrades=false;                  // sanitized plans carry no product needs
   state.dims=payload.dims||null;
-  state.sharedName=payload.name||'A TidyMap plan';
+  state.sharedName=payload.name||'A TidyMapper plan';
   /* A shared payload carries no household, and it never will — that is the
      first thing the allowlist strips. But prepareDemoPlanState leaves the
      wizard's default of two adults behind, and the report's masthead renders

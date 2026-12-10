@@ -1,4 +1,4 @@
--- TidyMap telemetry report
+-- TidyMapper telemetry report
 -- ============================================================================
 -- Every query here reads public.telemetry_events, which has RLS on and no
 -- policies: run these as the service role (Supabase SQL editor / MCP), never
