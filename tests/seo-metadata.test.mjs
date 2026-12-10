@@ -78,7 +78,7 @@ test('the landing title fits a search result and the share cards repeat it', () 
   const src = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const title = /<title>([^<]+)<\/title>/.exec(src)[1];
   assert.ok(title.length <= 60, `the title is ${title.length} characters: "${title}"`);
-  assert.match(title, /^TidyMap/);
+  assert.match(title, /^TidyMapper/);
   assert.equal(/<meta property="og:title" content="([^"]+)"/.exec(src)[1], title);
   assert.equal(/<meta name="twitter:title" content="([^"]+)"/.exec(src)[1], title);
 });
@@ -94,14 +94,14 @@ test('the landing page describes itself in JSON-LD that matches the page', () =>
   const ld = JSON.parse(blocks[0][1]);
   assert.equal(ld['@context'], 'https://schema.org');
   assert.equal(ld['@type'], 'WebApplication');
-  assert.equal(ld.name, 'TidyMap');
+  assert.equal(ld.name, 'TidyMapper');
   assert.equal(ld.url, /<link rel="canonical" href="([^"]+)"/.exec(src)[1]);
   assert.equal(ld.description, /<meta name="description" content="([^"]+)"/.exec(src)[1]);
   assert.equal(ld.image, /<meta property="og:image" content="([^"]+)"/.exec(src)[1]);
   const terms = readFileSync(new URL('../terms.html', import.meta.url), 'utf8');
   assert.ok(terms.includes(ld.publisher.name), `terms.html never names "${ld.publisher.name}"`);
   if (ld.isAccessibleForFree || (ld.offers && ld.offers.price === '0')) {
-    assert.match(terms, /TidyMap is free/, 'the JSON-LD says free; terms.html no longer does');
+    assert.match(terms, /TidyMapper is free/, 'the JSON-LD says free; terms.html no longer does');
   }
   assert.equal(ld.aggregateRating, undefined, 'there are no ratings to report');
 });

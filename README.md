@@ -1,6 +1,6 @@
-# TidyMap
+# TidyMapper
 
-**TidyMap AI** — an AI home organization planner. Upload photos or a short video of a messy space (pantry, closet, garage shelf) and get a practical organization plan: what goes where, a move-by-move checklist with time estimates, and optional storage upgrades.
+**TidyMapper AI** — an AI home organization planner. Upload photos or a short video of a messy space (pantry, closet, garage shelf) and get a practical organization plan: what goes where, a move-by-move checklist with time estimates, and optional storage upgrades.
 
 Built by SCM Solutions LLC.
 
@@ -71,7 +71,7 @@ Sign-in codes are delivered through Resend using the verified
 configured in the Supabase Dashboard -> Authentication:
 
 - Sender: `tidymap@scmsolutions.org` via `smtp.resend.com`
-- Subject: "Your TidyMap Sign-In Code" with an 8-digit code, 1-hour expiry
+- Subject: "Your TidyMapper Sign-In Code" with an 8-digit code, 1-hour expiry
 - The email template is managed in the dashboard (Email Templates -> Magic
   Link). A branded alternative that matches the site's design is kept at
   `supabase/templates/otp-email.html` if you ever want to swap it in.

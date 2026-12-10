@@ -84,7 +84,7 @@ for (const key of enumerateKeys().map(({ key: k }) => k)) {
     status: 'ready',
     license: {
       type: 'first-party',
-      owner: 'TidyMap',
+      owner: 'TidyMapper',
       note: 'Rendered from remotion/ — the STEP_ART scenes in js/screens/results.js are the spec',
     },
   };

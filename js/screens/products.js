@@ -8,7 +8,7 @@ import { setArea, confirmAreaChange } from './wizard.js';
 import { escapeHtml as esc } from '../ui.js';
 
 /* ============================================================
-   Product library: every item TidyMap can suggest, grouped by room, then
+   Product library: every item TidyMapper can suggest, grouped by room, then
    by what it is.
 
    Where a product is listed is the catalog's own `library_spaces`

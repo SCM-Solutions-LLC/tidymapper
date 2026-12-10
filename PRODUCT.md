@@ -16,7 +16,7 @@ start tonight using shelves and bins they already own.
 
 ## Product Purpose
 
-TidyMap turns photos of one space into a shelf-by-shelf organization plan:
+TidyMapper turns photos of one space into a shelf-by-shelf organization plan:
 where things go and why, short timed steps, and optional sized purchases. It
 exists so that organizing a real space does not require tidying first, buying
 first, or a professional. Success is a visitor finishing the ~10-minute wizard
@@ -68,7 +68,7 @@ never "guaranteed to fit".
 
 ## Brand Commitments
 
-Name: TidyMap (also written TidyMap AI). Favicon at `assets/favicon.svg`, OG
+Name: TidyMapper (also written TidyMapper AI). Favicon at `assets/favicon.svg`, OG
 image at `assets/og.png`. The incumbent look (cream ground, serif display,
 orange accent) is **open to replacement** per the owner on 2026-09-07; it is
 evidence, not a constraint. Voice is plain, concrete, and honest; no hype, no

@@ -33,7 +33,7 @@ There is one switch per retailer, not one per product. A product's own URL is
 tagged (Amazon) or wrapped in the network's deep link (Impact, CJ) at render
 time, so a new product needs no affiliate data of its own.
 
-TidyMap already routes every outbound retailer link through
+TidyMapper already routes every outbound retailer link through
 `js/affiliates.js`. Nothing else in the app needs to change — filling in the
 IDs below is what switches the program on.
 

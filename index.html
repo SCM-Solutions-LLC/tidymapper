@@ -3,27 +3,27 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>TidyMap: An organizing plan from photos of your space</title>
+<title>TidyMapper: An organizing plan from photos of your space</title>
 <meta name="description" content="Photograph a pantry, closet or garage as it is. Get a shelf-by-shelf plan built around how your household uses it, and a 3D view you can turn and rearrange." />
 <link rel="canonical" href="https://scmsolutions.org/tidymaps/" />
 <meta name="theme-color" content="#23201c" />
 <meta name="color-scheme" content="light dark" />
 <meta property="og:type" content="website" />
-<meta property="og:site_name" content="TidyMap" />
+<meta property="og:site_name" content="TidyMapper" />
 <meta property="og:locale" content="en_US" />
-<meta property="og:title" content="TidyMap: An organizing plan from photos of your space" />
+<meta property="og:title" content="TidyMapper: An organizing plan from photos of your space" />
 <meta property="og:description" content="Photograph a pantry, closet or garage as it is today. Get a shelf-by-shelf plan built around how your household uses it, and a 3D view you can turn and rearrange. Free during early access." />
 <meta property="og:url" content="https://scmsolutions.org/tidymaps/" />
 <meta property="og:image" content="https://scmsolutions.org/tidymaps/assets/og.png" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
 <meta property="og:image:type" content="image/png" />
-<meta property="og:image:alt" content="TidyMap: Photograph the mess. Get a plan for every shelf. Beside it, the sample pantry plan in the TidyMap 3D view, every shelf labeled." />
+<meta property="og:image:alt" content="TidyMapper: Photograph the mess. Get a plan for every shelf. Beside it, the sample pantry plan in the TidyMapper 3D view, every shelf labeled." />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="TidyMap: An organizing plan from photos of your space" />
+<meta name="twitter:title" content="TidyMapper: An organizing plan from photos of your space" />
 <meta name="twitter:description" content="Photograph a pantry, closet or garage as it is. Get a shelf-by-shelf plan built around how your household uses it, and a 3D view you can turn and rearrange." />
 <meta name="twitter:image" content="https://scmsolutions.org/tidymaps/assets/og.png" />
-<meta name="twitter:image:alt" content="TidyMap: Photograph the mess. Get a plan for every shelf. Beside it, the sample pantry plan in the TidyMap 3D view, every shelf labeled." />
+<meta name="twitter:image:alt" content="TidyMapper: Photograph the mess. Get a plan for every shelf. Beside it, the sample pantry plan in the TidyMapper 3D view, every shelf labeled." />
 <link rel="icon" href="assets/favicon-48.png" sizes="48x48" type="image/png" />
 <link rel="icon" href="assets/favicon.svg" />
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
@@ -35,7 +35,7 @@
 {
   "@context": "https://schema.org",
   "@type": "WebApplication",
-  "name": "TidyMap",
+  "name": "TidyMapper",
   "url": "https://scmsolutions.org/tidymaps/",
   "description": "Photograph a pantry, closet or garage as it is. Get a shelf-by-shelf plan built around how your household uses it, and a 3D view you can turn and rearrange.",
   "image": "https://scmsolutions.org/tidymaps/assets/og.png",
@@ -113,9 +113,9 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
 
 <header class="appbar">
   <div class="appbar-inner">
-    <a class="brand" href="index.html" onclick="go('landing');return false;" aria-label="TidyMap home">
+    <a class="brand" href="index.html" onclick="go('landing');return false;" aria-label="TidyMapper home">
       <span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></span>
-      <span class="brand-word">TidyMap</span>
+      <span class="brand-word">TidyMapper</span>
     </a>
     <button class="nav-toggle" id="nav-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="site-nav" onclick="toggleSiteNav()">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l16 0M4 12l16 0M4 18l16 0"/></svg>
@@ -172,8 +172,8 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
   <!-- Hero: the promise on a sun-yellow block, and beside it the change a
        plan makes: the pantry before, and organized, with the sample plan's
        zones (js/demo-scenarios.js) drawn on the shelves they describe. Both
-       pictures are an AI illustration, not a TidyMap result, and the caption
-       says so. A real TidyMap before and after should replace them once one
+       pictures are an AI illustration, not a TidyMapper result, and the caption
+       says so. A real TidyMapper before and after should replace them once one
        exists (docs/HANDOFF.md item 6). -->
   <div class="hero" id="start">
     <div class="hero-copy">
@@ -201,7 +201,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
         </div>
         <span class="xf-arrow" aria-hidden="true">&rarr;</span>
       </div>
-      <figcaption>An AI illustration, not a TidyMap result. Zones from our sample plan.</figcaption>
+      <figcaption>An AI illustration, not a TidyMapper result. Zones from our sample plan.</figcaption>
     </figure>
   </div>
 
@@ -214,7 +214,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     </div>
   </div>
 
-  <!-- Every space TidyMap plans, rendered from the wizard's own data so the
+  <!-- Every space TidyMapper plans, rendered from the wizard's own data so the
        homepage can never drift from what the planner actually supports. -->
   <div class="home-sec" id="spaces">
     <h2>Pick a space to start</h2>
@@ -297,7 +297,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
       <figure class="story-3d" id="sample-3d">
         <p class="story-label">Interactive 3D view</p>
         <div class="story-3d-shot" onclick="runDemo('3d')">
-          <img data-img="product-hero-3d" src="assets/product/hero-3d.webp" width="1100" height="858" alt="The sample pantry plan in the TidyMap 3D view: every zone labeled, shelf by shelf" loading="lazy" onerror="this.closest('.story-3d').classList.add('hide')">
+          <img data-img="product-hero-3d" src="assets/product/hero-3d.webp" width="1100" height="858" alt="The sample pantry plan in the TidyMapper 3D view: every zone labeled, shelf by shelf" loading="lazy" onerror="this.closest('.story-3d').classList.add('hide')">
           <span class="story-3d-chip" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 9l10 6 10-6-10-6Z"/><path d="m2 15 10 6 10-6"/><path d="m2 9 10 6 10-6"/></svg> Open in 3D</span>
         </div>
         <figcaption>The same plan standing up. Spin it, zoom in, and drag any item to another shelf. Every plan comes with one.</figcaption>
@@ -311,7 +311,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     <h2>Who&rsquo;s behind this</h2>
     <div class="about-grid">
       <div class="about-lede">
-        <p>TidyMap is built by SCM Solutions, a small team, and is free while it&rsquo;s in early access.</p>
+        <p>TidyMapper is built by SCM Solutions, a small team, and is free while it&rsquo;s in early access.</p>
         <p>The rules behind every plan are ordinary professional practice: daily things at eye level, heavy things low, kids&rsquo; things reachable, hazards not. The AI reads your photos and applies them. Its job is narrower than you&rsquo;d think.</p>
       </div>
       <div class="about-facts">
@@ -348,7 +348,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
 <section class="screen wide" id="screen-products">
   <div class="prod-mast">
     <h1>Products that help</h1>
-    <p class="sec-sub">Everything TidyMap can suggest, sorted by room. Every plan works at $0 without any of it. This is the shortcut for when you already know you want the bins.</p>
+    <p class="sec-sub">Everything TidyMapper can suggest, sorted by room. Every plan works at $0 without any of it. This is the shortcut for when you already know you want the bins.</p>
   </div>
 
   <div class="prod-filters">
@@ -397,7 +397,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
   <div class="card pad prod-foot">
     <div>
       <div style="font-weight:600">Not sure what fits?</div>
-      <p class="small muted" style="margin:4px 0 0">Plan the space first and TidyMap checks each product against your measurements before it suggests anything.</p>
+      <p class="small muted" style="margin:4px 0 0">Plan the space first and TidyMapper checks each product against your measurements before it suggests anything.</p>
     </div>
     <button class="btn btn-primary" onclick="go('space')">Plan my space</button>
   </div>
@@ -1088,7 +1088,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
 <footer class="site-footer">
   <div class="footer-inner">
     <div class="footer-brand">
-      <span>TidyMap</span>
+      <span>TidyMapper</span>
     </div>
     <div class="footer-links">
       <span>Built by <a href="https://scmsolutions.org">SCM Solutions</a></span>

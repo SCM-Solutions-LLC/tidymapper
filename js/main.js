@@ -1,5 +1,5 @@
 /* ============================================================
-   TidyMap — entry point
+   TidyMapper — entry point
    ============================================================ */
 import { toast, setAppbarHeightVar, toggleSiteNav } from './ui.js';
 import { state, restoreGuestDraft, applySharedSpace, resetPlanRecord, persistGuestDraft, getUnits } from './state.js';
@@ -78,7 +78,7 @@ setRail();
 setAppbarHeightVar();
 addEventListener('resize', () => { setAppbarHeightVar(); });
 
-// TidyMap now runs analysis server-side; scrub any bring-your-own-key
+// TidyMapper now runs analysis server-side; scrub any bring-your-own-key
 // remnants from the prototype era.
 /* Guarded: reading localStorage THROWS, rather than returning null, when site
    data is blocked — third-party-cookie blocking, Safari's Lockdown mode, an
@@ -89,7 +89,7 @@ try{
   if(localStorage.getItem('tidymap_key')){
     localStorage.removeItem('tidymap_key');
     localStorage.removeItem('tidymap_model');
-    setTimeout(()=>toast('TidyMap now runs its own AI. Your saved API key was removed from this browser.'), 800);
+    setTimeout(()=>toast('TidyMapper now runs its own AI. Your saved API key was removed from this browser.'), 800);
   }
 }catch(e){ /* no storage available; nothing to clean up */ }
 

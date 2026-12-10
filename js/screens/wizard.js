@@ -12,7 +12,7 @@
    Screens whose content depends on earlier answers (setup cards,
    per-space questions, review summary) are re-rendered every time
    they're entered — the router calls renderWizardScreen(id) from go().
-   All other copy is lifted verbatim from TidyMap Wizard.dc.html.
+   All other copy is lifted verbatim from TidyMapper Wizard.dc.html.
    ============================================================ */
 import {
   ROOMS, AREAS, SPACE_CFG, STYLESETS, SETUP_TYPES, SETUP_DIMS, ROOMY, INSIDE_DEPTH,

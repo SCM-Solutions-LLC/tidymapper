@@ -36,7 +36,7 @@ const catalog = JSON.parse(readFileSync(new URL('../data/catalog.json', import.m
    string would get past some of that; it would also be a scraper posing as a
    person on the sites whose affiliate terms the owner is applying under. A
    blocked page is reported as unknown, which costs nothing but a look. */
-const UA = 'TidyMap-availability-check/1 (+https://scmsolutions.org/tidymaps/)';
+const UA = 'TidyMapper-availability-check/1 (+https://scmsolutions.org/tidymaps/)';
 
 /* The phrases sit in the first few hundred KB of a product page. Read up to
    this many bytes and stop, rather than buffering whatever a page streams. */
