@@ -23,8 +23,10 @@ const PAGES = readdirSync(new URL(root)).filter((f) => f.endsWith('.html')).sort
 
 test('the site is the set of pages we think it is', () => {
   assert.deepEqual(PAGES, [
-    '404.html', 'accessibility.html', 'affiliate-disclosure.html', 'cookies.html',
-    'index.html', 'privacy.html', 'security.html', 'terms.html',
+    '404.html', 'accessibility.html', 'affiliate-disclosure.html', 'closet-organization.html',
+    'cookies.html', 'fridge-organization.html', 'garage-organization.html', 'guides.html',
+    'index.html', 'linen-closet-organization.html', 'pantry-organization.html',
+    'privacy.html', 'security.html', 'terms.html', 'under-sink-organization.html',
   ]);
 });
 

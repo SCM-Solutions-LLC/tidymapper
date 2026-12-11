@@ -13,7 +13,8 @@ import { readFileSync, readdirSync } from 'node:fs';
    (personalize.js splits a cite on any dash it might have been written with). */
 
 const root = new URL('../', import.meta.url);
-const PAGES = ['index.html', '404.html', 'privacy.html', 'terms.html', 'security.html', 'cookies.html', 'accessibility.html', 'affiliate-disclosure.html'];
+const PAGES = ['index.html', '404.html', 'privacy.html', 'terms.html', 'security.html', 'cookies.html', 'accessibility.html', 'affiliate-disclosure.html',
+  'guides.html', 'pantry-organization.html', 'closet-organization.html', 'garage-organization.html', 'fridge-organization.html', 'under-sink-organization.html', 'linen-closet-organization.html'];
 
 function scripts(dir) {
   return readdirSync(new URL(dir, root), { withFileTypes: true }).flatMap((e) =>

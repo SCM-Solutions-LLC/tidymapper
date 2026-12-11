@@ -9,7 +9,8 @@ import { track, telemetryStatus } from './telemetry.js';
 import { setRail, go, goNext, goBack, restart, getCurrentScreen, initHistory } from './router.js';
 import { getSession } from './auth.js';
 import { fetchSpace, applyLoadedSpace, saveAfterSignIn } from './db.js';
-import { WIZARD_STEPS } from './screens/wizard.js';
+import { WIZARD_STEPS, setArea } from './screens/wizard.js';
+import { ROOMS, AREAS } from './wizard-data.js';
 import { buildAll } from './screens/index.js';
 import { runDemo, requestInvite, initLanding, navHome } from './screens/landing.js';
 import { handleFiles } from './screens/capture.js';
@@ -127,6 +128,14 @@ initializeRoute({
   resumeSteps:WIZARD_STEPS,
   dropRestoredPlan:()=>{ resetPlanRecord(state); persistGuestDraft(); },
   saveRestoredPlan:()=>{ saveAfterSignIn(); },
+  // A guide's "Plan my pantry" link: pick the space, open the next step.
+  startPlan:(spaceId)=>{
+    const room=ROOMS.find(r=>(AREAS[r.id]||[]).some(a=>a.id===spaceId));
+    if(!room) return false;
+    setArea(room.id, spaceId);
+    go('setup');
+    return true;
+  },
   /* Read-only share links, in two halves on purpose: the fetch must leave
      state alone so startup can check whether the visitor navigated away
      before any of it is applied (js/startup.js). */
