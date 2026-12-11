@@ -1028,6 +1028,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
   let zoneLabelsOn=true;
   const camDir=new THREE.Vector3();
   const camRight=new THREE.Vector3();
+  const camUp=new THREE.Vector3();
   const inView=new THREE.Vector3();
   const LABEL_SIDE_LIMIT=0.96;
   /* On-screen height of a zone label's pill, in CSS px. The sprite's canvas
@@ -1045,6 +1046,8 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     camera.getWorldDirection(camDir);
     camera.updateMatrixWorld();
     camRight.setFromMatrixColumn(camera.matrixWorld, 0);
+    camUp.setFromMatrixColumn(camera.matrixWorld, 1);
+    shownLabels.length=0;
     const halfTanV=Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
     const halfTanH=halfTanV*camera.aspect;
     const frameH=renderer.domElement.clientHeight;
@@ -1086,7 +1089,70 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
       const room=half-label.scale.x/2;
       const x=Math.min(room, Math.max(-room, inView.x));
       label.position.copy(anchor).addScaledVector(camRight, x-inView.x);
+      /* The label's box in normalised device coordinates, for the pass
+         below: labels sit at different depths, so the screen is the only
+         place two of them can be compared. */
+      const hw=label.scale.x/2/(depth*halfTanH);
+      const ndcY=inView.y/(depth*halfTanV);
+      const perY=1/(depth*halfTanV);
+      shownLabels.push({
+        label, depth, shift:0,
+        x0:x/(depth*halfTanH)-hw, x1:x/(depth*halfTanH)+hw,
+        y0:ndcY-label.scale.y*label.center.y*perY,
+        y1:ndcY+label.scale.y*(1-label.center.y)*perY,
+      });
     }
+    separateZoneLabels(halfTanV, frameH);
+  }
+
+  /* Holding a label at a readable size and sliding it into a narrow frame
+     both move it toward its neighbours, and neither rule looked at them. On
+     a phone two closet labels, "Upper shelf: right side" and "Upper rod",
+     were drawn 17px apart, one pill over the other, and 13 of the 37 setups
+     had a pair like it (QA retest, 2026-12-10).
+
+     Labels are taken top to bottom by where their builders put them, which
+     is the same every frame, so nothing swaps places mid-orbit. One that
+     lands on a label already placed drops just below it, by the least that
+     clears it. If that walks the lowest off the bottom of the frame, the
+     second pass lifts it back in and carries up only the ones in its way.
+     A label with room where it was built is never touched. */
+  const shownLabels=[];
+  const LABEL_GAP_PX=3;
+  const LABEL_BOTTOM_LIMIT=-0.97;
+  const overlapsX=(a,b)=>a.x0<b.x1 && b.x0<a.x1;
+  function separateZoneLabels(halfTanV, frameH){
+    const list=shownLabels;
+    if(list.length>1 && frameH>0){
+      const gap=LABEL_GAP_PX/frameH*2;
+      const move=(e,dy)=>{ e.y0+=dy; e.y1+=dy; e.shift+=dy; };
+      list.sort((a,b)=>b.y1-a.y1);
+      for(let i=1;i<list.length;i++){
+        const e=list[i];
+        for(let guard=0;guard<list.length;guard++){
+          let hit=null;
+          for(let j=0;j<i;j++){
+            const p=list[j];
+            if(overlapsX(e,p) && e.y1>p.y0-gap && e.y0<p.y1+gap && (!hit || p.y0<hit.y0)) hit=p;
+          }
+          if(!hit) break;
+          move(e, hit.y0-gap-e.y1);
+        }
+      }
+      for(let i=list.length-1;i>=0;i--){
+        const e=list[i];
+        let floor=LABEL_BOTTOM_LIMIT;
+        for(let j=i+1;j<list.length;j++){
+          const p=list[j];
+          if(overlapsX(e,p) && p.y1+gap>floor && p.y0<e.y1+gap) floor=p.y1+gap;
+        }
+        if(e.y0<floor) move(e, floor-e.y0);
+      }
+      for(const e of list){
+        if(e.shift) e.label.position.addScaledVector(camUp, e.shift*e.depth*halfTanV);
+      }
+    }
+    list.length=0;
   }
 
   if(envTarget) scopeEnvironment(scene, envTarget.texture);
