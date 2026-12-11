@@ -500,6 +500,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
   const ground=new THREE.Mesh(
     new THREE.CircleGeometry(S*1.9, 64),
     new THREE.MeshStandardMaterial({color:COLORS.floor,roughness:1,transparent:true,alphaMap:floorFade(),depthWrite:false}));
+  ground.name='floor';
   ground.renderOrder=-1;
   ground.rotation.x=-Math.PI/2;
   ground.position.y=-0.18;

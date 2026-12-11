@@ -26,7 +26,7 @@ async function build(page, cases) {
       let ground = null;
       view.scene.traverse((node) => {
         if (node.userData && node.userData.isShelfBoard) boardTops.push(node.position.y + node.geometry.parameters.height / 2);
-        if (node.geometry && node.geometry.type === 'PlaneGeometry' && node.rotation.x < -1.5) ground = node.position.y;
+        if (node.name === 'floor') ground = node.position.y;
       });
       out.push({
         id: c.setup, layout: layout.type,
