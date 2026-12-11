@@ -16,11 +16,12 @@ import { placementFor, wallGroups, levelLabel } from '../placement.js';
 import { fridgeParts, fridgeRowRun } from '../three/fridgePlan.js';
 import {
   normalizeViewerGeometry,geometryWithShelfCount,geometryWithShelfHeight,
-  shelfHeightInches,mapForShelfCount,inferLSide,
+  geometryWithoutShelf,geometryWithShelfBelow,
+  shelfHeightInches,inferLSide,
 } from '../three/viewerOptions.js';
 import {
   isRoomLayout,roomPlanFor,roomBoardGeometry,roomRowRun,boardYsFor,
-  boardYsFromFracs,gapsAboveFor,doorRowsOf,shelfRowsOf,cabinetShelfGeometry,hangsDoorRows,plainBoardClearance,arrangementGeometryFor,ARRANGEMENT_VERSION,
+  boardYsFromFracs,gapsAboveFor,doorRowsOf,shelfRowsOf,cabinetShelfGeometry,shelfMapForBoards,boardRowIds,BOARD_UNIT_TYPES,hangsDoorRows,plainBoardClearance,arrangementGeometryFor,ARRANGEMENT_VERSION,
 } from '../three/roomBoards.js';
 
 /* 3D screen wrapper. three.js (~680KB) loads only when this opens. */
@@ -147,8 +148,8 @@ function currentSceneInput(){
   let resolved=currentLayout();
   const sourceGeometry=dimsPreview||activeGeometry();
   let geometry=normalizeViewerGeometry(sourceGeometry,resolved.type);
-  const map=resolved.type==='shelves'
-    ?mapForShelfCount(activeMapV2(),geometry.shelfCount):activeMapV2();
+  const map=BOARD_UNIT_TYPES.includes(resolved.type)
+    ?shelfMapForBoards(activeMapV2(),geometry,resolved):activeMapV2();
   resolved=currentLayout(map);
   /* A room's shelfCount is boards per wall, not plan rows: the fullest wall
      sets it (js/three/roomBoards.js). A geometry that does not yet say so,
@@ -202,7 +203,13 @@ function dragOptions(kids){
       }
       markDirty();
     },
-    onSelect: showMoveBar,
+    onSelect(item, where){
+      if(item) closeShelfBar();
+      showMoveBar(item, where);
+    },
+    onSurfaceTap(surface){
+      if(!surface||!openShelfBar(surface)) closeShelfBar();
+    },
   };
 }
 
@@ -214,7 +221,11 @@ function showMoveBar(item, where){
   if(!bar||!name) return;
   const show=!!item&&!state.shareView;
   bar.classList.toggle('hide',!show);
-  if(show) name.innerHTML=`${escapeHtml(item.userData.name||'Item')}<span>${escapeHtml(where||'')}</span>`;
+  if(!show) return;
+  const editable=shelfEditAllowed(currentLayout());
+  name.innerHTML=`${escapeHtml(item.userData.name||'Item')}`+(editable
+    ?`<button type="button" class="v3d-move-shelf" aria-label="Edit ${escapeHtml(where||'this level')}">${escapeHtml(where||'')}</button>`
+    :`<span>${escapeHtml(where||'')}</span>`);
 }
 
 function initMoveBar(){
@@ -231,6 +242,213 @@ function initMoveBar(){
   });
 }
 
+/* ---------- editing a shelf on the drawing ----------
+
+   Adding, removing and resizing shelves lived only under Adjust: a count
+   slider and one height slider per level, below the drawing on a phone
+   (Saawan, 12-11: "what about adding/removing shelves, changing the height
+   of it"). This is the same geometry change, made on the shelf itself: tap
+   a shelf (or the shelf's name on an item's move bar) and a bar offers
+   raise, lower, add one below, remove. Every layout whose levels the Adjust
+   sliders change gets it, under that layout's own noun (drawer, bay, zone).
+
+   A surface names its level by where it stands: the board in the geometry
+   nearest its height. A door bin and a hanging rod are not boards and have
+   no height of their own to change. */
+const SHELF_STEP_IN=1;
+let shelfEdit=null;   // { board } while the bar is open
+let shelfKeep=false;  // true across the rebuild the bar itself asked for
+
+/* Which of the geometry's levels a surface is. In a unit the plan's rows and
+   the geometry's levels are one list (door rows aside), so a surface is the
+   level at its place in that list: the number the Adjust tab's height sliders
+   give it, and a hanging rod or a worktop counts like any other. A room's
+   count is boards per wall, not rows, so there a shelf row is the board
+   nearest its height, and a rod, the floor and the door are no board at all. */
+function shelfBoardFor(surface, geometry, resolved){
+  if(!surface||!view||surface.kind==='door') return -1;
+  if(!isRoomLayout(resolved.type)){
+    const levels=(view.surfaces||view.shelves).filter(s=>s.kind!=='door').sort((a,b)=>a.index-b.index);
+    if(levels.length===geometry.shelfCount) return levels.indexOf(surface);
+  }
+  if(surface.kind!=='shelf') return -1;
+  const ys=boardYsFor(geometry);
+  const y=Number(surface.y);
+  if(!Number.isFinite(y)||!ys.length) return -1;
+  let best=-1, bestD=Infinity;
+  ys.forEach((by,k)=>{ const d=Math.abs(by-y); if(d<bestD){ bestD=d; best=k; } });
+  return best;
+}
+
+/* Everything the scene draws, as one number, so a change that the layout
+   did not answer (a bay under a bed has no height to raise) can be told
+   from one it did, and taken back. */
+function drawnSignature(){
+  if(!view) return '';
+  let n=0, sum=0;
+  view.scene.traverse(o=>{
+    if(!o.isMesh) return;
+    n++;
+    const g=(o.geometry&&o.geometry.parameters)||{};
+    sum+=o.position.x*1.3+o.position.y*1.7+o.position.z*0.7+o.scale.y
+      +(Number(g.height)||0)*0.9+(Number(g.width)||0)*0.4+(Number(g.depth)||0)*0.2;
+  });
+  return `${n}:${sum.toFixed(1)}`;
+}
+
+function shelfEditAllowed(resolved){
+  return !state.shareView&&resolved.type!=='fridge';
+}
+
+function renderShelfBar(){
+  const bar=document.getElementById('v3d-shelf');
+  if(!bar) return;
+  if(!shelfEdit){ bar.classList.add('hide'); return; }
+  const {geometry,resolved}=currentSceneInput();
+  if(!shelfEditAllowed(resolved)||shelfEdit.board>=geometry.shelfCount){ shelfEdit=null; bar.classList.add('hide'); return; }
+  const room=isRoomLayout(resolved.type);
+  const many=room?'shelves':(LEVEL_NOUN[resolved.type]||'shelves');
+  const one=singularLevel(many);
+  const One=one.charAt(0).toUpperCase()+one.slice(1);
+  const name=document.getElementById('v3d-shelf-name');
+  const numbered=`${One} ${shelfEdit.board+1} of ${geometry.shelfCount}`;
+  // The level's own name, read off the drawing so it is right after a board
+  // is added or taken out. A room's board runs round every wall and has none.
+  const levels=room||!view?[]:(view.surfaces||view.shelves).filter(s=>s.kind!=='door').sort((a,b)=>a.index-b.index);
+  const at=levels.length===geometry.shelfCount?levels[shelfEdit.board]:null;
+  const own=String((at&&at.row&&at.row.lv)||'');
+  if(name) name.innerHTML=`${escapeHtml(own||numbered)}`
+    +`<span>${own?escapeHtml(numbered)+', ':''}${fmtDim(shelfHeightInches(geometry,shelfEdit.board))} high${room?', on every wall':''}</span>`;
+  const label={ up:`Raise this ${one}`, down:`Lower this ${one}`, add:`Add a ${one} below`, remove:`Remove this ${one}` };
+  bar.querySelectorAll('[data-shelf]').forEach(btn=>{
+    if(label[btn.dataset.shelf]) btn.setAttribute('aria-label', label[btn.dataset.shelf]);
+  });
+  const count=document.getElementById('v3d-shelf-count');
+  const min=count?Number(count.min)||1:1;
+  const boards=room||BOARD_UNIT_TYPES.includes(resolved.type);
+  const remove=bar.querySelector('[data-shelf="remove"]');
+  if(remove){ remove.disabled=geometry.shelfCount<=min; remove.classList.toggle('hide',!boards); }
+  const add=bar.querySelector('[data-shelf="add"]');
+  if(add){ add.disabled=geometry.shelfCount>=12; add.classList.toggle('hide',!boards); }
+  bar.classList.remove('hide');
+}
+
+function openShelfBar(surface){
+  const {geometry,resolved}=currentSceneInput();
+  if(!shelfEditAllowed(resolved)) return false;
+  const board=shelfBoardFor(surface, geometry, resolved);
+  if(board<0) return false;
+  if(detach&&detach.clearSelection) detach.clearSelection();
+  shelfEdit={ board };
+  renderShelfBar();
+  return true;
+}
+
+function closeShelfBar(){
+  shelfEdit=null;
+  renderShelfBar();
+}
+
+/* Where each item is, renumbered for a board put in or taken out. A board
+   is a surface index and the first part of an item's id (scene.js
+   itemIdFor), so both move with the boards under them: an item dragged to
+   the bottom shelf is still on the bottom shelf after one is added above
+   it. What stood on a board that was taken out is left to its row, which
+   the map has already moved to the board beside it. */
+function placementsAfterBoardChange(placements,{ added, removed }){
+  const shift=n=>(Number.isInteger(added)?(n>=added?n+1:n):(n>removed?n-1:n));
+  return placements.map(p=>{
+    const m=/^(\d+)-(.*)$/.exec(String(p.itemId||''));
+    if(!m) return null;
+    const row=Number(m[1]);
+    if(Number.isInteger(removed)&&(row===removed||row===(removed>0?removed-1:1)||p.shelfIndex===removed)) return null;
+    return { ...p, itemId:`${shift(row)}-${m[2]}`, shelfIndex:shift(p.shelfIndex) };
+  }).filter(Boolean);
+}
+let placementsCarried=null;
+
+function shelfAction(kind){
+  if(!shelfEdit) return;
+  if(kind==='done'){ closeShelfBar(); return; }
+  const {geometry,resolved}=currentSceneInput();
+  const base=dimsPreview||geometry;
+  const board=shelfEdit.board;
+  const moving=kind==='up'||kind==='down';
+  const unit=BOARD_UNIT_TYPES.includes(resolved.type);
+  if(!moving&&!unit&&!isRoomLayout(resolved.type)) return;
+  // In a board unit the rows stay on their own boards (geometry.levelRows).
+  const rowIds=unit?boardRowIds(activeMapV2(),resolved):undefined;
+  let next=null, edit=shelfEdit, carried=null;
+  if(moving){
+    /* One inch a press, but always a press the drawing answers: a level
+       within a few inches of the floor is drawn on it (roomBoards
+       boardYsFromFracs), so the step grows until the board itself moves,
+       or the neighbours stop it. */
+    const dir=kind==='up'?1:-1;
+    const was=shelfHeightInches(base,board);
+    const drawn=boardYsFor(base)[board];
+    for(let step=1;step<=24;step++){
+      const tried=geometryWithShelfHeight(base,board,was+dir*step*SHELF_STEP_IN);
+      if(shelfHeightInches(tried,board)===shelfHeightInches(next||base,board)) break;
+      next=tried;
+      if(Math.abs(boardYsFor(next)[board]-drawn)>0.05) break;
+    }
+    if(!next){
+      toast(kind==='up'?'It is as high as it can go here.':'It is as low as it can go here.');
+      return;
+    }
+  }else if(kind==='add'){
+    next=geometryWithShelfBelow(base,board,rowIds);
+    if(next.shelfCount===geometry.shelfCount){ toast('There is no room for another one there.'); return; }
+    edit={ board:next.insertedAt };
+    if(unit) carried=placementsAfterBoardChange(view.placements(),{ added:next.insertedAt });
+    delete next.insertedAt;
+  }else if(kind==='remove'){
+    next=geometryWithoutShelf(base,board,rowIds);
+    if(next.shelfCount===geometry.shelfCount) return;
+    edit={ board:Math.min(board,next.shelfCount-1) };
+    if(unit) carried=placementsAfterBoardChange(view.placements(),{ removed:board });
+  }else return;
+
+  const before={ preview:dimsPreview, drawn:drawnSignature(), edit:shelfEdit };
+  const rebuild=()=>{ shelfKeep=true; try{ rebuildScene(); } finally{ shelfKeep=false; placementsCarried=null; } };
+  dimsPreview=next;
+  shelfEdit=edit;
+  placementsCarried=carried;
+  rebuild();
+  if(drawnSignature()===before.drawn){
+    // The layout draws this level where it is whatever the number says.
+    dimsPreview=before.preview;
+    shelfEdit=before.edit;
+    rebuild();
+    toast(moving?'This one stays where it is in this layout.':'This layout keeps the levels it has.');
+    return;
+  }
+  markDirty();
+}
+
+function initShelfBar(){
+  const bar=document.getElementById('v3d-shelf');
+  if(bar&&!bar.dataset.wired){
+    bar.dataset.wired='1';
+    bar.addEventListener('click',e=>{
+      const btn=e.target.closest('[data-shelf]');
+      if(btn&&!btn.disabled) shelfAction(btn.dataset.shelf);
+    });
+  }
+  // The shelf's name on an item's move bar opens the bar for that shelf.
+  const name=document.getElementById('v3d-move-name');
+  if(name&&!name.dataset.wired){
+    name.dataset.wired='1';
+    name.addEventListener('click',e=>{
+      if(!e.target.closest('.v3d-move-shelf')||!view||!detach||!detach.selected) return;
+      const item=detach.selected();
+      const surface=item&&(view.surfaces||view.shelves).find(s=>s.index===item.userData.shelfIndex);
+      if(surface) openShelfBar(surface);
+    });
+  }
+}
+
 function queueRebuild(){
   clearTimeout(rebuildTimer);
   rebuildTimer=setTimeout(rebuildScene,180);
@@ -240,8 +458,8 @@ function rebuildScene(){
   if(!_buildScene) return;
   const canvas=document.getElementById('v3d-canvas');
   if(!canvas) return;
-  const placements=view?view.placements():
-    (state.arrangement&&state.arrangement.placements)||[];
+  const placements=placementsCarried||(view?view.placements():
+    (state.arrangement&&state.arrangement.placements)||[]);
   if(detach){ detach(); detach=null; showMoveBar(null); showPlaceBar(''); }
   if(view){ view.dispose(); view=null; }
 
@@ -259,6 +477,11 @@ function rebuildScene(){
   populateAddOrganizer();
   initInventory();
   initDimSliders(geometry, resolved);
+  initShelfBar();
+  // A rebuild the bar did not ask for (a chip, a slider) may have renumbered
+  // the levels under it, so it closes; its own rebuild keeps it on its level.
+  if(!shelfKeep) shelfEdit=null;
+  renderShelfBar();
   initStructureControls(geometry,resolved);
   updateStatus(geometry, resolved, sourceGeometry);
 }
@@ -307,6 +530,7 @@ export async function openViewer3d(){
     const kids=state.household.kids.present==='yes';
     detach=attachDrag(view, dragOptions(kids));
     initMoveBar();
+    initShelfBar();
     resizeHandler=()=>view && view.setSize();
     addEventListener('resize', resizeHandler);
     openViewer3d._retried=false;
@@ -379,7 +603,8 @@ function updateHeading(){
   const intro=document.getElementById('v3d-intro');
   if(intro) intro.textContent = (noHover()
     ? 'Drag to spin it around, pinch to zoom. Tap an item to choose it, then drag it or use the arrows to move it. '
-    : 'Drag to spin it around, scroll to zoom. Drag an item to move it, or click it to use the arrows. ') + {
+    : 'Drag to spin it around, scroll to zoom. Drag an item to move it, or click it to use the arrows. ')
+    + (shelfEditAllowed(currentLayout())?`${noHover()?'Tap':'Click'} a shelf to raise, lower, add or remove it. `:'') + {
     shared: 'The model follows this plan\'s layout and size.',
     photos: 'The model follows your photos and your answers.',
     sample: `This is our sample ${name}, not your space. Plan your own to see it drawn at your layout and size.`,
@@ -485,6 +710,7 @@ export function resetArrangement(){
 
 export function disposeViewer3d(){
   clearTimeout(rebuildTimer);
+  closeShelfBar();
   if(detach){ detach(); detach=null; showMoveBar(null); showPlaceBar(''); }
   if(resizeHandler){ removeEventListener('resize', resizeHandler); resizeHandler=null; }
   if(contextLostHandler){

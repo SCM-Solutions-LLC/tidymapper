@@ -198,3 +198,59 @@ test('even shelf spacing gives every compartment the same height, top one includ
   }
   assert.deepEqual(evenShelfFracs(1),[0.5]);
 });
+
+/* Shelf editing on the drawing (Saawan, 12-11: "adding/removing shelves,
+   changing the height"). The count slider resamples every level; these take
+   one out, or put one in, and leave the rest exactly where they are. */
+test('taking out one named level leaves the others where they were',async()=>{
+  const { geometryWithoutShelf }=await import('../js/three/viewerOptions.js');
+  const g={ width:30, height:80, depth:14, shelfCount:4, shelfYFracs:[0.1,0.3,0.6,0.9] };
+  const next=geometryWithoutShelf(g,1);
+  assert.equal(next.shelfCount,3);
+  assert.deepEqual(next.shelfYFracs,[0.1,0.6,0.9]);
+  assert.equal(next.estimated,false);
+  assert.equal(geometryWithoutShelf({ ...g, shelfCount:1, shelfYFracs:[0.5] },0).shelfCount,1,'the last level stays');
+  assert.equal(geometryWithoutShelf(g,7).shelfCount,4,'a level that is not there changes nothing');
+});
+
+test('a level added below goes halfway to the next one, and is refused where it cannot fit',async()=>{
+  const { geometryWithShelfBelow }=await import('../js/three/viewerOptions.js');
+  const g={ width:30, height:80, depth:14, shelfCount:4, shelfYFracs:[0.1,0.3,0.6,0.9] };
+  const mid=geometryWithShelfBelow(g,1);
+  assert.equal(mid.insertedAt,2);
+  assert.deepEqual(mid.shelfYFracs.map(v=>+v.toFixed(3)),[0.1,0.3,0.45,0.6,0.9]);
+  // Under a level drawn on the floor there is no below: the new one goes above it.
+  const floor=geometryWithShelfBelow(g,3);
+  assert.equal(floor.insertedAt,3);
+  assert.deepEqual(floor.shelfYFracs.map(v=>+v.toFixed(3)),[0.1,0.3,0.6,0.75,0.9]);
+  // A room's boards stop short of the floor, so its lowest gap ends there.
+  const room=geometryWithShelfBelow({ ...g, levelsAre:'boards', shelfCount:2, shelfYFracs:[0.2,0.5] },1);
+  assert.equal(room.insertedAt,2);
+  assert.ok(room.shelfYFracs[2]>0.5&&room.shelfYFracs[2]<0.86);
+  assert.equal(room.levelsAre,'boards');
+  // Two boards 5 inches apart cannot take one between them.
+  const tight=geometryWithShelfBelow({ ...g, shelfCount:2, shelfYFracs:[0.5,0.5625] },0);
+  assert.equal(tight.shelfCount,2);
+  const full={ ...g, shelfCount:12, shelfYFracs:Array.from({length:12},(_,i)=>0.05+i*0.07) };
+  assert.equal(geometryWithShelfBelow(full,3).shelfCount,12);
+});
+
+test('rows stay on their own boards when a board is added or taken out',async()=>{
+  const { geometryWithShelfBelow,geometryWithoutShelf,levelRowsFor,geometryWithShelfCount }=await import('../js/three/viewerOptions.js');
+  const g={ width:30, height:80, depth:14, shelfCount:4, shelfYFracs:[0.1,0.3,0.6,0.9] };
+  const ids=[0,1,2,3];
+  assert.deepEqual(levelRowsFor(g,ids),[[0],[1],[2],[3]]);
+  const added=geometryWithShelfBelow(g,1,ids);
+  assert.deepEqual(added.levelRows,[[0],[1],[],[2],[3]],'the new board is bare');
+  const removed=geometryWithoutShelf(added,3,ids);
+  assert.deepEqual(removed.levelRows,[[0],[1],[2],[3]],'its row went to the board above');
+  assert.deepEqual(geometryWithoutShelf(g,0,ids).levelRows,[[0,1],[2],[3]],'the top board gives its row to the one below');
+  assert.deepEqual(geometryWithoutShelf(g,2,ids).levelRows,[[0],[1,2],[3]]);
+  // More rows than boards with nothing said: the even fold.
+  assert.deepEqual(levelRowsFor({ shelfCount:2 },ids),[[0,1],[2,3]]);
+  // A list that no longer matches the rows or the count is not believed.
+  assert.deepEqual(levelRowsFor({ shelfCount:4, levelRows:[[0],[1],[2],[9]] },ids),[[0],[1],[2],[3]]);
+  assert.deepEqual(levelRowsFor({ shelfCount:4, levelRows:[[0],[1],[2,3]] },ids),[[0],[1],[2],[3]]);
+  // The count slider spreads the rows afresh.
+  assert.equal(geometryWithShelfCount(added,3).levelRows,undefined);
+});

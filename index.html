@@ -930,6 +930,18 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
                "use what I have" and for a share link. -->
           <button type="button" class="v3d-labels-btn hide" id="v3d-inv-btn" data-owner-only>Add a product</button>
         </div>
+        <!-- A shelf chosen for editing (js/screens/viewer3d.js openShelfBar):
+             the Adjust tab's count and height sliders, on the shelf itself. -->
+        <div class="v3d-move hide" id="v3d-shelf" role="group" aria-label="Edit this level">
+          <p class="v3d-move-name" id="v3d-shelf-name"></p>
+          <div class="v3d-move-btns">
+            <button type="button" class="v3d-move-btn" data-shelf="up" aria-label="Raise this shelf">&#9650;</button>
+            <button type="button" class="v3d-move-btn" data-shelf="down" aria-label="Lower this shelf">&#9660;</button>
+            <button type="button" class="v3d-move-btn v3d-shelf-word" data-shelf="add" aria-label="Add a shelf below">Add below</button>
+            <button type="button" class="v3d-move-btn v3d-shelf-word" data-shelf="remove" aria-label="Remove this shelf">Remove</button>
+            <button type="button" class="v3d-move-btn v3d-move-done" data-shelf="done" aria-label="Done">&times;</button>
+          </div>
+        </div>
         <!-- Between choosing a product and tapping its shelf. -->
         <div class="v3d-move hide" id="v3d-place" role="status">
           <p class="v3d-move-name" id="v3d-place-text"></p>

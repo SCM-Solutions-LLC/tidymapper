@@ -89,7 +89,11 @@ export function geometryWithShelfCount(geometry,count,{ preserveSpacing=true }={
   const shelfYFracs=preserveSpacing
     ?resampleShelfFracs(normalizeViewerGeometry(geometry).shelfYFracs,shelfCount,boards)
     :defaultShelfFracs(shelfCount,boards);
-  return {...geometry,shelfCount,shelfYFracs,estimated:false};
+  // A new count spreads the rows afresh; which row sat on which board
+  // (levelRows) belonged to the boards that were there.
+  const next={...geometry,shelfCount,shelfYFracs,estimated:false};
+  delete next.levelRows;
+  return next;
 }
 
 export function shelfHeightInches(geometry,index){
@@ -104,6 +108,85 @@ export function geometryWithShelfHeight(geometry,index,height){
   const min=index===heights.length-1?3:heights[index+1]+3;
   heights[index]=clamp(Number(height)||heights[index],min,max);
   return {...g,shelfYFracs:heights.map(value=>1-value/g.height),estimated:false};
+}
+
+/* Which plan rows stand on which board: one list of row ids per board, top
+   down, empty for a bare board. A geometry carries it (`levelRows`) once a
+   board has been added or taken out by name, because from then on "the j-th
+   row is on the j-th board" is no longer true. Without one, or with one that
+   no longer matches the rows or the count, it is the default: a row a board
+   in order, and when there are more rows than boards the same even fold
+   mapForShelfCount makes.
+   @param {any} geometry @param {number[]} rowIds  the shelf rows, in order */
+export function levelRowsFor(geometry,rowIds){
+  const ids=Array.isArray(rowIds)?rowIds:[];
+  const n=clamp(Math.round(Number(geometry&&geometry.shelfCount)||ids.length||1),1,12);
+  const kept=geometry&&geometry.levelRows;
+  if(Array.isArray(kept)&&kept.length===n&&kept.every(Array.isArray)){
+    const flat=kept.flat();
+    if(flat.length===ids.length&&new Set(flat).size===flat.length&&flat.every(id=>ids.includes(id))){
+      return kept.map(list=>list.slice());
+    }
+  }
+  const out=Array.from({length:n},()=>[]);
+  ids.forEach((id,j)=>out[ids.length<=n?j:Math.min(n-1,Math.floor(j*n/ids.length))].push(id));
+  return out;
+}
+
+/* One named level taken out, the others left exactly where they are. The
+   count slider cannot do this: it resamples every level to the new count,
+   so "remove the second shelf" moved all of them. The last level stays: a
+   space has at least one. With `rowIds` (a unit of plain boards), what stood
+   on the board goes to the one above it, or below when it was the top. */
+export function geometryWithoutShelf(geometry,index,rowIds){
+  const g=normalizeViewerGeometry(geometry);
+  if(g.shelfCount<=1||!Number.isInteger(index)||index<0||index>=g.shelfCount) return g;
+  const shelfYFracs=g.shelfYFracs.filter((_,i)=>i!==index);
+  const next={...g,shelfCount:shelfYFracs.length,shelfYFracs,estimated:false};
+  delete next.levelRows;
+  if(Array.isArray(rowIds)){
+    const rows=levelRowsFor(g,rowIds);
+    const into=index>0?index-1:1;
+    rows[into]=into<index?[...rows[into],...rows[index]]:[...rows[index],...rows[into]];
+    rows.splice(index,1);
+    next.levelRows=rows;
+  }
+  return next;
+}
+
+/* A level put in under the named one, halfway down to the next (or to the
+   floor under the lowest). Under a level that is already on the floor there
+   is no below, so the new one goes halfway up to the level above it. A room's
+   boards never reach the floor (roomShelfFracs), so there the lowest gap ends
+   at the floor snap. Refused, by returning the geometry unchanged, at twelve
+   levels or where the two halves would be under 3 inches each, the spacing
+   geometryWithShelfHeight keeps. `insertedAt` says where it went. With
+   `rowIds` the new board is bare and every row stays on the board it had. */
+const FLOOR_SNAP=0.86;
+export function geometryWithShelfBelow(geometry,index,rowIds){
+  const g=normalizeViewerGeometry(geometry);
+  if(g.shelfCount>=12||!Number.isInteger(index)||index<0||index>=g.shelfCount) return g;
+  const fracs=g.shelfYFracs;
+  const boards=meansBoards(g);
+  const onFloor=!boards&&fracs[index]>=FLOOR_SNAP;
+  let above, below, at;
+  if(onFloor){
+    above=index>0?fracs[index-1]:0; below=fracs[index]; at=index;
+  }else{
+    above=fracs[index];
+    below=index+1<fracs.length?fracs[index+1]:(boards?FLOOR_SNAP-0.01:1);
+    at=index+1;
+  }
+  if((below-above)*g.height<6) return g;
+  const shelfYFracs=[...fracs.slice(0,at),(above+below)/2,...fracs.slice(at)];
+  const next={...g,shelfCount:shelfYFracs.length,shelfYFracs,estimated:false,insertedAt:at};
+  delete next.levelRows;
+  if(Array.isArray(rowIds)){
+    const rows=levelRowsFor(g,rowIds);
+    rows.splice(at,0,[]);
+    next.levelRows=rows;
+  }
+  return next;
 }
 
 /* Fold the plan's rows down to the number of shelves the viewer draws.
@@ -126,28 +209,32 @@ export function mapForShelfCount(map,count){
   if(rows.length<=shelfCount) return rows.map((row,index)=>({...row,srcRows:[srcIndex(row,index)]}));
   const buckets=Array.from({length:shelfCount},()=>[]);
   rows.forEach((row,index)=>buckets[Math.min(shelfCount-1,Math.floor(index*shelfCount/rows.length))].push(index));
-  return buckets.map((members,shelfIndex)=>{
-    const bucket=members.map(index=>rows[index]);
-    const safety=bucket.find(row=>row.safety&&row.safety.flag);
-    const first={...bucket[0]};
-    delete first.wall;
-    delete first.tier;
-    const wall=bucket.every(row=>row.wall===bucket[0].wall)?bucket[0].wall:null;
-    const tiers=bucket.map(row=>row.tier).filter(Number.isInteger);
-    return {
-      ...first,
-      ...(wall?{wall}:{}),
-      ...(wall&&tiers.length?{tier:Math.min(...tiers)}:{}),
-      shelfIndex,
-      srcRows:members.map(index=>srcIndex(rows[index],index)),
-      lv:bucket.map(row=>row.lv).filter(Boolean).join(' + '),
-      zone:bucket.map(row=>row.zone).filter(Boolean).join(' + '),
-      why:bucket.map(row=>row.why).filter(Boolean).join(' '),
-      eye:bucket.some(row=>row.eye),
-      safety:safety?safety.safety:(bucket[0].safety||{flag:null,why:null}),
-      items:bucket.flatMap(row=>row.items||[]),
-    };
-  });
+  return buckets.map((members,shelfIndex)=>mergedRow(members.map(index=>rows[index]),shelfIndex,members.map(index=>srcIndex(rows[index],index))));
+}
+
+/* Several plan rows drawn as one level: the first row's own fields, every
+   row's items, and the names joined so the label still says what is there.
+   @param {any[]} bucket @param {number} shelfIndex @param {number[]} srcRows */
+export function mergedRow(bucket,shelfIndex,srcRows){
+  const safety=bucket.find(row=>row.safety&&row.safety.flag);
+  const first={...bucket[0]};
+  delete first.wall;
+  delete first.tier;
+  const wall=bucket.every(row=>row.wall===bucket[0].wall)?bucket[0].wall:null;
+  const tiers=bucket.map(row=>row.tier).filter(Number.isInteger);
+  return {
+    ...first,
+    ...(wall?{wall}:{}),
+    ...(wall&&tiers.length?{tier:Math.min(...tiers)}:{}),
+    shelfIndex,
+    srcRows,
+    lv:bucket.map(row=>row.lv).filter(Boolean).join(' + '),
+    zone:bucket.map(row=>row.zone).filter(Boolean).join(' + '),
+    why:bucket.map(row=>row.why).filter(Boolean).join(' '),
+    eye:bucket.some(row=>row.eye),
+    safety:safety?safety.safety:(bucket[0].safety||{flag:null,why:null}),
+    items:bucket.flatMap(row=>row.items||[]),
+  };
 }
 
 /* A room's geometry, read as boards per wall. A walk-in's plan arrives with

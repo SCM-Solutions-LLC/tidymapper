@@ -167,6 +167,24 @@
 }
 .v3d-move-btn:hover{background:var(--sel-bg)}
 .v3d-move-done{font-weight:700;font-size:var(--fs-lg)}
+.v3d-move-btn:disabled{opacity:.4;cursor:default}
+/* The shelf's name under a chosen item, as the way in to editing that shelf. */
+.v3d-move-shelf{
+  display:block;max-width:100%;padding:0;border:0;background:none;color:var(--primary-2);
+  font:inherit;font-weight:400;text-decoration:underline;text-underline-offset:2px;cursor:pointer;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;
+}
+/* Add and Remove say so: a bare plus beside two arrows read as zoom. */
+.v3d-shelf-word{width:auto;padding:0 12px;font-weight:700;white-space:nowrap}
+.v3d-shelf-word.hide{display:none}
+/* The shelf bar has five buttons; on a phone they left the name 90px, which
+   cut off the height it is there to show. There the name takes its own line. */
+@media (max-width:520px){
+  #v3d-shelf{flex-wrap:wrap;gap:4px 8px;padding-top:8px}
+  #v3d-shelf .v3d-move-name{flex:1 1 100%}
+  #v3d-shelf .v3d-move-name span{display:inline;margin-left:6px}
+  #v3d-shelf .v3d-move-btns{flex:1 1 100%;justify-content:space-between}
+}
 /* The drawing takes keyboard focus (it is a widget, not a picture); the ring
    sits inside the frame so the frame's own rule stays a rule. */
 .v3d-wrap canvas:focus-visible{outline:2px solid var(--spot);outline-offset:-3px}
