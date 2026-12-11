@@ -1,4 +1,6 @@
 const ALLOWED_ORIGINS = new Set([
+  'https://tidymapper.com',
+  'https://www.tidymapper.com',
   'https://scm-solutions-llc.github.io',
   'https://scmsolutions.org',
   'https://www.scmsolutions.org',

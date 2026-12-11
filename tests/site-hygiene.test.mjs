@@ -100,8 +100,8 @@ test('the year script rewrites every slot from the clock', async () => {
 
 test('every page names a home-screen icon iOS can use, drawn from the favicon', () => {
   /* Without the link iOS asks the domain root for /apple-touch-icon.png, and
-     the root is not this site (it lives under /tidymaps/), so a home-screen
-     shortcut got a screenshot of the page. scripts/render-touch-icon.mjs
+     the root was not this site while it lived under /tidymaps/, so a
+     home-screen shortcut got a screenshot of the page. scripts/render-touch-icon.mjs
      makes the PNG from the favicon. */
   for (const page of PAGES) {
     assert.ok(

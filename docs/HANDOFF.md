@@ -100,7 +100,9 @@ trail `main`. When it and `git log --oneline -20` disagree, git is right
 ## Product state
 
 Static ES-module site (no build step) on GitHub Pages at
-`scmsolutions.org/tidymaps`; Supabase backend (Postgres + RLS, magic-code
+`tidymapper.com` (bought at Porkbun 2026-12-10; the old
+`scmsolutions.org/tidymaps` address redirects once the Pages custom domain is
+set); Supabase backend (Postgres + RLS, magic-code
 auth, private `space-media` storage, Deno edge functions holding the AI keys;
 BYOK is gone). An 11-step wizard over ten spaces and 37 setups (`js/router.js FLOW`) feeds `analyze-space`
 (Sonnet 5.5 since 10-06). The plan reads as a report (wall tabs for rooms,
@@ -165,7 +167,7 @@ Only the owner has used it (Production health #9); first users: item 6.
 - **Rate limits:** `analyze-space` signed in 10/hr 30/day, anonymous 3/hr
   6/day (300/day global); `render-after` 3/hr 5/day, anonymous 1/hr 1/day
   (100/day global). Breakers count anonymous calls only (#165).
-- **CORS** (`_shared/cors.ts`): the github.io origin, `scmsolutions.org`,
+- **CORS** (`_shared/cors.ts`): `tidymapper.com`, `www.tidymapper.com`, the github.io origin, `scmsolutions.org`,
   `www.scmsolutions.org`, `localhost:8000` and `:8123`. Port 3000 is not on
   it: a dev server there fails preflight and telemetry silently never sends.
 - **Secrets.** Project: `ANTHROPIC_API_KEY` (dedicated, no expiry, rotated

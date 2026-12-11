@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://scmsolutions.org/tidymaps/sitemap.xml
+Sitemap: https://tidymapper.com/sitemap.xml

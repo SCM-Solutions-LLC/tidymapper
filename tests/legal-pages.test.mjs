@@ -51,7 +51,7 @@ test('every legal document exists and is a complete page', () => {
     assert.match(src, /<link rel="icon" href="assets\/favicon\.svg" \/>/, `${file}: no favicon`);
     // A canonical pointing at another page de-indexes this one.
     assert.ok(
-      src.includes(`<link rel="canonical" href="https://scmsolutions.org/tidymaps/${file}" />`),
+      src.includes(`<link rel="canonical" href="https://tidymapper.com/${file}" />`),
       `${file}: canonical URL missing or points elsewhere`,
     );
   }
@@ -183,6 +183,18 @@ test('the security page does not say guest use touches no database', () => {
   assert.match(limiter, /check_and_log_usage/, 'the limiter moved; re-derive what a guest call writes');
   assert.doesNotMatch(source['security.html'], /touches no database/i);
   assert.match(source['security.html'], /usage row/i, 'the page should say what a guest call writes');
+});
+
+
+test('the edge functions accept calls from the address the pages say they live at', () => {
+  /* The canonical link names the public origin. If cors.ts does not list it,
+     every analysis, share link and telemetry call from the live site fails
+     preflight, which is what a domain move does when only the HTML changes. */
+  const canonical = read('index.html').match(/<link rel="canonical" href="(https:\/\/[^/"]+)\//);
+  assert.ok(canonical, 'index.html has no canonical link');
+  const cors = read('supabase/functions/_shared/cors.ts');
+  assert.ok(cors.includes(`'${canonical[1]}'`), `cors.ts does not allow ${canonical[1]}`);
+  assert.ok(cors.includes(`'${canonical[1].replace('https://', 'https://www.')}'`), 'cors.ts does not allow the www form');
 });
 
 test('the security page does not claim CORS stops a request from counting', () => {
