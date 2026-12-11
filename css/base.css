@@ -101,7 +101,8 @@ main:focus{outline:none}
    On the site pages (landing, products) a phone visitor should still see what
    site they are on, so there the header button shortens to "Start" instead:
    measured, the row with the name and "Plan my space" needs 391px, and with
-   "Start" it fits down to 340. The wizard's row (step counter, Start over)
+   "Start" it fits down to 360 signed in ("My spaces" is wider than "Sign
+   in"), 340 signed out; below 360 the icon stands alone. The wizard's row (step counter, Start over)
    has no such slack and keeps the icon alone. */
 .brand-word{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cta-short{display:none}
@@ -110,7 +111,7 @@ main:focus{outline:none}
   body[data-site="1"] #nav-cta .cta-full{display:none}
   body[data-site="1"] #nav-cta .cta-short{display:inline}
 }
-@media(max-width:339px){ .brand-word{display:none} }
+@media(max-width:359px){ .brand-word{display:none} }
 .brand-icon{
   width:32px;height:32px;background:var(--spot);color:var(--stock);border-radius:11px;
   display:inline-flex;align-items:center;justify-content:center;flex:none;
