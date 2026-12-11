@@ -31,7 +31,7 @@
      rental=yes and "No drilling"), it's added once, citing the first. */
 
 import { goalIdFor, prefsForStyles, fmtIn } from './wizard-data.js';
-import { mentionsMissingSurface } from './setupStructure.js';
+import { mentionsMissingSurface, contentRuleFor } from './setupStructure.js';
 import { resetWizardAnswers } from './state.js';
 import { SPOTTED_MAX } from './plan.js';
 
@@ -1211,7 +1211,11 @@ export function applyAnswers(plan, answers, opts = {}) {
    else the eye-level zone). */
 
 /* Category names compare by stem so "Snack" and "Snacks" are one chip. */
-const catStem = (s2) => String(s2 || '').toLowerCase().trim().replace(/s$/, '');
+/* Possessives fold to the bare word, so the chip "Kids' snacks" is the
+   scenario's "Kid snacks" and not a second item on the same shelf (QA pass
+   2026-12-11, SC-PAN-B1 listed both). */
+const catStem = (s2) => String(s2 || '').toLowerCase().trim()
+  .replace(/s['’](?=\s|$)/g, '').replace(/['’]s\b/g, '').replace(/s$/, '');
 
 /* A category as a plural-tolerant, word-bounded phrase regex, so multi-word
    categories ("Paper goods") match zone labels, item names and step text as
@@ -1309,9 +1313,9 @@ const rowIndex = (rows, m) => (m && Number.isInteger(m.shelfIndex)) ? m.shelfInd
 /**
  * @param {any} normalized  the plan in state.ai (normalizeAi's shape)
  * @param {string[]} cats   the user's ticked chips
- * @param {{ offered?: string[] }} [opts]
+ * @param {{ offered?: string[], archetype?: string }} [opts]  archetype: the shape drawn, whose content rule (setupStructure) a ticked category must obey
  */
-export function applyCategoryEdits(normalized, cats, { offered } = {}) {
+export function applyCategoryEdits(normalized, cats, { offered, archetype } = {}) {
   if (!normalized || !Array.isArray(normalized.map) || !Array.isArray(cats)) return normalized;
   const want = cats.map(c => c.trim()).filter(Boolean);
   const wantStems = new Set(want.map(catStem));
@@ -1408,8 +1412,18 @@ export function applyCategoryEdits(normalized, cats, { offered } = {}) {
   // "Dry goods & grains") is present, not missing, so it gets no second item.
   const present = (cat) => allZoneNames.has(catStem(cat))
     || catParts(cat).some(part => [...allZoneNames].some(n => catPhraseRe(part).test(n)));
+  /* A shape that cannot safely hold a category (solvents on a ceiling rack)
+     gets no item for it. The plan says where it goes instead, with the same
+     note the projection writes when it removes one, so the tick is answered
+     rather than ignored. */
+  const rule = contentRuleFor(archetype);
   for (const cat of want) {
     if (present(cat)) continue;
+    if (rule && rule.excludes(cat)) {
+      normalized.safetyNotes = Array.isArray(normalized.safetyNotes) ? normalized.safetyNotes : [];
+      if (!normalized.safetyNotes.includes(rule.note)) normalized.safetyNotes.unshift(rule.note);
+      continue;
+    }
     const fit = keywordFit(normalized.map, cat)
       || normalized.map.find(m => m.eye)
       || normalized.map[0];

@@ -637,6 +637,16 @@ const ARCHETYPE_CONTENT_RULES = {
 
 const HAZARD_FLAGS = ['heavy', 'chemical', 'sharp'];
 
+/* The rule for a shape, for a caller adding things to a plan after it was
+   built: a category the user ticks is placed by applyCategoryEdits, which
+   runs after the projection that applied the rule, so without this a ticked
+   "Paint & chemicals" landed on the ceiling rack under the note saying it
+   never goes there. */
+export function contentRuleFor(archetype) {
+  const rule = ARCHETYPE_CONTENT_RULES[archetype];
+  return rule ? { excludes: (name) => rule.excludeZone.test(String(name || '')), note: rule.note } : null;
+}
+
 function applyContentRules(plan, archetype) {
   const rule = ARCHETYPE_CONTENT_RULES[archetype];
   if (!rule) return;
