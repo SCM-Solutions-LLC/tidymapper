@@ -181,12 +181,35 @@
   box-shadow:var(--shadow-sm);cursor:pointer;transition:.15s;
 }
 .v3d-keys-btn:hover{background:var(--tint)}
+/* The row itself takes no presses, only its buttons: the gaps between and
+   around them still turn the view. */
+.v3d-tools{position:absolute;top:10px;left:10px;z-index:1;display:flex;gap:8px;flex-wrap:wrap;max-width:calc(100% - 74px);pointer-events:none}
+.v3d-tools>*{pointer-events:auto}
 .v3d-labels-btn{
-  position:absolute;top:10px;left:10px;z-index:1;min-height:44px;padding:0 14px;
+  min-height:44px;padding:0 14px;
   border:var(--rule);border-radius:var(--radius-pill);background:var(--stock);color:var(--ink);
   font-family:var(--sans);font-size:var(--fs-sm);font-weight:700;box-shadow:var(--shadow-sm);cursor:pointer;
 }
 .v3d-labels-btn:hover{background:var(--tint)}
+.v3d-labels-btn.hide{display:none}
+.v3d-place-cancel{width:auto;padding:0 14px;font-weight:700}
+/* The inventory tray: a tall modal with its own scroll, one product a row. */
+.v3d-inv-modal{max-width:520px;max-height:min(86vh,720px);display:flex;flex-direction:column}
+.v3d-inv-title{margin:0;font-family:var(--sans);font-size:var(--fs-lg)}
+.v3d-inv-list{overflow-y:auto;margin-top:12px;padding-right:4px;min-height:0}
+.v3d-inv-h{margin:14px 0 6px;font-family:var(--sans);font-size:var(--fs-sm);font-weight:700;color:var(--ink-2)}
+.v3d-inv-h:first-child{margin-top:0}
+.v3d-inv-card{
+  display:flex;align-items:center;gap:12px;width:100%;min-height:64px;margin:0 0 6px;padding:8px;
+  border:var(--rule);border-radius:var(--radius);background:var(--stock);color:var(--ink);
+  text-align:left;cursor:pointer;font-family:var(--sans);
+}
+.v3d-inv-card:hover,.v3d-inv-card:focus-visible{background:var(--sel-bg);border-color:var(--primary-line)}
+.v3d-inv-thumb{flex:none;width:64px;height:64px;border-radius:var(--radius-sm);object-fit:contain;background:var(--tint)}
+.v3d-inv-generic{display:grid;place-items:center;font-size:var(--fs-lg);font-weight:700;color:var(--ink-2)}
+.v3d-inv-text{min-width:0;display:block}
+.v3d-inv-text strong{display:block;font-size:var(--fs-sm);line-height:1.3}
+.v3d-inv-text span{display:block;font-size:var(--fs-sm);color:var(--ink-2);margin-top:2px}
 .v3d-keys-btn[aria-expanded="true"]{background:var(--sel-bg);border-color:var(--primary-line);color:var(--primary-2)}
 
 .v3d-zones{align-self:start}

@@ -5,12 +5,12 @@ import { go, getCurrentScreen } from '../router.js';
 import { activeGeometry, activeMapV2, activeProductNeeds } from '../plan.js';
 import { LEVEL_NOUN, SETUP_NOUN } from '../setupStructure.js';
 import { PRODUCT_TYPES } from '../plan.js';
-import { TYPE_LABEL, shelfDepthFor, setLiveLayoutOverride } from '../catalog.js';
+import { TYPE_LABEL, shelfDepthFor, setLiveLayoutOverride, loadCatalog, catalogProducts, inSpace, fitFor } from '../catalog.js';
 import { addProductNeed } from './results.js';
 import { getSession } from '../auth.js';
 import { updateSpacePatch } from '../db.js';
 import { resolveLayout, chipArchetypesFor, ARCHETYPE_LABELS } from '../layout.js';
-import { selectedProductNeeds, groupOrganizers } from '../three/organizerKinds.js';
+import { selectedProductNeeds, groupOrganizers, visualTypeFor, isMountedOrganizer } from '../three/organizerKinds.js';
 import { planFromPhotos, planIsSample } from '../planProvenance.js';
 import { placementFor, wallGroups, levelLabel } from '../placement.js';
 import { fridgeParts, fridgeRowRun } from '../three/fridgePlan.js';
@@ -242,7 +242,7 @@ function rebuildScene(){
   if(!canvas) return;
   const placements=view?view.placements():
     (state.arrangement&&state.arrangement.placements)||[];
-  if(detach){ detach(); detach=null; showMoveBar(null); }
+  if(detach){ detach(); detach=null; showMoveBar(null); showPlaceBar(''); }
   if(view){ view.dispose(); view=null; }
 
   const {geometry,map,resolved,sourceGeometry}=currentSceneInput();
@@ -257,6 +257,7 @@ function rebuildScene(){
   applyZoneLabelPref();
   populateOrganizers();
   populateAddOrganizer();
+  initInventory();
   initDimSliders(geometry, resolved);
   initStructureControls(geometry,resolved);
   updateStatus(geometry, resolved, sourceGeometry);
@@ -325,6 +326,7 @@ export async function openViewer3d(){
     applyZoneLabelPref();
     populateOrganizers();
     populateAddOrganizer();
+    initInventory();
     initLayoutChips(resolved);
     initDimSliders(geometry, resolved);
     initStructureControls(geometry,resolved);
@@ -483,7 +485,7 @@ export function resetArrangement(){
 
 export function disposeViewer3d(){
   clearTimeout(rebuildTimer);
-  if(detach){ detach(); detach=null; showMoveBar(null); }
+  if(detach){ detach(); detach=null; showMoveBar(null); showPlaceBar(''); }
   if(resizeHandler){ removeEventListener('resize', resizeHandler); resizeHandler=null; }
   if(contextLostHandler){
     const canvas=document.getElementById('v3d-canvas');
@@ -612,6 +614,159 @@ function populateAddOrganizer(){
       toast(`${TYPE_LABEL[type]||type} added to your shopping list.`);
     }
   };
+}
+
+/* ---------- the inventory: pick a product, then tap where it goes ----------
+
+   The add control above offers eleven types from two dropdowns. This is the
+   same purchase (addProductNeed, addedByUser) chosen the way a shelf is
+   stocked: a tray of the catalog's real products for this space, each with
+   its picture, size and price, and then a tap on the shelf it is for.
+
+   A type is listed as a bare type only where the catalog has no product of
+   it for this space (Saawan, 12-11: the products "along with the generics,
+   as long as they're not duplicates"), so nothing appears twice. */
+export function inventoryEntries(products, space){
+  const live=(products||[]).filter(p=>p.available!==false&&inSpace(p, space)&&PRODUCT_TYPES.includes(p.type));
+  const listedHere=p=>Array.isArray(p.library_spaces)&&p.library_spaces.includes(space)?0:1;
+  return PRODUCT_TYPES.map(type=>{
+    const ofType=live.filter(p=>p.type===type)
+      .sort((a,b)=>listedHere(a)-listedHere(b)||a.price_usd-b.price_usd);
+    return { type, label:TYPE_LABEL[type]||type,
+      items:ofType.length?ofType.map(product=>({ type, product })):[{ type, product:null }] };
+  });
+}
+
+const dimsText=d=>d?`${d.w} w × ${d.d} d × ${d.h} h in`:'';
+
+function inventoryCard(entry){
+  const p=entry.product;
+  const label=TYPE_LABEL[entry.type]||entry.type;
+  if(!p){
+    return `<button type="button" class="v3d-inv-card" data-type="${entry.type}">
+      <span class="v3d-inv-thumb v3d-inv-generic" aria-hidden="true">+</span>
+      <span class="v3d-inv-text"><strong>${escapeHtml(label)}, any make</strong>
+      <span>No listed product for this space yet. Added as a type you can shop for.</span></span></button>`;
+  }
+  const img=p.img?`<img class="v3d-inv-thumb" src="${escapeHtml(p.img)}" alt="" loading="lazy" width="64" height="64">`
+    :'<span class="v3d-inv-thumb v3d-inv-generic" aria-hidden="true">+</span>';
+  const price=p.price_usd==null?'':`$${Number(p.price_usd).toFixed(2)}`;
+  return `<button type="button" class="v3d-inv-card" data-type="${entry.type}" data-product="${escapeHtml(p.id)}">
+    ${img}<span class="v3d-inv-text"><strong>${escapeHtml(p.name)}</strong>
+    <span>${escapeHtml([dimsText(p.dims_in), price, p.retailer].filter(Boolean).join(' · '))}</span></span></button>`;
+}
+
+let invReturnFocus=null;
+function closeInventory(){
+  const modal=document.getElementById('v3d-inv');
+  if(modal) modal.classList.add('hide');
+  if(invReturnFocus&&invReturnFocus.focus) invReturnFocus.focus();
+  invReturnFocus=null;
+}
+
+async function openInventory(){
+  const modal=document.getElementById('v3d-inv');
+  const list=document.getElementById('v3d-inv-list');
+  if(!modal||!list) return;
+  invReturnFocus=document.activeElement;
+  await loadCatalog();
+  const groups=inventoryEntries(catalogProducts(), state.space);
+  const illustrated=groups.some(g=>g.items.some(e=>e.product&&e.product.img_kind==='illustrative'));
+  list.innerHTML=groups.map(g=>`<h3 class="v3d-inv-h">${escapeHtml(g.label)}</h3>${g.items.map(inventoryCard).join('')}`).join('');
+  const note=document.getElementById('v3d-inv-note');
+  if(note) note.classList.toggle('hide',!illustrated);
+  modal.classList.remove('hide');
+  const close=modal.querySelector('.modal-x');
+  if(close) close.focus();
+}
+
+function showPlaceBar(text){
+  const bar=document.getElementById('v3d-place');
+  const label=document.getElementById('v3d-place-text');
+  if(!bar||!label) return;
+  bar.classList.toggle('hide',!text);
+  if(text) label.textContent=text;
+}
+function cancelPlacing(){
+  showPlaceBar('');
+  if(detach&&detach.pickSurface) detach.pickSurface(null);
+}
+
+function needFor(entry, level, idx){
+  const {geometry,resolved}=currentSceneInput();
+  const where=level?(level.lv||`Level ${idx+1}`):'';
+  return {
+    type:entry.type, qty:1,
+    purpose:level?`You added this from the 3D view for the ${where.toLowerCase()}.`:'You added this from the 3D view.',
+    targetZone:where,
+    maxDims:level?shelfMaxDims(geometry,idx,resolved.type,resolved):null,
+    priority:'nice',
+    addedByUser:true,
+    ...(entry.product?{ pickedProductId:entry.product.id }:{}),
+  };
+}
+
+function commitInventoryNeed(entry, need){
+  if(!addProductNeed(need)) return false;
+  markDirty();
+  queueRebuild();
+  populateAddOrganizer();
+  const name=entry.product?entry.product.name:(TYPE_LABEL[entry.type]||entry.type);
+  toast(`${name.length>48?name.slice(0,47)+'…':name} added to your shopping list.`);
+  return true;
+}
+
+function chooseInventoryEntry(entry){
+  closeInventory();
+  const visual=visualTypeFor({ type:entry.type });
+  /* Labels and latches are not drawn, and a door or hook rack hangs where
+     most drawings have no surface for it: nothing to tap, so they go
+     straight on the list. */
+  if(!visual||isMountedOrganizer(visual)||!detach||!detach.pickSurface){
+    commitInventoryNeed(entry, needFor(entry, null, 0));
+    return;
+  }
+  const kind=(TYPE_LABEL[entry.type]||entry.type).toLowerCase();
+  showPlaceBar(`${noHover()?"Tap":"Click"} the shelf for the ${kind}.`);
+  announce3d(`Choose where the ${kind} goes: tap a shelf in the drawing.`);
+  detach.pickSurface(surface=>{
+    const rows=activeMapV2();
+    let idx=rows.findIndex(r=>r===surface.row);
+    if(idx<0) idx=rows.findIndex(r=>r.shelfIndex===surface.index);
+    if(idx<0) idx=Math.max(0, Math.min(rows.length-1, surface.index));
+    const level=rows[idx];
+    const need=needFor(entry, level, idx);
+    if(entry.product&&fitFor(entry.product, need)==='no-fit'){
+      const m=need.maxDims;
+      toast(`That one does not fit the ${(level.lv||'shelf').toLowerCase()}${m?` (room for ${m.w_in} w × ${m.d_in} d × ${m.h_in} h in)`:''}. Tap another shelf.`);
+      return false;
+    }
+    showPlaceBar('');
+    return commitInventoryNeed(entry, need);
+  });
+}
+
+function initInventory(){
+  const btn=document.getElementById('v3d-inv-btn');
+  if(!btn) return;
+  // The add control's gate: no purchases for "use what I have", none for a share link.
+  btn.classList.toggle('hide',!state.upgrades||!!state.shareView);
+  if(btn.dataset.wired) return;
+  btn.dataset.wired='1';
+  btn.addEventListener('click', openInventory);
+  const modal=document.getElementById('v3d-inv');
+  if(modal){
+    modal.addEventListener('click',e=>{
+      if(e.target===modal||e.target.closest('.modal-x')){ closeInventory(); return; }
+      const card=e.target.closest('.v3d-inv-card');
+      if(!card) return;
+      const product=card.dataset.product?catalogProducts().find(p=>p.id===card.dataset.product)||null:null;
+      chooseInventoryEntry({ type:card.dataset.type, product });
+    });
+    modal.addEventListener('keydown',e=>{ if(e.key==='Escape') closeInventory(); });
+  }
+  const cancel=document.getElementById('v3d-place-cancel');
+  if(cancel) cancel.addEventListener('click', cancelPlacing);
 }
 
 function populateOrganizers(){
