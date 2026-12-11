@@ -21,7 +21,7 @@
 const RESULTS_GLOBALS = ['toggleUpgrade', 'uncheckAllUpgrades', 'setUpgrades', 'toggleStep', 'skipStep',
   'toggleStepTip', 'setStepsView', 'focusNav', 'focusDone', 'pickProduct', 'generateAfter', 'retryAnalysis'];
 const CUSTOMIZE_GLOBALS = ['useZeroPlan'];
-const EXPORT_GLOBALS = ['downloadShoppingList', 'sendShoppingList'];
+const EXPORT_GLOBALS = ['downloadShoppingList', 'sendShoppingList', 'printPlan'];
 
 /** @type {Promise<any>|null} */ let results = null;
 /** @type {Promise<any>|null} */ let loading = null;

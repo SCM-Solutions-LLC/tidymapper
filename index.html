@@ -759,7 +759,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
         </div>
         <p class="note" style="margin-top:10px">This is an illustrated layout of the plan, not a photo of your space. It shows where each group of items should go. Actual fit depends on item sizes and containers.</p>
 
-        <div class="card pad" style="margin-top:18px;display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+        <div class="card pad v3d-cta" style="margin-top:18px;display:flex;gap:16px;align-items:center;flex-wrap:wrap">
           <div style="flex:1;min-width:220px">
             <div style="font-weight:600">Walk around it in 3D</div>
             <p class="small muted" style="margin:4px 0 0">Rotate, zoom, and drag items between shelves to test a different arrangement before you touch a thing.</p>
@@ -789,7 +789,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
             <!-- A 10px row gap: each small button's tap band reaches 5px past
                  its box, and at 9px the bands of a wrapped row overlapped, so
                  a tap just under "Download list" went to the button below. -->
-            <div style="display:flex;gap:10px 9px;flex-wrap:wrap;margin-top:16px">
+            <div class="shop-actions" style="display:flex;gap:10px 9px;flex-wrap:wrap;margin-top:16px">
               <button class="btn btn-ghost btn-sm" onclick="downloadShoppingList()">Download list</button>
               <button class="btn btn-ghost btn-sm" onclick="sendShoppingList()">Send list</button>
               <button class="btn btn-ghost btn-sm" onclick="uncheckAllUpgrades()">Remove all upgrades</button>
@@ -828,7 +828,12 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
         <button class="btn btn-primary" onclick="openViewer3d()">Open the 3D view</button>
         <button class="btn btn-ghost" data-owner-only onclick="go('customize')">Adjust this plan</button>
         <button class="btn btn-ghost" data-owner-only onclick="go('save')">Save &amp; share</button>
+        <!-- No data-owner-only: someone reading a shared plan is exactly who
+             wants it on paper. -->
+        <button class="btn btn-ghost" onclick="printPlan()">Print or save as PDF</button>
       </div>
+      <!-- Paper only: a printout has no address bar to say where it came from. -->
+      <p class="print-colophon">Plan made with TidyMapper &middot; tidymapper.com</p>
     </div>
   </div>
 </section>

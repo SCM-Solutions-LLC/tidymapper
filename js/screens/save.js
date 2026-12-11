@@ -75,6 +75,7 @@ export function buildSave(){
          in memory. Everything either one needs is on the client. */
       // Fetched with the report, so these wait on nothing (js/planScreens.js).
       if(t==='Download checklist'){ loadPlanExport().then(m=>m.downloadChecklist()); return; }
+      if(t==='Print or save as PDF'){ loadPlanExport().then(m=>m.printPlan()); return; }
       if(t==='Send shopping list'){ loadPlanExport().then(m=>m.sendShoppingList()); return; }
       toast(t.replace('&amp;','&')+' is coming soon');
     };
