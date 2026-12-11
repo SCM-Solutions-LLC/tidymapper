@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* Three things the 2026-09-14 review saw on the report and the landing page:
    the toast landing on the plan (on a 390 by 844 phone it sat over the

@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* The product library, reorganised 2026-12-08: each product once, sorted by
    room and space from the catalog's own `library_spaces`, a search box, and

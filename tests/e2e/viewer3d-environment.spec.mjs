@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* Metal in the viewer used to render flat black. A MeshStandardMaterial takes
    almost all of its colour from reflections once metalness climbs, and there

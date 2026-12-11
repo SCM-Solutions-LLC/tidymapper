@@ -1,4 +1,4 @@
-import { test, expect, devices } from 'playwright/test';
+import { test, expect, devices } from './fixtures.mjs';
 import { openViewer } from './helpers.mjs';
 
 /* The 3D view told everyone to "scroll to zoom" and "Hover a zone to

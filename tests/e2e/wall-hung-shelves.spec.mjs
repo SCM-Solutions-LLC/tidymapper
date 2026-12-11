@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* Open kitchen shelving and bathroom wall shelves hang on a wall. The shelves
    builder drew them from the floor up like a freestanding unit, and skipped

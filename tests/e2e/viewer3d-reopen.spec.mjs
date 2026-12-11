@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* Opening the 3D view, going back to the plan, and opening it again is the
    single most ordinary thing a user does on this screen, and it used to get

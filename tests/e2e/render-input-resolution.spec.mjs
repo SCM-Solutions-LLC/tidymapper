@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 import { fileURLToPath } from 'node:url';
 
 /* The photo preview came back globally brightened and straightened rather than

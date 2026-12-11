@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* A saved plan stores the product it picked. The owner picked a turntable
    from a real plan and found Amazon listing it as unavailable; the catalog

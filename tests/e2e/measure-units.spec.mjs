@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* The app measured in feet and inches everywhere and offered no way out. The
    toggle changes what is DISPLAYED and never what is stored — state.dims stays

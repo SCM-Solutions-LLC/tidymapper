@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* Audit 11-24 (open item 24): leave the 3D view while it is still loading
    and the scene is built against a hidden canvas, so its drawing buffer is

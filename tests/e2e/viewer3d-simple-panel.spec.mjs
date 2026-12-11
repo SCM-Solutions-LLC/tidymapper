@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 import { openViewer, openAdjust } from './helpers.mjs';
 
 /* The 3D view opened with ten range sliders on screen: width, depth, height,

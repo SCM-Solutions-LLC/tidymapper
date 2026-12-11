@@ -2,7 +2,7 @@
 
    Not a spec file: Playwright's default testMatch only picks up *.spec.* and
    *.test.*, so this is imported, never run. */
-import { expect } from 'playwright/test';
+import { expect } from './fixtures.mjs';
 
 /* The report opens with Summary and Step-by-step expanded and the four
    reference chapters folded, so the screen is readable on a phone instead of

@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 import { expandChapters, assertResultsCoverage } from './helpers.mjs';
 
 /* A walk-in pantry's plan read as one impossibly tall unit: six rows top to

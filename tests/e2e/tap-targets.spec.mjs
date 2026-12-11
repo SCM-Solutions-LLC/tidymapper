@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 import { expandChapters, openViewer, openAdjust } from './helpers.mjs';
 
 /* The 2026-09-14 review measured the site's tap targets at 390 and found

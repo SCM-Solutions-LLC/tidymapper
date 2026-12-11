@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* The render loop used to call renderer.render() every animation frame
    forever, whether or not the scene could look any different — a

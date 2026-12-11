@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 import { expandChapters } from './helpers.mjs';
 
 /* A reach-in closet the owner ran on 2026-10-10 came back with three things

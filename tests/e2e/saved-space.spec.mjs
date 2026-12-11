@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 import { fakeSession, REF, USER_ID } from './helpers.mjs';
 
 /* Two promises this suite pins down:

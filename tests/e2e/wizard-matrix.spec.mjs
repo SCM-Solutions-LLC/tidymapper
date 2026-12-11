@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 import { expandChapters } from './helpers.mjs';
 
 /* E2E matrix: drive the real wizard (space → setup → measure →

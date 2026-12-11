@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* The header and landing buttons are plain HTML, so they are on screen and
    clickable before js/main.js has run, and each calls a global main.js has

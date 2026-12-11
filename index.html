@@ -93,6 +93,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
 <!-- critical-css:start -->
 <link rel="stylesheet" href="css/tokens.css" />
 <link rel="stylesheet" href="css/base.css" />
+<link rel="stylesheet" href="css/landing.css" />
 <!-- critical-css:end -->
 <link rel="stylesheet" href="css/components.css" />
 <link rel="stylesheet" href="css/screens.css" />
@@ -1120,6 +1121,40 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <script src="js/year.js" defer></script>
-<script type="module" src="js/main.js"></script>
+<!-- The app (js/main.js and ~150KB of modules it imports) starts one frame
+     after the first paint on a plain visit to the home page, so the hero's
+     text and photos are not competing with it for a slow phone's bandwidth.
+     The headline and lede were already painting first; Lighthouse charged
+     every byte requested before that paint to LCP, which cost the page about
+     12 points on mobile (83 -> 95 with the app out of that window). Clicks in
+     the gap are held and replayed by the early-click guard in <head>. A
+     visit with a hash or query (a share link, a reload on a wizard step, a
+     magic link) boots at once: it is going to leave the landing page. The
+     timeout covers a tab opened in the background, which never paints. -->
+<script>
+(function(){
+  var booted=false;
+  function boot(){
+    if(booted) return;
+    booted=true;
+    var s=document.createElement('script');
+    s.type='module';
+    s.src='js/main.js';
+    document.body.appendChild(s);
+  }
+  var PO=window.PerformanceObserver;
+  var paintTiming=PO&&PO.supportedEntryTypes&&PO.supportedEntryTypes.indexOf('paint')>-1;
+  if(location.hash||location.search||!paintTiming) return boot();
+  // Chrome can run animation frames before anything has painted, so wait
+  // for the first contentful paint itself rather than counting frames.
+  new PO(function(list,obs){
+    if(list.getEntriesByName('first-contentful-paint').length){
+      obs.disconnect();
+      setTimeout(boot,0);
+    }
+  }).observe({type:'paint',buffered:true});
+  setTimeout(boot,1000);
+})();
+</script>
 </body>
 </html>

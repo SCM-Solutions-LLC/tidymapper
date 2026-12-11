@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* Talha's Lighthouse run (QA, 12-08) scored the landing page 53-61. The
    landing screen faded in from opacity 0 at first paint, so its largest text

@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* The sample plan is the one plan every visitor can open, and its 3D view
    opened with a warning: "2 organizers from your list have no spot in this

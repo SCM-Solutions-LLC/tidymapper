@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 import { driveWizardToReview } from './helpers.mjs';
 
 /* The rail under the running head reached 100% at Review, dropped to 75% on

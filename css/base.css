@@ -58,6 +58,11 @@ p{margin:0 0 1em}
 /* Read by assistive tech, drawn nowhere: a live region, a name for a control
    that shows only a picture. */
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+/* Here rather than in components.css, which loads after the first paint: the
+   sign-in dialog and the wizard footer are in the page from the start with
+   this class, and without it the first paint drew the dialog open above the
+   hero, then pushed the whole page up 340px when components.css arrived. */
+.hide{display:none !important}
 .ui{font-family:var(--sans)}
 
 /* ---------- Skip link ----------

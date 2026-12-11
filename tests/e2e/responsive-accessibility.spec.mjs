@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 import { expandChapters } from './helpers.mjs';
 
 test.use({ viewport: { width: 390, height: 844 } });
