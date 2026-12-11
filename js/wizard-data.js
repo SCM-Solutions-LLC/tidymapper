@@ -257,6 +257,28 @@ export const SETUP_DIMS = {
   bench: { w: 6, h: 6, d: 2 }, toolchest: { w: 2.5, h: 3.5, d: 1.5 }, wallcabW: { w: 4, h: 2.5, d: 1.25 },
 };
 
+/* Whether the measurements in force are the user's own. Picking a setup
+   seeds its default size so the measure step has numbers to show, and those
+   defaults travelled everywhere as if someone had taken a tape to the space:
+   the analysis was told "User-measured dimensions", so it never estimated the
+   size from the photos, and the 3D view said "Built from your measurements"
+   over a plan nobody measured. Every saved AI plan up to 2026-12-11 carried
+   estimated:false for that reason.
+
+   The wizard records the answer on the dims themselves (`measured`). Dims
+   saved before the flag existed have none, and for those the only honest
+   reading is the one confirmAreaChange already uses: numbers still at the
+   card's defaults were never typed. */
+export function dimsMeasured(dims, setupId) {
+  if (!dims || typeof dims !== 'object') return false;
+  if (typeof dims.measured === 'boolean') return dims.measured;
+  const dd = SETUP_DIMS[setupId];
+  if (!dd) return true;
+  return !(Number(dims.w_in) === Math.round(dd.w * 12)
+    && Number(dims.h_in) === Math.round(dd.h * 12)
+    && Number(dims.d_in) === Math.round(dd.d * 12));
+}
+
 /* Room-like setups: depth reads as "Room depth" and the summary says "room". */
 export const ROOMY = ['walkin', 'lshape', 'walkinC', 'lshapeC', 'walkinL', 'lshapeL', 'lshapeK'];
 
