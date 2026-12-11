@@ -109,3 +109,21 @@ test('the move bar carries the chosen item along a shelf and between shelves', a
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.locator('#v3d-move')).toBeHidden();
 });
+
+/* "The labels can also get in the way from seeing things" (Saawan, 12-11).
+   The switch was in the sidebar, below the drawing on a phone and behind the
+   View tab; the drawing has its own button now, and the two agree. */
+test('the labels button on the drawing hides and shows the zone names', async ({ page }) => {
+  await openViewer(page);
+  const btn = page.locator('#v3d-labels-btn');
+  const on = () => page.evaluate(() => window.__v3dView.zoneLabelsOn());
+  await expect(btn).toHaveText('Hide labels');
+  expect(await on()).toBe(true);
+  await btn.tap();
+  expect(await on()).toBe(false);
+  await expect(btn).toHaveText('Show labels');
+  await expect(btn).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#v3d-show-labels')).not.toBeChecked();
+  await btn.tap();
+  expect(await on()).toBe(true);
+});

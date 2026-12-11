@@ -754,14 +754,27 @@ function exposeView(){
 
 function applyZoneLabelPref(){
   const box=document.getElementById('v3d-show-labels');
-  if(view && view.setZoneLabels) view.setZoneLabels(!box || box.checked);
+  const on=!box || box.checked;
+  if(view && view.setZoneLabels) view.setZoneLabels(on);
+  const btn=document.getElementById('v3d-labels-btn');
+  if(btn){
+    btn.setAttribute('aria-pressed', String(on));
+    btn.textContent=on?'Hide labels':'Show labels';
+  }
 }
 
+/* Two controls, one setting: the sidebar switch and the button on the
+   drawing. The button flips the switch, so the switch stays the record. */
 function initZoneLabelToggle(){
   const box=document.getElementById('v3d-show-labels');
   if(!box || box.dataset.wired) return;
   box.dataset.wired='1';
   box.addEventListener('change', applyZoneLabelPref);
+  const btn=document.getElementById('v3d-labels-btn');
+  if(btn) btn.addEventListener('click', ()=>{
+    box.checked=!box.checked;
+    applyZoneLabelPref();
+  });
 }
 
 /* One zone row. The dot is decoration: its colour is by position and matches

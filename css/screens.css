@@ -181,6 +181,12 @@
   box-shadow:var(--shadow-sm);cursor:pointer;transition:.15s;
 }
 .v3d-keys-btn:hover{background:var(--tint)}
+.v3d-labels-btn{
+  position:absolute;top:10px;left:10px;z-index:1;min-height:44px;padding:0 14px;
+  border:var(--rule);border-radius:var(--radius-pill);background:var(--stock);color:var(--ink);
+  font-family:var(--sans);font-size:var(--fs-sm);font-weight:700;box-shadow:var(--shadow-sm);cursor:pointer;
+}
+.v3d-labels-btn:hover{background:var(--tint)}
 .v3d-keys-btn[aria-expanded="true"]{background:var(--sel-bg);border-color:var(--primary-line);color:var(--primary-2)}
 
 .v3d-zones{align-self:start}

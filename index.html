@@ -914,6 +914,10 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
              (js/three/interact.js), and each step is read into the live
              region below. The label names whose space it is (updateHeading). -->
         <canvas id="v3d-canvas" role="application" tabindex="0" aria-label="Three-dimensional drawing of the space" aria-describedby="v3d-keys"></canvas>
+        <!-- The sidebar's "Show zone names" switch, on the drawing itself: on a
+             phone the sidebar is below the drawing behind a tab, and the names
+             are what is in the way when you are looking at it. -->
+        <button type="button" class="v3d-labels-btn" id="v3d-labels-btn" aria-pressed="true">Hide labels</button>
         <!-- Shown while an item is chosen (a tap, or a click that does not
              move): its name and where it sits, and the keyboard's four moves
              as buttons, so a thumb can move something too small to drag. -->
