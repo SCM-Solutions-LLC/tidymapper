@@ -4,7 +4,7 @@
 
 Built by SCM Solutions LLC.
 
-**Live site:** https://scmsolutions.org/tidymaps/
+**Live site:** https://tidymapper.com/
 
 ## Deployment
 

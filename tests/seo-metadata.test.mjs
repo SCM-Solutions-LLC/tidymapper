@@ -58,13 +58,13 @@ test('the landing page hero image reports its actual aspect ratio', () => {
 test('robots.txt exists and points at the sitemap', () => {
   const src = readFileSync(new URL('../robots.txt', import.meta.url), 'utf8');
   assert.match(src, /^User-agent: \*/m);
-  assert.match(src, /Sitemap: https:\/\/scmsolutions\.org\/tidymaps\/sitemap\.xml/);
+  assert.match(src, /Sitemap: https:\/\/tidymapper\.com\/sitemap\.xml/);
 });
 
 test('sitemap.xml lists the public pages', () => {
   const src = readFileSync(new URL('../sitemap.xml', import.meta.url), 'utf8');
   assert.match(src, /<\?xml/);
-  assert.match(src, /https:\/\/scmsolutions\.org\/tidymaps\/(<|\/)/,
+  assert.match(src, /https:\/\/tidymapper\.com\/(<|\/)/,
     'the sitemap does not list the landing page');
   for (const p of ['privacy', 'terms', 'security', 'cookies', 'accessibility']) {
     assert.match(src, new RegExp(`${p}\\.html`), `sitemap is missing ${p}.html`);
