@@ -16,7 +16,10 @@ export const COLORS = {
   keepHigh: 0xc9973d,
 };
 
-export const ITEM_PALETTE = [0xb0885a, 0xd9a05b, 0x7ea37a, 0x6b93b8, 0xa084b8, 0x9aa65c];
+/* Six colours that sit together on warm paper: one value, one chroma, six
+   hues. The old six were picked one at a time and ranged from a pale olive
+   to a near-black purple once lit, so a shelf read as a jumble. */
+export const ITEM_PALETTE = [0xc98f6b, 0xdcb56c, 0x8fb393, 0x86a6c4, 0xb29bc4, 0xd29a9a];
 export const SIZE_H = { s: 3.4, m: 5.4, l: 8.2 };
 
 export function slug(s){ return String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,32); }

@@ -61,3 +61,17 @@ test('the floor fades into the background before the edge of the frame', async (
     expect(off, `corner rgb(${corner}) against background rgb(${bg})`).toBeLessThan(30);
   }
 });
+
+/* Second pass: the items. A carton, a bin, a folded towel and a tool handle
+   were each a bare BoxGeometry, and a razor-edged box is what makes a scene
+   read as blocks. Their edges are turned now (scene.js roundedBox). */
+test('no item on a shelf is a razor-edged box', async ({ page }) => {
+  await openViewer(page);
+  const { items, boxes } = await page.evaluate(() => {
+    const view = window.__v3dView;
+    const sharp = view.items.filter((m) => m.geometry && m.geometry.type === 'BoxGeometry');
+    return { items: view.items.length, boxes: sharp.map((m) => m.name) };
+  });
+  expect(items, 'the sample pantry has items to look at').toBeGreaterThan(5);
+  expect(boxes).toEqual([]);
+});
