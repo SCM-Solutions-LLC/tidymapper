@@ -315,6 +315,25 @@ const ENV_GLASS_MAX_OPACITY=0.8;
    is a bounded cost, and re-deriving it per rebuild is not. */
 const ENV_BY_CANVAS=new WeakMap();
 
+/* Opaque under the unit, clear at the rim: the floor's alpha, as a radial
+   gradient. One texture for every build; it does not depend on the scene. */
+let FLOOR_FADE=null;
+function floorFade(){
+  if(FLOOR_FADE) return FLOOR_FADE;
+  const size=256;
+  const c=document.createElement('canvas');
+  c.width=c.height=size;
+  const ctx=c.getContext('2d');
+  const g=ctx.createRadialGradient(size/2,size/2,0,size/2,size/2,size/2);
+  g.addColorStop(0,'#fff');
+  g.addColorStop(0.45,'#fff');
+  g.addColorStop(1,'#000');
+  ctx.fillStyle=g;
+  ctx.fillRect(0,0,size,size);
+  FLOOR_FADE=new THREE.CanvasTexture(c);
+  return FLOOR_FADE;
+}
+
 export function attachEnvironment(renderer, canvas){
   if(canvas&&ENV_BY_CANVAS.has(canvas)) return ENV_BY_CANVAS.get(canvas);
   let room=null,pmrem=null,target=null;
@@ -413,8 +432,12 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
   const renderer=createRenderer(canvas);
   renderer.setPixelRatio(Math.min(devicePixelRatio||1, 2));
   renderer.outputColorSpace=THREE.SRGBColorSpace;
-  renderer.toneMapping=THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure=1.08;
+  /* Neutral, not ACES: the filmic curve is built for high-contrast footage
+     and pulls a white cabinet down to a grey-green (0xebeee3 rendered near
+     0x8a8f80 on its shaded side). Neutral leaves a light colour the colour
+     it was given and only rolls off what would clip. */
+  renderer.toneMapping=THREE.NeutralToneMapping;
+  renderer.toneMappingExposure=1;
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   const scene=new THREE.Scene();
@@ -448,11 +471,22 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
   controls.maxPolarAngle=Math.PI*0.52;
   controls.update();
 
-  scene.add(new THREE.HemisphereLight(0xfdfff5, 0x8b9184, 1.05));
-  const dir=new THREE.DirectionalLight(0xffffff, 1.25);
+  /* Three lights. The sky fills every face, with a warm bounce from below
+     in place of the old grey-green one, which is what tinted the inside of
+     every case olive. The key throws the one shadow. The fill comes from the
+     viewer's side with no shadow, because the inside of a cabinet is in the
+     key's shadow by construction and used to be lit by the bounce alone. */
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xece3d3, 2.1));
+  const fill=new THREE.DirectionalLight(0xfff6ea, 0.9);
+  fill.position.set(-W*2.4, H*0.9, D*2.6);
+  scene.add(fill);
+  const dir=new THREE.DirectionalLight(0xffffff, 1.1);
   dir.position.set(W, H*1.4, D*2.2);
   dir.castShadow=true;
-  dir.shadow.mapSize.set(1024,1024);
+  dir.shadow.mapSize.set(2048,2048);
+  dir.shadow.radius=5;
+  dir.shadow.bias=-0.0004;
+  dir.shadow.normalBias=0.04;
   dir.shadow.camera.near=1;
   dir.shadow.camera.far=S*5;
   dir.shadow.camera.left=-S;
@@ -461,9 +495,13 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
   dir.shadow.camera.bottom=-S;
   scene.add(dir);
 
+  /* A round floor that fades into the background. The square one ended in
+     a hard horizon across the middle of the frame and a corner at the edge. */
   const ground=new THREE.Mesh(
-    new THREE.PlaneGeometry(S*2.5,S*2.5),
-    new THREE.MeshStandardMaterial({color:0xf0f2eb,roughness:1}));
+    new THREE.CircleGeometry(S*1.9, 64),
+    new THREE.MeshStandardMaterial({color:COLORS.floor,roughness:1,transparent:true,alphaMap:floorFade(),depthWrite:false}));
+  ground.name='floor';
+  ground.renderOrder=-1;
   ground.rotation.x=-Math.PI/2;
   ground.position.y=-0.18;
   ground.receiveShadow=true;
