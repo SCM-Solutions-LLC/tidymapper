@@ -1065,11 +1065,11 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
                 inside a shelf), which means without this they float over the
                 front of the room advertising a wall nobody is looking at.
 
-       distance pulling back to see the whole unit shrinks nothing — a sprite
-                is sized in world units — so the labels stay put while the
-                shelves recede and end up overlapping each other. Scaling them
-                down with distance past a threshold keeps them attached to what
-                they name.
+       size     a sprite is sized in world units, so one authored size came
+                out 6px tall on a phone looking at a pantry and 26px on a
+                desktop looking at a drawer bank, where four names covered
+                most of the drawers. Every label is held at one height on
+                screen instead, whatever the unit and however far the camera.
 
      A third keeps each one whole. A label is as wide as its name and starts
      at the unit's left edge, and the field of view is fixed vertically, so a
@@ -1091,7 +1091,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
   const LABEL_SIDE_LIMIT=0.96;
   /* On-screen height of a zone label's pill, in CSS px. The sprite's canvas
      is (13 + 7) · 1.35 units tall for 13px type, so 25px draws 12px text. */
-  const LABEL_MIN_PX=25;
+  const LABEL_PX=25;
 
   function setZoneLabels(on){
     zoneLabelsOn=!!on;
@@ -1109,17 +1109,12 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     const halfTanV=Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
     const halfTanH=halfTanV*camera.aspect;
     const frameH=renderer.domElement.clientHeight;
-    const dist=camera.position.distanceTo(controls.target);
-    /* Below the reference distance labels stay their authored size; past it
-       they shrink in proportion, with a floor so they never vanish entirely. */
-    const k=Math.max(0.55, Math.min(1, (S*1.7)/Math.max(1, dist)));
     for(const label of zoneLabels){
       const n=label.userData.faceNormal;
       // camDir points from the camera into the scene; a surface is visible
       // when its outward normal opposes that.
       label.visible=!n || n.dot(camDir) < -0.12;
       const base=label.userData.baseScale;
-      if(base) label.scale.set(base.x*k, base.y*k, 1);
       const anchor=label.userData.basePosition;
       if(!anchor || !label.visible) continue;
       /* A sprite is drawn flat to the camera, so in view space its width is
@@ -1128,16 +1123,11 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
       inView.copy(anchor).applyMatrix4(camera.matrixWorldInverse);
       const depth=-inView.z;
       if(depth<=0){ label.position.copy(anchor); continue; }
-      /* Scaled in the world alone, the text came out about 6px tall on a
-         phone and 7px on a laptop at the opening camera (QA, 12-08). Hold it
-         at a readable size on screen; the width fit below still wins in a
-         frame too narrow for the whole label. */
+      /* One height on screen for every label (see `size` above); the width
+         fit below still wins in a frame too narrow for the whole name. */
       if(base && frameH>0){
-        const floor=LABEL_MIN_PX/frameH*2*depth*halfTanV;
-        if(label.scale.y<floor){
-          const grow=floor/label.scale.y;
-          label.scale.set(label.scale.x*grow, floor, 1);
-        }
+        const h=LABEL_PX/frameH*2*depth*halfTanV;
+        label.scale.set(base.x*h/base.y, h, 1);
       }
       const half=LABEL_SIDE_LIMIT*depth*halfTanH;
       if(label.scale.x>2*half){
