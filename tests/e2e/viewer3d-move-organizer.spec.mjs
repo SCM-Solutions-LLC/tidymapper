@@ -66,3 +66,50 @@ test('dragging a riser moves it and what sits on it to another shelf', async ({ 
   expect(after.item).toBe(target.shelf);
   expect(after.organizer, 'the riser stayed behind').toBe(target.shelf);
 });
+
+/* The mouse keeps its one-step drag, and gains the choice: a click that does
+   not move chooses the item, so the move bar and its arrows work with a
+   mouse, and a click on nothing lets go. Laptop and wide desktop. */
+for (const viewport of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) {
+  test.describe(`with a mouse at ${viewport.width}px`, () => {
+    test.use({ viewport });
+
+    const centreOf = (page, name) => page.evaluate((n) => {
+      const v = window.__v3dView;
+      const r = v.renderer.domElement.getBoundingClientRect();
+      const m = v.items.find((i) => i.userData.name === n);
+      const p = m.position.clone().project(v.camera);
+      return { shelf: m.userData.shelfIndex, slot: m.userData.slot,
+        x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height };
+    }, name);
+
+    test('a click chooses an item, the arrows move it, a click on nothing lets go', async ({ page }) => {
+      await openViewer(page);
+      await page.locator('#v3d-canvas').scrollIntoViewIfNeeded();
+      const item = await centreOf(page, 'Large containers');
+      await page.mouse.click(item.x, item.y);
+      await expect(page.locator('#v3d-move-name')).toContainText('Large containers');
+      expect((await centreOf(page, 'Large containers')).shelf, 'a click moved it').toBe(item.shelf);
+
+      await page.getByRole('button', { name: 'Up a shelf' }).click();
+      expect((await centreOf(page, 'Large containers')).shelf).toBe(item.shelf - 1);
+
+      const box = await page.locator('#v3d-canvas').boundingBox();
+      await page.mouse.click(box.x + 12, box.y + box.height / 2);
+      await expect(page.locator('#v3d-move')).toBeHidden();
+    });
+
+    test('a plain drag still moves an item in one go', async ({ page }) => {
+      await openViewer(page);
+      await page.locator('#v3d-canvas').scrollIntoViewIfNeeded();
+      const from = await centreOf(page, 'Coffee & tea');
+      const to = await centreOf(page, 'Large containers');
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(to.x, to.y, { steps: 12 });
+      await page.mouse.up();
+      await page.waitForTimeout(300);
+      expect((await centreOf(page, 'Coffee & tea')).shelf).toBe(to.shelf);
+    });
+  });
+}
