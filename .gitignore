@@ -6,3 +6,4 @@ _site/
 .impeccable/*.mjs
 .claude/launch.json
 .impeccable/questions/
+qa-results/

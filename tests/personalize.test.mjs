@@ -509,3 +509,35 @@ test('no note, no line', () => {
     styleAnswers('Keep it simple'), 'cabinet');
   assert.equal((plan.opportunities || []).some(o => /You told us/.test(o)), false);
 });
+
+/* QA pass 2026-12-11 (SC-GAR-B2): a ticked "Paint & chemicals" on an overhead
+   rack was placed on "Rack deck: front half", under the plan's own note that
+   nothing chemical goes on the rack. The projection applies the rule; the
+   category edit runs after it and placed the chip anyway. */
+test('a ticked category the shape cannot safely hold is not put on it', async () => {
+  const { normalizeAi } = await import('../js/plan.js');
+  const plan = normalizeAi(getDemoScenario('garage', null, NO_KIDS, null, 'overhead'));
+  applyCategoryEdits(plan, ['Holiday decor', 'Camping gear', 'Paint & chemicals'], {
+    offered: ['Tools', 'Paint & chemicals', 'Sports gear', 'Camping gear', 'Holiday decor', 'Garden supplies', 'Bulk household'],
+    archetype: 'overhead-rack',
+  });
+  const names = plan.map.flatMap(m => m.items.map(i => i.name));
+  assert.ok(!names.some(n => /paint|chemical/i.test(n)), `rack holds ${names.join(', ')}`);
+  assert.ok(names.includes('Holiday decor') || names.some(n => /holiday/i.test(n)), 'safe categories still land');
+  assert.ok(plan.safetyNotes.some(n => /Nothing heavy, sharp, or chemical goes on the overhead rack/.test(n)));
+  // The same chip on a floor-standing rack is placed as before.
+  const rack = normalizeAi(getDemoScenario('garage', null, NO_KIDS, null, 'utility'));
+  applyCategoryEdits(rack, ['Paint & chemicals'], { archetype: 'garage-rack' });
+  assert.ok(rack.map.some(m => m.items.some(i => /paint|chemical/i.test(i.name))));
+});
+
+/* QA pass 2026-12-11 (SC-PAN-B1): the Lower shelf listed "Kid snacks" and
+   "Kids' snacks" side by side, the scenario's item and the ticked chip. */
+test('a possessive chip matches the item it names instead of adding a second one', () => {
+  const kids = { kids: { present: 'yes', ages: ['toddler'] }, pets: { present: null, types: [] }, mobility: [], notes: '' };
+  const plan = getDemoScenario('pantry', null, kids, null, 'cabinet');
+  plan.map.forEach(m => { m.items = (m.items || []).map(i => (typeof i === 'string' ? { name: i, flags: [] } : i)); });
+  applyCategoryEdits(plan, ['Snacks', "Kids' snacks"]);
+  const kid = plan.map.flatMap(m => m.items.map(i => i.name)).filter(n => /kid/i.test(n) && /snack/i.test(n));
+  assert.equal(kid.length, 1, `kid snack items: ${kid.join(', ')}`);
+});

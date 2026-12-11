@@ -5,7 +5,7 @@ import { escapeHtml, toast } from '../ui.js';
 import { activeSafetyNotes, activeProductNeeds, activeGeometry, renderZones, modelLabel } from '../plan.js';
 import { areaFor, fmtFt, fmtIn, optionsForHousehold, SPACE_CFG, midSentence } from '../wizard-data.js';
 import { planFromPhotos, planIsSample } from '../planProvenance.js';
-import { loadCatalog, catalogFailed, catalogProducts, matchProducts, selectionFor, reconcileSelection, fitBadge, searchLinks, priceAsOf, fmtChecked, TYPE_LABEL, packsFor, lineCost, packNote, ILLUSTRATION_NOTE, isIllustration } from '../catalog.js';
+import { currentArchetype, loadCatalog, catalogFailed, catalogProducts, matchProducts, selectionFor, reconcileSelection, fitBadge, searchLinks, priceAsOf, fmtChecked, TYPE_LABEL, packsFor, lineCost, packNote, ILLUSTRATION_NOTE, isIllustration } from '../catalog.js';
 import { productArt } from '../product-art.js';
 import { withAffiliate, affiliateRel, affiliateDisclosure } from '../affiliates.js';
 import { backendConfigured } from '../config.js';
@@ -358,7 +358,7 @@ export function buildResults(){
       if(catalogFailed()){ showUpgradesFailed(); return; }
       initShopping();
       // "Remove all upgrades" was tapped while the rows were still on their way.
-      if(pending){ state.shopping.forEach(s=>{ s.checked=false; }); persistShopping(); toast('All upgrades removed. You\'re on the $0 plan.'); }
+      if(pending){ state.shopping.forEach(s=>{ s.checked=false; }); persistShopping(); toast('All upgrades removed. You’re on the $0 plan.'); }
       renderUpgrades();
     })
     .catch(()=>{ uncheckAllPending=false; showUpgradesFailed(); });
@@ -741,7 +741,7 @@ export function uncheckAllUpgrades(){
   (state.shopping||[]).forEach(s=>{ s.checked=false; });
   renderUpgrades();
   persistShopping();
-  toast('All upgrades removed. You\'re on the $0 plan.');
+  toast('All upgrades removed. You’re on the $0 plan.');
 }
 /* The Cost tile used to print the scenario's own constant — "$0 / $45–85" —
    over a shopping list the app had pre-selected and pre-ticked to $153, on the
@@ -771,7 +771,7 @@ export function renderShopping(){
     const n=packsFor(s.qty, s.pack);
     return `<li><span>${n>1?n+' × ':''}${escapeHtml(s.name)}${s.unavailable?' <span class="muted">(no product yet)</span>':''}</span><span class="qcost">${s.price_usd!=null?'$'+Math.round(lineCost(s)):'–'}</span></li>`;
   }).join(''):
-    '<li><span class="muted">No items selected. You\'re on the $0 plan.</span></li>';
+    '<li><span class="muted">No items selected. You’re on the $0 plan.</span></li>';
   const total=picked.reduce((sum,s)=>sum+(lineCost(s)??0),0);
   const unpriced=picked.some(s=>s.price_usd==null);
   document.getElementById('res-shop-total').textContent=(total?'$'+Math.round(total):'$0')+(unpriced?'+':'');
@@ -1628,7 +1628,10 @@ export function setUpgrades(on){
 export function syncCategoriesToResults(){
   if(state.ai && state.catsTouched && state.cats.length){
     const cfg = SPACE_CFG[state.space] || SPACE_CFG.pantry;
-    applyCategoryEdits(state.ai, state.cats, { offered: optionsForHousehold(cfg.categories, state.household) });
+    applyCategoryEdits(state.ai, state.cats, {
+      offered: optionsForHousehold(cfg.categories, state.household),
+      archetype: currentArchetype(),
+    });
   }
   buildResults();
 }
