@@ -97,14 +97,25 @@ main:focus{outline:none}
    ellipsis applied to the whole row and sliced the name mid-word on a phone —
    "Tidy" plus half a letter. Below the crowding point the name steps aside for
    the icon, which keeps the mark intact; the link is still named for
-   assistive tech via aria-label. */
+   assistive tech via aria-label.
+   On the site pages (landing, products) a phone visitor should still see what
+   site they are on, so there the header button shortens to "Start" instead:
+   measured, the row with the name and "Plan my space" needs 391px, and with
+   "Start" it fits down to 340. The wizard's row (step counter, Start over)
+   has no such slack and keeps the icon alone. */
 .brand-word{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media(max-width:430px){ .brand-word{display:none} }
+.cta-short{display:none}
+@media(max-width:430px){
+  body:not([data-site="1"]) .brand-word{display:none}
+  body[data-site="1"] #nav-cta .cta-full{display:none}
+  body[data-site="1"] #nav-cta .cta-short{display:inline}
+}
+@media(max-width:339px){ .brand-word{display:none} }
 .brand-icon{
   width:32px;height:32px;background:var(--spot);color:var(--stock);border-radius:11px;
   display:inline-flex;align-items:center;justify-content:center;flex:none;
 }
-.brand-icon svg{width:17px;height:17px}
+.brand-icon svg{width:23px;height:23px}
 /* hamburger toggle — visible only on landing below 860px */
 .nav-toggle{
   display:none;background:none;border:none;padding:6px;color:var(--ink);flex:none;
