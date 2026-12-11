@@ -2,9 +2,15 @@ import * as THREE from 'three';
 import { makeLabelSprite } from '../labels.js';
 
 export const COLORS = {
-  bg: 0xf5f7f1,
-  carcass: 0xebeee3,
-  shelf: 0xdfe4d4,
+  /* The page is warm paper (css/tokens.css --stock, --paper); the drawing
+     used to sit on a cool green-white of its own and read as a different
+     product pasted in. Background and floor are the page's stock and tint,
+     the case is a warm white, and the boards are a pale oak so a shelf reads
+     apart from the wall behind it. */
+  bg: 0xfaf8f3,
+  floor: 0xe9e3d6,
+  carcass: 0xf3efe6,
+  shelf: 0xdcc7a3,
   eye: 0x3a7350,
   kidSafe: 0x7db894,
   keepHigh: 0xc9973d,
@@ -17,16 +23,26 @@ export function slug(s){ return String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-
 
 export function createMaterials(){
   return {
-    carcass: new THREE.MeshStandardMaterial({ color:COLORS.carcass, roughness:0.9 }),
-    shelf:   new THREE.MeshStandardMaterial({ color:COLORS.shelf, roughness:0.85 }),
+    carcass: new THREE.MeshStandardMaterial({ color:COLORS.carcass, roughness:0.82 }),
+    shelf:   new THREE.MeshStandardMaterial({ color:COLORS.shelf, roughness:0.7 }),
   };
 }
+
+const EDGE_LINE=new THREE.LineBasicMaterial({ color:0x8f8572, transparent:true, opacity:0.55 });
 
 export function addBox(scene, w, h, d, x, y, z, mat){
   const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
   m.position.set(x,y,z);
   m.castShadow=true;
   m.receiveShadow=true;
+  /* A fine line on every edge of the case and its boards. White panels lit
+     evenly ran into each other; the line is what lets a side, a top and a
+     shelf be told apart without darkening any of them. One shared material. */
+  if(mat&&!mat.transparent){
+    const edges=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), EDGE_LINE);
+    edges.raycast=()=>{};
+    m.add(edges);
+  }
   scene.add(m);
   return m;
 }
