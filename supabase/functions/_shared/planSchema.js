@@ -650,6 +650,48 @@ function repairOptionalFields(plan, context) {
   }
 }
 
+/* A step that takes something OFF a level, while the map still lists it on
+   that level, is a plan arguing with itself: a real tidy-pantry plan said
+   "Move paper towels out of eye level" over an eye-level row whose zone and
+   items still read "Paper towels". The prompt already forbids it ("a row never
+   lists an item a step moves off that row"); rejecting for it would cost the
+   user the analysis over something we can put right, so the row loses the
+   thing the step removes.
+
+   Deliberately narrow, because a wrong repair deletes a real placement: only
+   a task that starts with a verb of removal, names the thing, then "out of",
+   "off" or "away from", and names no destination ("to", "onto", "into"),
+   since a step with a destination may list the destination among its rows.
+   Only the rows the step names are touched. A row keeps at least one item
+   and one zone entry. */
+const REMOVAL = /^(?:move|take|pull|clear|get)\s+(?:the\s+|all\s+|any\s+)?(.+?)\s+(?:out of|off of|off|away from)\b(.*)$/i;
+const DESTINATION = /\b(?:to|onto|into)\b/i;
+const thingKey = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ')
+  .split(/\s+/).filter(Boolean).map((w) => (w.length > 3 ? w.replace(/s$/, '') : w)).join(' ');
+const samePhrase = (a, b) => !!a && !!b && (a === b || ` ${a} `.includes(` ${b} `) || ` ${b} `.includes(` ${a} `));
+
+export function dropItemsMovedOff(plan) {
+  for (const step of plan.steps || []) {
+    const m = REMOVAL.exec(String(step.task || '').trim());
+    if (!m || DESTINATION.test(m[2]) || !Array.isArray(step.rows)) continue;
+    const thing = thingKey(m[1]);
+    if (!thing) continue;
+    for (const r of step.rows) {
+      const row = (plan.map || []).find((x) => x.shelfIndex === r);
+      if (!row) continue;
+      if (Array.isArray(row.items) && row.items.length > 1) {
+        const kept = row.items.filter((it) => !samePhrase(thingKey(it && it.name), thing));
+        if (kept.length) row.items = kept;
+      }
+      const parts = String(row.zone || '').split(' · ');
+      if (parts.length > 1) {
+        const kept = parts.filter((p) => !samePhrase(thingKey(p), thing));
+        if (kept.length) row.zone = kept.join(' · ');
+      }
+    }
+  }
+}
+
 /* One line of counts per accepted plan, for the function log: whether the
    answers reached the plan. Counts only, never a name, a goal or an item.
    Watched after deploy the way validation_failed is. */
@@ -746,6 +788,7 @@ export function validatePlan(raw, context = {}) {
   alignShelfCount(structural.data);
   normalizeShelfYFracs(structural.data.geometry);
   repairOptionalFields(structural.data, context);
+  dropItemsMovedOff(structural.data);
   trimClosetShelfNeeds(structural.data, context);
   const errors = checkInvariants(structural.data, context);
   if (errors.length) {

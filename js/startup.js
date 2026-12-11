@@ -34,6 +34,7 @@ export async function initializeRoute({
   resumeSteps=[],
   dropRestoredPlan=()=>{},
   saveRestoredPlan=()=>{},
+  startPlan=(/** @type {string} */ _spaceId)=>false,
 }){
   const instance=currentPlanInstance();
   const owned=()=>currentScreen()==='landing' && planInstanceIsCurrent(instance);
@@ -146,5 +147,12 @@ export async function initializeRoute({
       : (resumed ? 'Your answers are still here.' : 'Your answers are still here. Pick up where you left off.'));
     return { status: resumed ? 'resumed-step' : 'restored-answers' };
   }
+  /* ?plan=<space> is how the organizing guides (pantry-organization.html and
+     the rest) hand a reader straight to the planner with that space picked,
+     instead of the homepage and one more choice. It is the last thing tried,
+     so it never replaces a share link, a saved space or a draft someone has
+     already put answers into; an id the planner does not know is ignored. */
+  const planFor=params.get('plan');
+  if(planFor && startPlan(planFor)) return { status:'started-plan' };
   return { status:'unchanged' };
 }

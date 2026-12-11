@@ -333,3 +333,31 @@ test('a signed-in reload mid-wizard goes back to the step too', async()=>{
   assert.deepEqual(await initializeRoute(h.deps), { status:'resumed-step' });
   assert.deepEqual(h.calls[0], ['go','measure']);
 });
+
+/* The organizing guides link to /?plan=<space>. A first visit opens the
+   planner on that space; anything the visitor already has wins over it. */
+test('a ?plan= link starts the planner on that space when nothing is restored', async()=>{
+  const started=[];
+  const h=harness({
+    search:'?plan=closet&ref=guide-closet',
+    startPlan:(id)=>{ started.push(id); return true; },
+  });
+  assert.deepEqual(await initializeRoute(h.deps), { status:'started-plan' });
+  assert.deepEqual(started, ['closet']);
+});
+
+test('a ?plan= link the planner does not know leaves the landing page alone', async()=>{
+  const h=harness({ search:'?plan=attic', startPlan:()=>false });
+  assert.deepEqual(await initializeRoute(h.deps), { status:'unchanged' });
+});
+
+test('a ?plan= link never replaces a draft with answers in it', async()=>{
+  const started=[];
+  const h=harness({
+    search:'?plan=closet',
+    restoreGuestDraft:()=>({ restored:true }),
+    startPlan:(id)=>{ started.push(id); return true; },
+  });
+  assert.deepEqual(await initializeRoute(h.deps), { status:'restored-answers' });
+  assert.deepEqual(started, []);
+});

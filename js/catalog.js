@@ -1,4 +1,6 @@
 import { state } from './state.js';
+import { activeGeometry } from './plan.js';
+import { dimsMeasured } from './wizard-data.js';
 import { withAffiliate } from './affiliates.js';
 import { SETUP_ARCHETYPE, resolveLayout } from './layout.js';
 import { planFromPhotos } from './planProvenance.js';
@@ -180,6 +182,18 @@ function headroomFor(target){
 // closet must not rule out a 41″ hook rail for the wall beside it.
 const MOUNTS_OUTSIDE = new Set(['door-rack', 'hook-rack']);
 
+/* The size products are fitted to: the user's measurements when they gave
+   some, otherwise the size the plan is drawn at (read off the photos, or the
+   setup's typical size). Fitting to state.dims alone fitted every unmeasured
+   plan to the setup card's default while the 3D view drew the photo's size,
+   and the two answer the same question (catalog-fit / fit-zones specs). */
+export function fitDims(){
+  if(dimsMeasured(state.dims, state.setup)) return state.dims;
+  const g = state.ai ? activeGeometry() : null;
+  if(g) return { w_in:g.width, h_in:g.height, d_in:g.depth };
+  return state.dims || null;
+}
+
 // Fit verdicts: 'fits' (≥0.5in clearance on every known axis), 'tight'
 // (positive but <0.5in), 'no-fit', or 'unknown' when nothing is measurable.
 export function fitFor(product, need){
@@ -189,7 +203,7 @@ export function fitFor(product, need){
   // tray on a 9″ shelf was badged "Fits your 9″ shelf depth".
   const md = need.maxDims || {};
   const mounted = MOUNTS_OUTSIDE.has(need.type);
-  const measured = mounted ? {} : (state.dims || {});
+  const measured = mounted ? {} : (fitDims() || {});
   const target = mounted ? null : targetRowFor(need);
   const shelfD = shelfDepthFor(measured, currentArchetype(), target && target.surface);
   /* The level it is drawn on, where the drawing can say. Judged the way the
@@ -362,10 +376,12 @@ export function fitBadge(fit, type, need){
   // what the depth was measured against (shelfDepthFor). Without one it is a shelf.
   const target=need && !MOUNTS_OUTSIDE.has(type) ? targetRowFor(need) : null;
   const onFloor=!!target && target.surface==='floor';
-  const shelf=MOUNTS_OUTSIDE.has(type) ? null : shelfDepthFor(state.dims, currentArchetype(), target && target.surface);
+  const shelf=MOUNTS_OUTSIDE.has(type) ? null : shelfDepthFor(fitDims(), currentArchetype(), target && target.surface);
   const depth=shelf ? Math.round(shelf) : null;
   switch(fit){
-    case 'fits':   return {cls:'green', txt: depth ? `Fits your ${depth}" ${onFloor?'floor':'shelf'} depth` : 'Fits the space we detected'};
+    case 'fits':   return {cls:'green', txt: !depth ? 'Fits the space we detected'
+      : dimsMeasured(state.dims, state.setup) ? `Fits your ${depth}" ${onFloor?'floor':'shelf'} depth`
+      : `Fits the estimated ${depth}" ${onFloor?'floor':'shelf'} depth`};
     // "check this" and "this will not fit" are different answers and no longer
     // share a colour — the words carry it too, so the state never rests on hue
     case 'tight':  return {cls:'warn',   txt:'Tight fit: double-check'};
@@ -409,7 +425,7 @@ export function searchLinks(need){
   // Same rule as fitFor: the search cap is the tighter of the two, so the
   // query can't send someone shopping for a bin deeper than their shelf.
   const target=MOUNTS_OUTSIDE.has(need.type) ? null : targetRowFor(need);
-  const caps=[need.maxDims && need.maxDims.d_in, shelfDepthFor(state.dims, currentArchetype(), target && target.surface)].filter(Boolean);
+  const caps=[need.maxDims && need.maxDims.d_in, shelfDepthFor(fitDims(), currentArchetype(), target && target.surface)].filter(Boolean);
   const depth=caps.length?Math.min(...caps):null;
   if(depth) q+=` max ${Math.floor(depth)} inch deep`;
   const enc=encodeURIComponent(q);

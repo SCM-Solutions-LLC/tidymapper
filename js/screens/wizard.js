@@ -18,7 +18,7 @@ import {
   ROOMS, AREAS, SPACE_CFG, STYLESETS, SETUP_TYPES, SETUP_DIMS, ROOMY, INSIDE_DEPTH,
   KID_AGES, MOBILITY_NEEDS, PET_TYPES, EFFORT_OPTS, SHOPPING_OPTS,
   roomFor, areaFor, goalIdFor, mergePrefs, optionsForHousehold,
-  fmtFt, measureSummary, art, HOME_CONSTRAINTS, constraintsFor,
+  fmtFt, measureSummary, art, HOME_CONSTRAINTS, constraintsFor, dimsMeasured,
 } from '../wizard-data.js';
 /* The constant moved to wizard-data.js so the pure merge can read it; the
    screen stays the import path everything else learned. */
@@ -92,7 +92,8 @@ export function switchSetup(setupId){
   const st = (SETUP_TYPES[state.space] || []).find(t => t.id === setupId);
   if(!st) return null;
   const before = { setup: state.setup, setupLabel: state.setupLabel, setupTouched: state.setupTouched,
-                   dimsFt: state.dimsFt ? { ...state.dimsFt } : state.dimsFt };
+                   dimsFt: state.dimsFt ? { ...state.dimsFt } : state.dimsFt,
+                   measured: dimsMeasured(state.dims, state.setup) };
   const dd = SETUP_DIMS[state.setup];
   const f = state.dimsFt;
   const untouched = !f || !dd || (Number(f.w) === dd.w && Number(f.h) === dd.h && Number(f.d) === dd.d);
@@ -105,14 +106,14 @@ export function switchSetup(setupId){
     state.setupLabel = before.setupLabel;
     state.setupTouched = before.setupTouched;
     state.dimsFt = before.dimsFt;
-    syncDims();
+    syncDims(before.measured);
   };
 }
 
 function applySetupDims(setupId){
   const dd = SETUP_DIMS[setupId] || { w: 3, h: 6.5, d: 1.5 };
   state.dimsFt = { w: dd.w, h: dd.h, d: dd.d };
-  syncDims();
+  syncDims(false);
 }
 
 /* dims are stored in inches (the plan/3D contract); dimsFt drives the UI. */
@@ -128,13 +129,19 @@ function dimsAreDefault(){
   const n = dimsFtNums();
   return n.w === dd.w && n.h === dd.h && n.d === dd.d;
 }
-function syncDims(){
+/* `measured` says whether these are numbers the user gave (dimsMeasured in
+   wizard-data.js). Left out, it keeps whatever the dims already said, so a
+   blur on a field the user only focused does not turn a card default into a
+   measurement. */
+function syncDims(measured){
   const n = dimsFtNums();
+  const was = !!(state.dims && dimsMeasured(state.dims, state.setup));
   state.dims = {
     w_in: Math.round(n.w * 12),
     h_in: Math.round(n.h * 12),
     d_in: Math.round(n.d * 12),
     shelves: (state.dims && state.dims.shelves) || null,
+    measured: typeof measured === 'boolean' ? measured : was,
   };
 }
 
@@ -428,7 +435,7 @@ function renderMeasure(){
          number the user typed was gone before blur could restore it. */
       const typed = parseFloat(num.value);
       if(Number.isFinite(typed) && typed > 0) state.dimsFt[f.k] = fromDisplay(typed, isMetric());
-      syncDims(); refreshMeasure(f.k, false);
+      syncDims(true); refreshMeasure(f.k, false);
     };
     num.onblur = () => {
       // Same guard as oninput: dimsFt is legitimately null for a plan that
@@ -471,7 +478,7 @@ function renderMeasure(){
       state.dimsFt = state.dimsFt || dimsFtNums();
       state.dimsFt[f.k] = fromDisplay(parseFloat(range.value), isMetric());
       num.value = range.value;
-      syncDims(); refreshMeasure(f.k, false);
+      syncDims(true); refreshMeasure(f.k, false);
     };
   });
   refreshMeasureSummary();

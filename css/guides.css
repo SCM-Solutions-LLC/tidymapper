@@ -1,0 +1,46 @@
+/* The organizing guides (pantry-organization.html and the rest, listed on
+   guides.html). They are reading pages that search engines land people on, so
+   they carry no app JavaScript and only the CSS they use: this file sits in
+   the critical block with tokens.css and base.css and is inlined at build
+   time, which is why it repeats the few footer rules it needs instead of
+   loading the 85KB components.css for them. */
+
+.guide{max-width:700px;margin:0 auto;padding:28px 18px 80px}
+.guide .crumbs{font-family:var(--sans);font-size:var(--fs-sm);color:var(--ink-3);margin:0 0 18px}
+.guide .crumbs a{color:var(--ink-3)}
+.guide h1{font-size:var(--fs-page);line-height:1.1;margin:0 0 14px}
+.guide .lede{font-size:var(--fs-lg);line-height:1.55;color:var(--ink);margin:0 0 22px}
+.guide h2{font-size:var(--fs-xl);margin:40px 0 10px}
+.guide h3{font-size:var(--fs-body);margin:22px 0 6px}
+.guide p,.guide li{font-size:var(--fs-body);line-height:1.7;color:var(--ink)}
+.guide ul,.guide ol{padding-left:22px;margin:10px 0}
+.guide li{margin-bottom:8px}
+.guide a{color:var(--spot-ink);text-decoration:underline;text-decoration-color:var(--spot);text-underline-offset:3px}
+
+/* The zone table: one row per zone, what goes there and where it sits. */
+.zones{width:100%;border-collapse:collapse;margin:14px 0;font-size:var(--fs-md)}
+.zones th,.zones td{text-align:left;vertical-align:top;padding:10px 10px 10px 0;border-bottom:var(--rule);line-height:1.5}
+.zones th{font-family:var(--sans);font-weight:700;color:var(--ink)}
+.zones td:first-child{font-weight:700;white-space:nowrap}
+
+/* The one call to action, near the top and again at the end. */
+.guide-cta{margin:26px 0;padding:18px 20px;border:1px solid var(--butter-l);border-radius:var(--radius);background:var(--butter-f)}
+.guide-cta p{margin:0 0 12px;color:var(--ink)}
+.guide-cta .btn{text-decoration:none;color:var(--stock)}
+
+.guide-more{margin-top:46px;padding-top:20px;border-top:var(--rule)}
+.guide-more ul{display:flex;flex-wrap:wrap;gap:8px;padding:0;list-style:none}
+.guide-more a{display:block;padding:7px 14px;border:var(--rule-2);border-radius:var(--radius-pill);font-family:var(--sans);font-size:var(--fs-sm);font-weight:700;color:var(--ink);text-decoration:none;background:var(--stock)}
+.guide-more a:hover{background:var(--tint)}
+.guide-more a[aria-current="page"]{background:var(--spot);border-color:var(--spot);color:var(--stock)}
+
+/* The guides hub: a list of cards. */
+.guide-list{display:grid;gap:12px;padding:0;list-style:none;margin:20px 0}
+.guide-list a{display:block;padding:16px 18px;border:var(--rule-2);border-radius:var(--radius);text-decoration:none;color:var(--ink);background:var(--stock)}
+.guide-list a:hover{background:var(--tint)}
+.guide-list strong{display:block;font-size:var(--fs-lg);margin-bottom:4px}
+.guide-list span{font-size:var(--fs-md);color:var(--ink-2)}
+
+.guide-footer{max-width:1100px;margin:0 auto;border-top:var(--rule);padding:24px 18px 44px;font-family:var(--sans);font-size:var(--fs-sm);color:var(--ink-3);line-height:1.8}
+.guide-footer a{color:var(--ink-3)}
+.guide-footer nav{display:flex;flex-wrap:wrap;gap:4px 14px}

@@ -140,7 +140,7 @@ test('the shelf depth follows the layout the 3D view draws, not the preselected 
 test('a closet with a hanging rod is judged by the shelf over the rod, not the closet', () => {
   state.space = 'closet';
   state.setup = 'reachinC'; state.setupTouched = true;
-  state.dims = { w_in: 60, h_in: 96, d_in: 30, shelves: null };
+  state.dims = { w_in: 60, h_in: 96, d_in: 30, shelves: null, measured: true };
   try {
     assert.equal(currentArchetype(), 'closet-rod');
     assert.equal(shelfDepthFor(state.dims, 'reachinC'), 14, 'a 30-inch reach-in has a 14-inch shelf');
@@ -180,7 +180,7 @@ function reachInPlan(shelfYFracs) {
 function withReachIn(shelfYFracs, fn) {
   state.space = 'closet';
   state.setup = 'reachinC'; state.setupTouched = true;
-  state.dims = { w_in: 60, h_in: 96, d_in: 30, shelves: null };
+  state.dims = { w_in: 60, h_in: 96, d_in: 30, shelves: null, measured: true };
   state.ai = reachInPlan(shelfYFracs);
   state.arrangement = null;
   try { fn(); } finally {
