@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* QA (12-08): the 3D zone labels were too small to read on a phone. Sized in
    the world alone, their text drew about 6px tall at 390px wide and 7px on a

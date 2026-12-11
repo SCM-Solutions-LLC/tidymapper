@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 import { expandChapters } from './helpers.mjs';
 
 /* Three things the app already knew and did not show.

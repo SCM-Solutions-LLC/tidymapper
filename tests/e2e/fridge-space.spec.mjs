@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* The fridge became a wizard space on 2026-10-16. Its plan sizes bins
    against the depth typed here, and a fridge measured the way a cupboard is

@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 import { fakeSession, REF } from './helpers.mjs';
 
 /* Saawan, 2026-12-08: the app behind the landing's buttons was plain beige,

@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* The hamburger menu on a phone is an overlay that sits over the page the way
    a dialog does, and it used to be a plain class toggle: Escape did nothing, a

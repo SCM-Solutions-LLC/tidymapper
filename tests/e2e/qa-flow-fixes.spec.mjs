@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* Bugs from the December 2026 QA pass that only show in a real page. */
 

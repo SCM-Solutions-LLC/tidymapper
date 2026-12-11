@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 import { expandChapters } from './helpers.mjs';
 
 /* Two things axe cannot see on the report, both from the 2026-09-14 review.

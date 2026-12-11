@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 import { openViewer } from './helpers.mjs';
 
 /* The 3D view's sliders draw a 4px rule, and the input was the same 4px tall:

@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* The draft was written only when a step was left, so a reload lost whatever
    was answered on the step still open, while the toast said "Your answers are

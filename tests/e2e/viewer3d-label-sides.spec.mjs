@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* A zone label is as wide as its name, starts at the unit's left edge, and is
    sized in world units, while the field of view is fixed vertically. So a

@@ -104,3 +104,28 @@ test('run() rewrites every .html file in the site directory and only those', () 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+/* The landing page's first paint has only the inlined CSS, so whatever the
+   hero and the header need at that paint has to be inlined (landing-boot.spec
+   checks the layout itself). landing.css is inlined for that, and linked again
+   after report.css as well: the async copy keeps the cascade it always had,
+   since moving it ahead of components.css and screens.css let their rules
+   restyle the landing's room tiles and sign-up box. `.hide` is in base.css
+   because the sign-in dialog is in the page from the start with that class. */
+test('index.html inlines landing.css and still loads it after report.css', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const critical = html.slice(html.indexOf('<!-- critical-css:start -->'), html.indexOf('<!-- critical-css:end -->'));
+  assert.match(critical, /href="css\/landing\.css"/, 'landing.css is not inlined: the hero paints unstyled first');
+  const rest = html.slice(html.indexOf('<!-- critical-css:end -->'));
+  const report = rest.indexOf('href="css/report.css"');
+  const landing = rest.indexOf('href="css/landing.css"');
+  assert.ok(report > -1 && landing > report, 'landing.css must also load after report.css, where the cascade expects it');
+});
+
+test('.hide is defined in the inlined CSS, not in an async stylesheet', () => {
+  const css = (f) => readFileSync(new URL(`../css/${f}`, import.meta.url), 'utf8');
+  assert.match(css('base.css'), /^\.hide\{display:none !important\}/m);
+  for (const f of ['components.css', 'screens.css', 'report.css', 'app.css']) {
+    assert.doesNotMatch(css(f), /^\.hide\{/m, `${f} defines .hide again`);
+  }
+});

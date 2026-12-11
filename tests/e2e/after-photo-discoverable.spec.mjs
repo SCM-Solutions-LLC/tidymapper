@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 import { fileURLToPath } from 'node:url';
 
 /* "I do not see the AI photo option" — reported twice, from two real plans,

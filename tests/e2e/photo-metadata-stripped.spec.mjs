@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* A camera photo's EXIF block can carry GPS coordinates — where the photo of
    someone's home was taken. js/db.js used to upload a photo File to

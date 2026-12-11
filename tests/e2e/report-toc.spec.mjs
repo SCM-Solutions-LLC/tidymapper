@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* The report's contents list said "Use what you own" and "Before & after"
    for chapters headed "Use what you already have first" and "What it could

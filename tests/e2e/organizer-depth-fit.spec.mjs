@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* A walk-in's measured depth is the ROOM — 72 inches of floor — while the
    builder makes the shelving along its walls 14 to 18 inches deep. The fit

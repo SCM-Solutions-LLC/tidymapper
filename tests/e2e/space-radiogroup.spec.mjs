@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* The space step is one question with nine answers, and it was nine buttons
    with aria-pressed: a screen reader heard nine switches, Tab stopped on

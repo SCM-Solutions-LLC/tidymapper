@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* The Back button used to leave the site from step 6 of 11. Nothing was lost —
    the guest draft survives — but a marketing page appearing mid-wizard reads as

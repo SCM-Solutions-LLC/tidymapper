@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* The camera distance framed the cabinet body, and for a seven-foot pantry
    that put the top of the cabinet on the top edge of the canvas. Labels sit

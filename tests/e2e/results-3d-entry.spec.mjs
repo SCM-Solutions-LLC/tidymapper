@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 import { fileURLToPath } from 'node:url';
 import { WALKIN_PLAN as PLAN, WALKIN_ROWS as ROWS, mockAnalyzeSpace } from './helpers.mjs';
 

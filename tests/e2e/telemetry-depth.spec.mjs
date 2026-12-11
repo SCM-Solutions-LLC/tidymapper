@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* `step_checked` carries `checkedCount`, which this app calls its core
    engagement-depth signal — "did they actually work the plan" — and the

@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* Three appearance ports, pinned together because they share one risk: each
    changes what an item looks like, and none of them changes anything a normal

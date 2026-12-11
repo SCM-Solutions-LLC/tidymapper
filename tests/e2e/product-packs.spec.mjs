@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* A set of 2 bins answers a need for 2 bins with one purchase. The card, the
    summary list under the total and the Cost tile priced it per bin instead:

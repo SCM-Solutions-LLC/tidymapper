@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* Getting around, on a phone. Each of these was seen in a 390px walkthrough
    and none was caught by an existing test, which is how they had all survived. */

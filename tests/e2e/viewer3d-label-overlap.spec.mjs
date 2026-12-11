@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* Zone labels are held at a readable 25px on screen and slid sideways to stay
    inside a phone's frame. Both rules move a label toward its neighbours and

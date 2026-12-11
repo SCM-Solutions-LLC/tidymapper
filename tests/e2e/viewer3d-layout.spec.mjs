@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 import { openViewer } from './helpers.mjs';
 
 /* The 3D screen is two columns of very different lengths: a fixed-height

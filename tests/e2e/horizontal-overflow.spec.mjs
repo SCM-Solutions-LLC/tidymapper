@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* Nothing on this site is meant to scroll sideways, and until now nothing
    checked it. Two real bands of horizontal scroll existed:
