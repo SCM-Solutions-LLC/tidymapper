@@ -209,6 +209,12 @@ export function normalizeAi(j){
            products the user asked for. Dropping it here is how `observed` and
            `cite` were lost before — this whitelist is the whole contract. */
         ...(p.addedByUser ? { addedByUser:true } : {}),
+        /* The catalog product the user picked for it in the 3D view's
+           inventory. Only ever set alongside addedByUser; the shopping list
+           reads it (js/catalog.js selectionFor) so a rebuilt list keeps the
+           product they chose instead of the cheapest of its type. */
+        ...(p.addedByUser && typeof p.pickedProductId==='string' && p.pickedProductId
+          ? { pickedProductId:p.pickedProductId.slice(0,120) } : {}),
       })),
     /* Did anything actually look at this space? Demo scenarios set this false;
        a model plan comes from real photos, so absent means observed. The report

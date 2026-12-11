@@ -282,7 +282,12 @@ export function matchProducts(need){
    or the bare type when nothing fits. `checked` is the include checkbox and
    `checkedOn` the catalog's check date; the two are different things. */
 export function selectionFor(need, needIdx){
-  const top=matchProducts(need).filter(m=>m.fit!=='no-fit')[0];
+  /* A product the user picked by name (the 3D inventory) is the row, whether
+     or not it is the best fit: they chose it, and the fit badge says how it
+     sits. One that has left the catalog falls back to the best match. */
+  const picked=need.pickedProductId
+    ? matchProducts(need).find(m=>m.product.id===need.pickedProductId) : null;
+  const top=picked||matchProducts(need).filter(m=>m.fit!=='no-fit')[0];
   return {
     needIdx, checked:true, qty:need.qty,
     type:need.type,

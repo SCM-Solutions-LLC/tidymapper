@@ -136,7 +136,19 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
     reflow();
   }
 
+  /* Placing something new (the viewer's inventory): while a picker is set,
+     the next press that does not move is a choice of shelf, not of an item.
+     A press that moves still turns the view, so the shelf can be brought
+     round first. The picker answers true to finish, false to ask again. */
+  let surfacePicker=null, surfacePress=null;
+  function pickSurface(fn){ surfacePicker=fn||null; surfacePress=null; if(fn) select(null); }
+
   function onDown(e){
+    if(surfacePicker){
+      if(e.pointerType==='touch') touches.add(e.pointerId);
+      surfacePress=touches.size>1?null:{ x:e.clientX, y:e.clientY, id:e.pointerId };
+      return;
+    }
     if(e.pointerType==='touch'){
       touches.add(e.pointerId);
       if(touches.size>1){
@@ -156,6 +168,11 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
   }
 
   function onMove(e){
+    if(surfacePress&&surfacePress.id===e.pointerId
+      &&Math.hypot(e.clientX-surfacePress.x, e.clientY-surfacePress.y)>TOUCH_SLOP_PX){
+      surfacePress=null;
+    }
+    if(surfacePicker) return;
     if(pending&&pending.id===e.pointerId
       &&Math.hypot(e.clientX-pending.x, e.clientY-pending.y)>TOUCH_SLOP_PX){
       pending=null;     // it was a turn of the view
@@ -202,6 +219,15 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
 
   function onUp(e){
     if(e.pointerType==='touch') touches.delete(e.pointerId);
+    if(surfacePicker){
+      const press=surfacePress;
+      surfacePress=null;
+      if(!press||press.id!==e.pointerId||e.type==='pointercancel') return;
+      const hit=cast(e, surfaces.map(s=>s.hitbox))[0];
+      const surface=hit&&surfaces.find(s=>s.hitbox===hit.object);
+      if(surface&&surfacePicker(surface)!==false) surfacePicker=null;
+      return;
+    }
     if(pending&&pending.id===e.pointerId){
       const tapped=pending.item;
       pending=null;
@@ -451,5 +477,5 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
   };
   /* Still a plain function to the callers that only ever detach, with the
      move buttons' two entry points on it. */
-  return Object.assign(detach, { moveSelected, clearSelection, selected:()=>selected });
+  return Object.assign(detach, { moveSelected, clearSelection, pickSurface, selected:()=>selected });
 }

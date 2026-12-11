@@ -923,7 +923,18 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
         <!-- The sidebar's "Show zone names" switch, on the drawing itself: on a
              phone the sidebar is below the drawing behind a tab, and the names
              are what is in the way when you are looking at it. -->
-        <button type="button" class="v3d-labels-btn" id="v3d-labels-btn" aria-pressed="true">Hide labels</button>
+        <div class="v3d-tools">
+          <button type="button" class="v3d-labels-btn" id="v3d-labels-btn" aria-pressed="true">Hide labels</button>
+          <!-- The inventory: the catalog's products for this space, then a tap
+               on the shelf the pick is for. Hidden with the add control, for
+               "use what I have" and for a share link. -->
+          <button type="button" class="v3d-labels-btn hide" id="v3d-inv-btn" data-owner-only>Add a product</button>
+        </div>
+        <!-- Between choosing a product and tapping its shelf. -->
+        <div class="v3d-move hide" id="v3d-place" role="status">
+          <p class="v3d-move-name" id="v3d-place-text"></p>
+          <button type="button" class="v3d-move-btn v3d-place-cancel" id="v3d-place-cancel">Cancel</button>
+        </div>
         <!-- Shown while an item is chosen (a tap, or a click that does not
              move): its name and where it sits, and the keyboard's four moves
              as buttons, so a thumb can move something too small to drag. -->
@@ -1083,6 +1094,19 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     <button class="btn btn-ghost" data-owner-only onclick="resetArrangement()">Reset to recommended</button>
   </div>
 </section>
+
+<!-- The 3D view's inventory tray (js/screens/viewer3d.js openInventory). -->
+<div class="modal-backdrop hide" id="v3d-inv">
+  <div class="modal v3d-inv-modal" role="dialog" aria-modal="true" aria-labelledby="v3d-inv-title">
+    <button class="modal-x" type="button" aria-label="Close the product list">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6l-12 12M6 6l12 12"/></svg>
+    </button>
+    <h2 class="v3d-inv-title" id="v3d-inv-title">Add a product</h2>
+    <p class="small muted" style="margin:4px 0 0">Pick one, then tap the shelf it is for. It goes on your shopping list. Nothing is bought here.</p>
+    <p class="small muted hide" id="v3d-inv-note" style="margin:4px 0 0">Pictures are illustrations, not product photos.</p>
+    <div class="v3d-inv-list" id="v3d-inv-list"></div>
+  </div>
+</div>
 
 <!-- ============================================================ DASHBOARD -->
 <section class="screen wide" id="screen-dashboard">
