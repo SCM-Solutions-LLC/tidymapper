@@ -22,7 +22,7 @@ import {
 export const TOUCH_SLOP_PX=10;
 export const TOUCH_PICK_PX=28;
 
-export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSelect }={}){
+export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSelect, onSurfaceTap }={}){
   const { renderer, camera, controls, items, shelves, reflow, requestRender }=view;
   const surfaces=(view.surfaces||shelves).slice().sort((a,b)=>a.index-b.index);
   const canvas=renderer.domElement;
@@ -217,6 +217,14 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
     }
   }
 
+  /* A tap or click that chose no item: the shelf under it, if there is one
+     (the viewer's shelf editing), or null for bare wall and floor. */
+  function surfaceTapped(e){
+    if(!onSurfaceTap) return;
+    const hit=cast(e, surfaces.map(s=>s.hitbox))[0];
+    onSurfaceTap(hit?surfaces.find(s=>s.hitbox===hit.object)||null:null);
+  }
+
   function onUp(e){
     if(e.pointerType==='touch') touches.delete(e.pointerId);
     if(surfacePicker){
@@ -231,14 +239,17 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
     if(pending&&pending.id===e.pointerId){
       const tapped=pending.item;
       pending=null;
-      if(e.type!=='pointercancel') select(tapped||null);
+      if(e.type!=='pointercancel'){
+        select(tapped||null);
+        if(!tapped) surfaceTapped(e);
+      }
       return;
     }
     const click=pressAt&&Math.hypot(e.clientX-pressAt.x, e.clientY-pressAt.y)<=TOUCH_SLOP_PX;
     pressAt=null;
     if(!dragging){
       // A click on nothing clears the choice; a drag on nothing turned the view.
-      if(click&&e.pointerType!=='touch') select(null);
+      if(click&&e.pointerType!=='touch'){ select(null); surfaceTapped(e); }
       return;
     }
     const item=dragging;

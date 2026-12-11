@@ -22,7 +22,7 @@
    ============================================================ */
 
 import { placementFor, placementFromSections } from '../placement.js';
-import { normalizeViewerGeometry, roomGeometryFor, resampleShelfFracs } from './viewerOptions.js';
+import { normalizeViewerGeometry, roomGeometryFor, resampleShelfFracs, mapForShelfCount, levelRowsFor, mergedRow } from './viewerOptions.js';
 import { fridgeRowRun } from './fridgePlan.js';
 import { surfacesFor } from '../setupStructure.js';
 
@@ -189,6 +189,64 @@ export function cabinetShelfGeometry(geometry, map, layout){
   if(!onDoor) return g;
   const shelfCount=Math.max(1, g.shelfCount-onDoor);
   return { ...g, shelfCount, shelfYFracs:resampleShelfFracs(g.shelfYFracs, shelfCount, false), levelsAre:'shelves' };
+}
+
+/* The units whose levels are plain boards a row stands on, one row a board:
+   a cabinet and open or reach-in shelving. Their boards can be added and
+   taken out one at a time (the viewer's shelf bar). Every other unit is a
+   template whose levels have roles by position (a dresser's top, a closet's
+   rods), where "remove the second one" has no single meaning. */
+export const BOARD_UNIT_TYPES=['cabinet', 'shelves'];
+
+function doorSetFor(rows, layout){
+  const hung=layout&&(layout.type==='cabinet'||hangsDoorRows(layout));
+  return hung?doorRowsOf(rows, layout):new Set();
+}
+
+/* The shelf rows of a board unit, by id, in board order: what
+   viewerOptions.levelRowsFor spreads over the boards.
+   @param {any[]} map @param {any} [layout] @returns {number[]} */
+export function boardRowIds(map, layout){
+  const rows=Array.isArray(map)?map:[];
+  const door=doorSetFor(rows, layout);
+  return rows.map((row, i)=>(Number.isInteger(row&&row.shelfIndex)?row.shelfIndex:i)).filter(id=>!door.has(id));
+}
+
+/* A board unit's plan rows as the boards it draws, its door rows left alone.
+   mapForShelfCount folds every row, which was right while a "Door / side"
+   row was a board; once the boards were counted without it
+   (cabinetShelfGeometry) the first move of a height slider folded five rows
+   into four, merged "Top shelf + Eye level" and left the bottom board bare.
+   A cabinet was never folded at all, so one shelf fewer left the last row's
+   items with no board to stand on.
+
+   Row j of what comes back is board j: the row that stands there, several
+   merged into one, or a bare row for an empty board (geometry.levelRows says
+   which, viewerOptions.levelRowsFor). Door rows follow, renumbered, and keep
+   `surface: 'door'` so they are still door rows under their new number.
+   While nothing has been folded, added or taken out the rows come back as
+   they were. `shelfCount` is boards when the geometry says so and plan rows
+   before it has been converted.
+   @param {any[]} map @param {any} geometry @param {any} [layout] */
+export function shelfMapForBoards(map, geometry, layout){
+  const rows=Array.isArray(map)?map:[];
+  const door=doorSetFor(rows, layout);
+  const count=Number(geometry&&geometry.shelfCount)||rows.length||1;
+  if(!door.size&&!(geometry&&geometry.levelRows)) return mapForShelfCount(rows, count);
+  const id=(row, i)=>(Number.isInteger(row&&row.shelfIndex)?row.shelfIndex:i);
+  const boards=!door.size||geometry.levelsAre==='shelves'?count:Math.max(1, count-door.size);
+  const byId=new Map(rows.map((row, i)=>[id(row, i), row]));
+  const ids=boardRowIds(rows, layout);
+  const levels=levelRowsFor({ ...geometry, shelfCount:boards }, ids);
+  const asPlanned=levels.every((list, j)=>(j<ids.length?list.length===1&&list[0]===ids[j]:!list.length));
+  if(asPlanned) return rows.map((row, i)=>({ ...row, srcRows:[id(row, i)] }));
+  const out=levels.map((list, shelfIndex)=>{
+    if(!list.length) return { shelfIndex, lv:'Empty shelf', zone:'', why:'', eye:false, safety:{ flag:null, why:null }, items:[], srcRows:[] };
+    if(list.length===1) return { ...byId.get(list[0]), shelfIndex, srcRows:[list[0]] };
+    return mergedRow(list.map(rowId=>byId.get(rowId)), shelfIndex, list.slice());
+  });
+  const doorRows=[...door].sort((a, b)=>a-b);
+  return [...out, ...doorRows.map((src, k)=>({ ...byId.get(src), surface:'door', shelfIndex:out.length+k, srcRows:[src] }))];
 }
 
 /* What an organizer may stand as tall as on a plain board: the gap above it

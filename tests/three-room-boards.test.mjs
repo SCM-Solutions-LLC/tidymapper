@@ -521,3 +521,54 @@ test("a reach-in closet's rows are judged on the boards left once the door row i
   assert.equal(rowHeadroomFor('closet-rod', 'floor', geometry, 3, { map, layout: { type: 'closet-rod', setup: 'wardrobe' } }),
     plainBoardClearance(gapsAboveFor(boardYsFromFracs(g.shelfYFracs, g.height), g.height)[3]));
 });
+
+/* Found while putting shelf editing on the drawing (12-11): the reach-in
+   pantry's first height-slider move folded five plan rows into its four
+   boards, merged "Top shelf + Eye level" and left the bottom board bare,
+   because the fold counted the door row as a board. */
+const reachIn={
+  map:['Top shelf', 'Eye level', 'Middle shelf', 'Lower shelf', 'Door rack']
+    .map((lv, i)=>({ lv, shelfIndex:i, surface:i===4?'door':'shelf', items:[{ name:`${lv} thing` }] })),
+  layout:{ type:'shelves', setup:'reachin' },
+};
+
+test('a reach-in with a door row keeps a row a board once its boards are counted', async () => {
+  const { shelfMapForBoards, cabinetShelfGeometry, boardRowIds } = await import('../js/three/roomBoards.js');
+  const { map, layout } = reachIn;
+  const plan={ width:30, height:84, depth:14, shelfCount:5 };
+  assert.deepEqual(shelfMapForBoards(map, plan, layout).map(r=>r.lv), map.map(r=>r.lv), 'before the boards are counted');
+  const boards=cabinetShelfGeometry(plan, map, layout);
+  assert.equal(boards.shelfCount, 4);
+  const rows=shelfMapForBoards(map, boards, layout);
+  assert.deepEqual(rows.map(r=>r.lv), ['Top shelf', 'Eye level', 'Middle shelf', 'Lower shelf', 'Door rack']);
+  assert.deepEqual(rows.map(r=>r.shelfIndex), [0, 1, 2, 3, 4]);
+  assert.deepEqual(boardRowIds(map, layout), [0, 1, 2, 3]);
+});
+
+test('a board added or taken out by name leaves every other row on its board', async () => {
+  const { shelfMapForBoards, cabinetShelfGeometry, boardRowIds } = await import('../js/three/roomBoards.js');
+  const { geometryWithShelfBelow, geometryWithoutShelf } = await import('../js/three/viewerOptions.js');
+  for(const layout of [reachIn.layout, { type:'cabinet' }]){
+    const { map } = reachIn;
+    const boards=cabinetShelfGeometry({ width:30, height:84, depth:14, shelfCount:5 }, map, layout);
+    const ids=boardRowIds(map, layout);
+    const added=geometryWithShelfBelow(boards, 1, ids);
+    const withBare=shelfMapForBoards(map, added, layout);
+    assert.deepEqual(withBare.map(r=>r.lv), ['Top shelf', 'Eye level', 'Empty shelf', 'Middle shelf', 'Lower shelf', 'Door rack'], layout.type);
+    assert.deepEqual(withBare.map(r=>r.shelfIndex), [0, 1, 2, 3, 4, 5]);
+    assert.equal(withBare[2].items.length, 0);
+    assert.equal(withBare[5].surface, 'door');
+    const removed=geometryWithoutShelf(boards, 3, ids);
+    const merged=shelfMapForBoards(map, removed, layout);
+    assert.deepEqual(merged.map(r=>r.lv), ['Top shelf', 'Eye level', 'Middle shelf + Lower shelf', 'Door rack'], layout.type);
+    assert.equal(merged[2].items.length, 2, 'nothing that stood on the board is lost');
+    assert.deepEqual(merged[2].srcRows, [2, 3]);
+  }
+});
+
+test('a cabinet with fewer boards than shelf rows folds the rows instead of dropping the last', async () => {
+  const { shelfMapForBoards } = await import('../js/three/roomBoards.js');
+  const rows=shelfMapForBoards(reachIn.map, { width:30, height:84, depth:14, shelfCount:3, levelsAre:'shelves' }, { type:'cabinet' });
+  assert.equal(rows.filter(r=>r.surface!=='door').length, 3);
+  assert.equal(rows.flatMap(r=>r.items).length, 5);
+});
