@@ -38,7 +38,7 @@ async function seed(page, productNeeds) {
     const [{ state }, { normalizeAi }] = await Promise.all([import('/js/state.js'), import('/js/plan.js')]);
     state.space = 'closet';
     state.setup = 'reachinC'; state.setupTouched = true; state.setupLabel = 'Reach-in';
-    state.dims = { w_in: 60, h_in: 96, d_in: 30, shelves: null };
+    state.dims = { w_in: 60, h_in: 96, d_in: 30, shelves: null, measured: true };
     state.arrangement = null;
     state.upgrades = true;
     state.ai = normalizeAi({ ...plan, productNeeds });

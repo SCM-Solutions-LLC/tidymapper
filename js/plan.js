@@ -3,7 +3,7 @@ import { evenShelfFracs } from './three/viewerOptions.js';
 import { iconKey } from './icons.js';
 import { MAP, DEMO_GEOMETRY, DEMO_SAFETY_NOTES, DEMO_PRODUCT_NEEDS } from './data.js';
 import { normalizeLayout, surfaceFromIcon, SURFACES, SETUP_ARCHETYPE } from './layout.js';
-import { kidAgeYears, optionsForHousehold, SPACE_CFG } from './wizard-data.js';
+import { kidAgeYears, optionsForHousehold, SPACE_CFG, dimsMeasured } from './wizard-data.js';
 import { WALLS } from './placement.js';
 
 // The cap on spotted items, the same number the server states to the model
@@ -85,6 +85,7 @@ function normalizeGeometry(g, mapLen){
   const shelfCount = Math.max(1, Math.min(12, Math.round(positive(userShelves, positive(g&&g.shelfCount, mapLen||5)))));
   let fracs = Array.isArray(g&&g.shelfYFracs) ? g.shelfYFracs.map(Number).filter(n=>Number.isFinite(n)&&n>=0&&n<=1) : [];
   if(fracs.length!==shelfCount || isLegacySpread(fracs)) fracs = evenShelfFracs(shelfCount);
+  const fromPhotos = !!(g && g.fromPhotos);
   const geo = {
     unit:'in',
     width: positive(g&&g.width, 30),
@@ -93,13 +94,19 @@ function normalizeGeometry(g, mapLen){
     shelfCount,
     shelfYFracs: fracs,
     estimated: g ? g.estimated!==false : true,
+    ...(fromPhotos ? { fromPhotos:true } : {}),
   };
-  // user-measured dimensions always win
-  if(state.dims){
-    if(state.dims.w_in) geo.width=state.dims.w_in;
-    if(state.dims.h_in) geo.height=state.dims.h_in;
-    if(state.dims.d_in) geo.depth=state.dims.d_in;
-    geo.estimated=false;
+  /* User-measured dimensions always win. A setup card's default size is not a
+     measurement (dimsMeasured): it still sizes a plan that has nothing better,
+     the offline one, but as an estimate, and a size the analysis read off the
+     photos is better than the card's guess, so that one stands. */
+  const d = state.dims;
+  const measured = dimsMeasured(d, state.setup);
+  if(d && (measured || !fromPhotos)){
+    if(d.w_in) geo.width=d.w_in;
+    if(d.h_in) geo.height=d.h_in;
+    if(d.d_in) geo.depth=d.d_in;
+    geo.estimated=!measured;
   }
   return geo;
 }
@@ -121,6 +128,42 @@ function deriveSurface(raw, iconKeyword) {
   return surfaceFromIcon(iconKeyword) || null;
 }
 
+/* A floor row stands on the floor. The model gives shelfYFracs for every row,
+   the floor included, and in real pantry plans put the floor row at 0.72 to
+   0.78 of the height: the 3D view then drew the rice and the produce on a
+   board a foot and a half up, over an empty bay (boardYsFromFracs reads 0.86
+   and past as the floor). Only the lowest row of a single unit moves, and
+   only to the base the even spread ends on; a room's floor rows sit on its
+   slab whatever their fraction (roomBoards.js). */
+const FLOOR_FRAC = 0.92;
+/* For the raw analysis, before the archetype honesty pass: that pass gives a
+   row the shape's own surface and can rename it ("Floor level" became "Lowest
+   level" on a reach-in pantry, whose template has no floor), after which
+   nothing says it was the floor. Run here, the model's own word decides. */
+export function seatRawFloorRow(plan){
+  if(!plan || !Array.isArray(plan.map) || !plan.geometry || !Array.isArray(plan.geometry.shelfYFracs)) return;
+  const count = Math.max(1, Math.min(12, Math.round(positive(plan.geometry.shelfCount, plan.map.length))));
+  if(plan.geometry.shelfYFracs.length !== count) return;
+  const g = { shelfYFracs: plan.geometry.shelfYFracs.map(Number), shelfCount: count };
+  if(!g.shelfYFracs.every(Number.isFinite)) return;
+  seatFloorRow(plan.map, g);
+  plan.geometry.shelfYFracs = g.shelfYFracs;
+}
+function seatFloorRow(rawMap, geometry){
+  const fracs = geometry.shelfYFracs;
+  if(!Array.isArray(fracs) || !fracs.length) return;
+  const lowest = fracs.indexOf(Math.max(...fracs));
+  const row = rawMap.find((m,i)=>m && Math.max(0, Math.min(geometry.shelfCount-1, nonNegInt(m.shelfIndex, i)))===lowest);
+  if(!row || WALL_SET.has(row.wall)) return;
+  /* The level's own name counts too. The archetype honesty pass gives a row
+     the shape's own surface when the shape is not supposed to have the one
+     the model named, and a reach-in pantry's template has no floor, so the
+     floor the photo showed arrives as surface 'shelf' named "Floor". */
+  const named = /\bfloor\b/i.test(String(pick(row.level, row.lv) || ''));
+  if(deriveSurface(row.surface, row.icon)!=='floor' && !named) return;
+  if(fracs[lowest] < FLOOR_FRAC) geometry.shelfYFracs = fracs.map((f,i)=>i===lowest ? FLOOR_FRAC : f);
+}
+
 /* normalizeAi must be IDEMPOTENT. Saved rows and share payloads store the
    already-normalized plan (db.js writes state.ai), and the share-link path
    runs it through here again — reading only the raw names blanked every step
@@ -138,6 +181,7 @@ const pick = (raw, norm) => (raw !== undefined && raw !== null ? raw : norm);
 export function normalizeAi(j){
   const rawMap = Array.isArray(j.map)?j.map:[];
   const geometry = normalizeGeometry(j.geometry, rawMap.length);
+  seatFloorRow(rawMap, geometry);
   /* Things the model saw that the user's contents list left out, or that the
      client dropped because the user unticked their category. The report shows
      them as "Also in your photo" rather than silently planning around them.
@@ -395,7 +439,10 @@ export function buildAnalysisContext(){
     // The effort card arrives preselected too; see shoppingTouched above.
     effortTouched: !!state.effortTouched,
     toggles,
+    /* The offline plan reads these to size itself, card default or not; the
+       analysis must not (analysisContextForPhotos). */
     dims: state.dims,
+    dimsMeasured: dimsMeasured(state.dims, state.setup),
     /* Display preference, not a measurement — state.dims stays in inches for
        the plan and 3D contract. It travels here only so the offline engine's
        generated sentences quote the same system the person who generated them
@@ -403,4 +450,16 @@ export function buildAnalysisContext(){
     metric: state.units === 'metric',
     household,
   };
+}
+
+/* The context the photo analysis gets. The same answers, except that a size
+   nobody measured stays home: the prompt reads `dims` as "User-measured
+   dimensions" and tells the model to use them instead of estimating, so a
+   setup card's default size used to replace what the photos showed, in the
+   plan and in the 3D view. Without them the model estimates from the photos,
+   which is what the prompt asks for when the user gave none. */
+export function analysisContextForPhotos(){
+  const ctx = buildAnalysisContext();
+  if(!ctx.dimsMeasured) ctx.dims = null;
+  return ctx;
 }

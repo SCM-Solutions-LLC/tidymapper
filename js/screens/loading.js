@@ -5,7 +5,7 @@ import { escapeHtml } from '../ui.js';
 import { backendConfigured } from '../config.js';
 import { analyzeSpace } from '../api.js';
 import { fileToScaledB64, extractVideoFrames, formatTime, MAX_PHOTOS } from '../media.js';
-import { normalizeAi, buildAnalysisContext } from '../plan.js';
+import { normalizeAi, buildAnalysisContext, analysisContextForPhotos, seatRawFloorRow } from '../plan.js';
 import { citeGoals } from '../personalize.js';
 import { go, getCurrentScreen } from '../router.js';
 import { autoSaveSpace } from '../db.js';
@@ -214,7 +214,7 @@ export function runLoading({ setupConfirmed=false, fallback=null }={}){
           throw new Error('We could not read those photos. JPG or PNG versions usually work.');
         }
       }
-      const answer = await analyzeSpace(images.slice(0,MAX_PHOTOS), buildAnalysisContext(),
+      const answer = await analyzeSpace(images.slice(0,MAX_PHOTOS), analysisContextForPhotos(),
         controller ? { signal:controller.signal } : {});
       /* Checked before it is destructured, and checked for CONTENT rather than
          truthiness. A null body used to throw "Cannot destructure property
@@ -235,6 +235,7 @@ export function runLoading({ setupConfirmed=false, fallback=null }={}){
          names (task/why, title/detail), which normalizeAi renames to the render
          shape (t/w, ft/fd), so running it afterwards silently skips the steps
          and the existing-kit cards — the two places the leak was loudest. */
+      seatRawFloorRow(plan);
       const drawn = resolveLayout({
         ai: plan, setup: state.setup, setupTouched: state.setupTouched,
         aiFromPhotos: true, scenarioKey: scenarioKeyFor(state.space, state.setup),
@@ -248,6 +249,9 @@ export function runLoading({ setupConfirmed=false, fallback=null }={}){
          check reads the raw `goal` field, and normalizeAi carries `cite`
          through to the report. */
       citeGoals(plan, state.goals || []);
+      /* Says the size was read off the photos, so normalizeGeometry keeps it
+         over a setup card's default (it still yields to a real measurement). */
+      if(plan.geometry && typeof plan.geometry==='object') plan.geometry.fromPhotos = true;
       if(!isCurrent()) return;   // superseded mid-flight: this plan is for answers that changed
       run.result = { ai: normalizeAi(plan), meta:{ model, source:'ai', analyzedAt: Date.now() },
         // What the photos show, read off the raw plan: normalizeAi does not
