@@ -914,6 +914,19 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
              (js/three/interact.js), and each step is read into the live
              region below. The label names whose space it is (updateHeading). -->
         <canvas id="v3d-canvas" role="application" tabindex="0" aria-label="Three-dimensional drawing of the space" aria-describedby="v3d-keys"></canvas>
+        <!-- Shown while an item is chosen (a tap, or a click that does not
+             move): its name and where it sits, and the keyboard's four moves
+             as buttons, so a thumb can move something too small to drag. -->
+        <div class="v3d-move hide" id="v3d-move" role="group" aria-label="Move the chosen item">
+          <p class="v3d-move-name" id="v3d-move-name"></p>
+          <div class="v3d-move-btns">
+            <button type="button" class="v3d-move-btn" data-move="up" aria-label="Up a shelf">&#9650;</button>
+            <button type="button" class="v3d-move-btn" data-move="down" aria-label="Down a shelf">&#9660;</button>
+            <button type="button" class="v3d-move-btn" data-move="left" aria-label="Left along the shelf">&#9664;</button>
+            <button type="button" class="v3d-move-btn" data-move="right" aria-label="Right along the shelf">&#9654;</button>
+            <button type="button" class="v3d-move-btn v3d-move-done" data-move="done" aria-label="Done">&times;</button>
+          </div>
+        </div>
       </div>
       <!-- The key list is a long sentence most readers never need, and it sat
            under every drawing. It is behind this button now and starts hidden.
