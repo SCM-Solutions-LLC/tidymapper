@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* Recruiting posts go out with ?ref=<where> on the link, and screen_viewed
    carries that tag so the funnel can be read per channel. The router only

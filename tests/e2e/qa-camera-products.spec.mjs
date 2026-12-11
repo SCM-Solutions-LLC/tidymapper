@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* QA, 2026-12. Android 14+ Chrome answers accept="image/*" with a photo
    picker that has no camera, and the product library offered every category

@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* The sign-in modal keeps BOTH of its steps in the DOM and hides one with
    `.hide` (display:none). The focus trap read the modal with

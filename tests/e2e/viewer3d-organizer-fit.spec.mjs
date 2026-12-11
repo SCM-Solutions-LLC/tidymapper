@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 import { openViewer } from './helpers.mjs';
 
 /* A real plan told a user with buying intent that "5 selected organizers do not

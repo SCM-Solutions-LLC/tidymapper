@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 import { expandChapters, resultsFingerprint, assertResultsCoverage } from './helpers.mjs';
 
 /* The results screen is where the app makes its claims, and the fingerprint in

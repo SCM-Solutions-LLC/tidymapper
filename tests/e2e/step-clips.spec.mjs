@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* Produced step clips: when data/step-media.json declares a ready clip for a
    step's media key, the checklist slot upgrades to a playing <video> (the

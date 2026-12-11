@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 import { expandChapters, openViewer, openAdjust, WALKIN_PLAN } from './helpers.mjs';
 
 /* Adding an organizer in the 3D view is a PURCHASE, not a sketch: it goes on

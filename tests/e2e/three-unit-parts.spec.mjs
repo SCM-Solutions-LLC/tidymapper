@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 import { PLAN as FRIDGE_1023 } from '../fixtures/fridge-1023.mjs';
 
 /* Every unit builder drew one level per plan row, whatever the row was. The

@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* Measurements the user typed must survive two paths that silently wiped
    them back to the setup's defaults:

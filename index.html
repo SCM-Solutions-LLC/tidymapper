@@ -93,6 +93,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
 <!-- critical-css:start -->
 <link rel="stylesheet" href="css/tokens.css" />
 <link rel="stylesheet" href="css/base.css" />
+<link rel="stylesheet" href="css/landing.css" />
 <!-- critical-css:end -->
 <link rel="stylesheet" href="css/components.css" />
 <link rel="stylesheet" href="css/screens.css" />
@@ -114,7 +115,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
 <header class="appbar">
   <div class="appbar-inner">
     <a class="brand" href="index.html" onclick="go('landing');return false;" aria-label="TidyMapper home">
-      <span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></span>
+      <span class="brand-icon" aria-hidden="true"><svg viewBox="2.5 2.5 19 19" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="6.5" width="5.5" height="2.6" rx="0.8" fill="#8EC5F5"/><rect x="11" y="10.8" width="6" height="2.6" rx="0.8" fill="#FFDB67"/><rect x="7" y="15.1" width="7.5" height="2.6" rx="0.8" fill="#7FD6B0"/><path d="M5 4.6v15M19 4.6v15M5 9.9h14M5 14.2h14M5 18.5h14" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span>
       <span class="brand-word">TidyMapper</span>
     </a>
     <button class="nav-toggle" id="nav-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="site-nav" onclick="toggleSiteNav()">
@@ -133,7 +134,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     <button class="navlink results-only" onclick="go('space')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg><span class="btn-label">Edit answers</span></button>
     <button class="btn btn-primary btn-sm results-only" onclick="openViewer3d()"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px" aria-hidden="true"><path d="M12 3 2 9l10 6 10-6-10-6Z"/><path d="m2 15 10 6 10-6"/><path d="m2 9 10 6 10-6"/></svg><span class="btn-label">View in 3D</span></button>
     <button class="navlink viewer3d-only" onclick="go('results')">&lsaquo; Back to plan</button>
-    <button class="btn btn-primary btn-sm" id="nav-cta" onclick="go('space')">Plan my space</button>
+    <button class="btn btn-primary btn-sm" id="nav-cta" onclick="go('space')"><span class="cta-full">Plan my space</span><span class="cta-short">Start</span></button>
   </div>
   <div class="rail"><i id="rail"></i></div>
 </header>
@@ -758,7 +759,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
         </div>
         <p class="note" style="margin-top:10px">This is an illustrated layout of the plan, not a photo of your space. It shows where each group of items should go. Actual fit depends on item sizes and containers.</p>
 
-        <div class="card pad" style="margin-top:18px;display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+        <div class="card pad v3d-cta" style="margin-top:18px;display:flex;gap:16px;align-items:center;flex-wrap:wrap">
           <div style="flex:1;min-width:220px">
             <div style="font-weight:600">Walk around it in 3D</div>
             <p class="small muted" style="margin:4px 0 0">Rotate, zoom, and drag items between shelves to test a different arrangement before you touch a thing.</p>
@@ -788,7 +789,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
             <!-- A 10px row gap: each small button's tap band reaches 5px past
                  its box, and at 9px the bands of a wrapped row overlapped, so
                  a tap just under "Download list" went to the button below. -->
-            <div style="display:flex;gap:10px 9px;flex-wrap:wrap;margin-top:16px">
+            <div class="shop-actions" style="display:flex;gap:10px 9px;flex-wrap:wrap;margin-top:16px">
               <button class="btn btn-ghost btn-sm" onclick="downloadShoppingList()">Download list</button>
               <button class="btn btn-ghost btn-sm" onclick="sendShoppingList()">Send list</button>
               <button class="btn btn-ghost btn-sm" onclick="uncheckAllUpgrades()">Remove all upgrades</button>
@@ -827,7 +828,12 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
         <button class="btn btn-primary" onclick="openViewer3d()">Open the 3D view</button>
         <button class="btn btn-ghost" data-owner-only onclick="go('customize')">Adjust this plan</button>
         <button class="btn btn-ghost" data-owner-only onclick="go('save')">Save &amp; share</button>
+        <!-- No data-owner-only: someone reading a shared plan is exactly who
+             wants it on paper. -->
+        <button class="btn btn-ghost" onclick="printPlan()">Print or save as PDF</button>
       </div>
+      <!-- Paper only: a printout has no address bar to say where it came from. -->
+      <p class="print-colophon">Plan made with TidyMapper &middot; tidymapper.com</p>
     </div>
   </div>
 </section>
@@ -914,6 +920,23 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
              (js/three/interact.js), and each step is read into the live
              region below. The label names whose space it is (updateHeading). -->
         <canvas id="v3d-canvas" role="application" tabindex="0" aria-label="Three-dimensional drawing of the space" aria-describedby="v3d-keys"></canvas>
+        <!-- The sidebar's "Show zone names" switch, on the drawing itself: on a
+             phone the sidebar is below the drawing behind a tab, and the names
+             are what is in the way when you are looking at it. -->
+        <button type="button" class="v3d-labels-btn" id="v3d-labels-btn" aria-pressed="true">Hide labels</button>
+        <!-- Shown while an item is chosen (a tap, or a click that does not
+             move): its name and where it sits, and the keyboard's four moves
+             as buttons, so a thumb can move something too small to drag. -->
+        <div class="v3d-move hide" id="v3d-move" role="group" aria-label="Move the chosen item">
+          <p class="v3d-move-name" id="v3d-move-name"></p>
+          <div class="v3d-move-btns">
+            <button type="button" class="v3d-move-btn" data-move="up" aria-label="Up a shelf">&#9650;</button>
+            <button type="button" class="v3d-move-btn" data-move="down" aria-label="Down a shelf">&#9660;</button>
+            <button type="button" class="v3d-move-btn" data-move="left" aria-label="Left along the shelf">&#9664;</button>
+            <button type="button" class="v3d-move-btn" data-move="right" aria-label="Right along the shelf">&#9654;</button>
+            <button type="button" class="v3d-move-btn v3d-move-done" data-move="done" aria-label="Done">&times;</button>
+          </div>
+        </div>
       </div>
       <!-- The key list is a long sentence most readers never need, and it sat
            under every drawing. It is behind this button now and starts hidden.
@@ -1120,6 +1143,40 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <script src="js/year.js" defer></script>
-<script type="module" src="js/main.js"></script>
+<!-- The app (js/main.js and ~150KB of modules it imports) starts one frame
+     after the first paint on a plain visit to the home page, so the hero's
+     text and photos are not competing with it for a slow phone's bandwidth.
+     The headline and lede were already painting first; Lighthouse charged
+     every byte requested before that paint to LCP, which cost the page about
+     12 points on mobile (83 -> 95 with the app out of that window). Clicks in
+     the gap are held and replayed by the early-click guard in <head>. A
+     visit with a hash or query (a share link, a reload on a wizard step, a
+     magic link) boots at once: it is going to leave the landing page. The
+     timeout covers a tab opened in the background, which never paints. -->
+<script>
+(function(){
+  var booted=false;
+  function boot(){
+    if(booted) return;
+    booted=true;
+    var s=document.createElement('script');
+    s.type='module';
+    s.src='js/main.js';
+    document.body.appendChild(s);
+  }
+  var PO=window.PerformanceObserver;
+  var paintTiming=PO&&PO.supportedEntryTypes&&PO.supportedEntryTypes.indexOf('paint')>-1;
+  if(location.hash||location.search||!paintTiming) return boot();
+  // Chrome can run animation frames before anything has painted, so wait
+  // for the first contentful paint itself rather than counting frames.
+  new PO(function(list,obs){
+    if(list.getEntriesByName('first-contentful-paint').length){
+      obs.disconnect();
+      setTimeout(boot,0);
+    }
+  }).observe({type:'paint',buffered:true});
+  setTimeout(boot,1000);
+})();
+</script>
 </body>
 </html>

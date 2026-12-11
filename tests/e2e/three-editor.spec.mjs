@@ -1,4 +1,4 @@
-import {test,expect} from 'playwright/test';
+import {test,expect} from './fixtures.mjs';
 import {openAdjust} from './helpers.mjs';
 
 test('L side selector mirrors scene and saves choice',async({page})=>{

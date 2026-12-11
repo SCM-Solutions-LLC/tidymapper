@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 import { fakeSession, REF, driveWizardToReview } from './helpers.mjs';
 
 /* A signed-in plan is written to "My spaces" the moment it is built, and it

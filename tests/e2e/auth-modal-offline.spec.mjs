@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* The sign-in modal prints what sendCode/verifyCode throw. supabase-js reports
    a request that got no answer with the browser's own fetch text, and the

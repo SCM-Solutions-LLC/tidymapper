@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* Audit 11-24 (open item 24): Edit answers, pick a different space, then
    Back. Picking the space clears the plan (setArea), but Back still went to

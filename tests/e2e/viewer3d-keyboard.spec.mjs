@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* The 3D drawing was a bare canvas: no role, no name, not focusable, and
    rearranging was drag-only, so from the keyboard it could be looked at and

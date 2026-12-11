@@ -186,25 +186,10 @@ function currentSceneInput(){
   return {geometry,map,resolved,sourceGeometry};
 }
 
-function queueRebuild(){
-  clearTimeout(rebuildTimer);
-  rebuildTimer=setTimeout(rebuildScene,180);
-}
-
-function rebuildScene(){
-  if(!_buildScene) return;
-  const canvas=document.getElementById('v3d-canvas');
-  if(!canvas) return;
-  const placements=view?view.placements():
-    (state.arrangement&&state.arrangement.placements)||[];
-  if(detach){ detach(); detach=null; }
-  if(view){ view.dispose(); view=null; }
-
-  const {geometry,map,resolved,sourceGeometry}=currentSceneInput();
-  view=_buildScene({ geometry, map, placements, canvas, layout:resolved, organizerPlan:organizerPlan() });
-  canvas.dataset.layout=resolved.type;
-  const kids=state.household.kids.present==='yes';
-  detach=_attachDrag(view, {
+/* One set of drop rules for every attach: the first open and each rebuild
+   used to carry a copy apiece. onSelect drives the move bar (initMoveBar). */
+function dragOptions(kids){
+  return {
     canDrop: dropAllowed,
     announce: announce3d,
     onRejectDrop(item, shelf){ toast(rejectReason(item, shelf)); },
@@ -217,7 +202,54 @@ function rebuildScene(){
       }
       markDirty();
     },
+    onSelect: showMoveBar,
+  };
+}
+
+/* The bar of move buttons under a chosen item. A share-link visitor is
+   looking at someone else's plan and gets no bar, as they get no Save. */
+function showMoveBar(item, where){
+  const bar=document.getElementById('v3d-move');
+  const name=document.getElementById('v3d-move-name');
+  if(!bar||!name) return;
+  const show=!!item&&!state.shareView;
+  bar.classList.toggle('hide',!show);
+  if(show) name.innerHTML=`${escapeHtml(item.userData.name||'Item')}<span>${escapeHtml(where||'')}</span>`;
+}
+
+function initMoveBar(){
+  const bar=document.getElementById('v3d-move');
+  if(!bar||bar.dataset.wired) return;
+  bar.dataset.wired='1';
+  const steps={ up:[-1,0], down:[1,0], left:[0,-1], right:[0,1] };
+  bar.addEventListener('click',e=>{
+    const btn=e.target.closest('[data-move]');
+    if(!btn||!detach) return;
+    const move=btn.dataset.move;
+    if(move==='done'){ detach.clearSelection&&detach.clearSelection(); return; }
+    if(steps[move]&&detach.moveSelected) detach.moveSelected(...steps[move]);
   });
+}
+
+function queueRebuild(){
+  clearTimeout(rebuildTimer);
+  rebuildTimer=setTimeout(rebuildScene,180);
+}
+
+function rebuildScene(){
+  if(!_buildScene) return;
+  const canvas=document.getElementById('v3d-canvas');
+  if(!canvas) return;
+  const placements=view?view.placements():
+    (state.arrangement&&state.arrangement.placements)||[];
+  if(detach){ detach(); detach=null; showMoveBar(null); }
+  if(view){ view.dispose(); view=null; }
+
+  const {geometry,map,resolved,sourceGeometry}=currentSceneInput();
+  view=_buildScene({ geometry, map, placements, canvas, layout:resolved, organizerPlan:organizerPlan() });
+  canvas.dataset.layout=resolved.type;
+  const kids=state.household.kids.present==='yes';
+  detach=_attachDrag(view, dragOptions(kids));
   view.setSize();
   exposeView();
   populateZones(map, resolved, geometry);
@@ -272,20 +304,8 @@ export async function openViewer3d(){
     view=buildScene({ geometry, map, placements, canvas, layout:resolved, organizerPlan:organizerPlan() });
     canvas.dataset.layout=resolved.type;
     const kids=state.household.kids.present==='yes';
-    detach=attachDrag(view, {
-      canDrop: dropAllowed,
-      announce: announce3d,
-      onRejectDrop(item, shelf){ toast(rejectReason(item, shelf)); },
-      onDrop(item, shelf){
-        const flags=item.userData.flags||[];
-        const hazardous=flags.some(f=>['chemical','sharp','heavy','fragile'].includes(f));
-        const kidShelf=shelf.row && shelf.row.safety && shelf.row.safety.flag==='kid-safe';
-        if(kids && hazardous && kidShelf){
-          toast('Heads up: “'+item.userData.name+'” is within kids’ reach. We recommend a higher shelf.');
-        }
-        markDirty();
-      },
-    });
+    detach=attachDrag(view, dragOptions(kids));
+    initMoveBar();
     resizeHandler=()=>view && view.setSize();
     addEventListener('resize', resizeHandler);
     openViewer3d._retried=false;
@@ -355,7 +375,9 @@ function updateHeading(){
   if(canvas) canvas.setAttribute('aria-label', 'Three-dimensional drawing of '
     + (kind==='shared' ? `the ${name}` : kind==='sample' ? `the sample ${name}` : `your ${name}`));
   const intro=document.getElementById('v3d-intro');
-  if(intro) intro.textContent = `Drag to spin it around, ${noHover()?'pinch':'scroll'} to zoom. ` + {
+  if(intro) intro.textContent = (noHover()
+    ? 'Drag to spin it around, pinch to zoom. Tap an item to choose it, then drag it or use the arrows to move it. '
+    : 'Drag to spin it around, scroll to zoom. Drag an item to move it, or click it to use the arrows. ') + {
     shared: 'The model follows this plan\'s layout and size.',
     photos: 'The model follows your photos and your answers.',
     sample: `This is our sample ${name}, not your space. Plan your own to see it drawn at your layout and size.`,
@@ -461,7 +483,7 @@ export function resetArrangement(){
 
 export function disposeViewer3d(){
   clearTimeout(rebuildTimer);
-  if(detach){ detach(); detach=null; }
+  if(detach){ detach(); detach=null; showMoveBar(null); }
   if(resizeHandler){ removeEventListener('resize', resizeHandler); resizeHandler=null; }
   if(contextLostHandler){
     const canvas=document.getElementById('v3d-canvas');
@@ -732,14 +754,27 @@ function exposeView(){
 
 function applyZoneLabelPref(){
   const box=document.getElementById('v3d-show-labels');
-  if(view && view.setZoneLabels) view.setZoneLabels(!box || box.checked);
+  const on=!box || box.checked;
+  if(view && view.setZoneLabels) view.setZoneLabels(on);
+  const btn=document.getElementById('v3d-labels-btn');
+  if(btn){
+    btn.setAttribute('aria-pressed', String(on));
+    btn.textContent=on?'Hide labels':'Show labels';
+  }
 }
 
+/* Two controls, one setting: the sidebar switch and the button on the
+   drawing. The button flips the switch, so the switch stays the record. */
 function initZoneLabelToggle(){
   const box=document.getElementById('v3d-show-labels');
   if(!box || box.dataset.wired) return;
   box.dataset.wired='1';
   box.addEventListener('change', applyZoneLabelPref);
+  const btn=document.getElementById('v3d-labels-btn');
+  if(btn) btn.addEventListener('click', ()=>{
+    box.checked=!box.checked;
+    applyZoneLabelPref();
+  });
 }
 
 /* One zone row. The dot is decoration: its colour is by position and matches

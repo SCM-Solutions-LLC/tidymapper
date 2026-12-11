@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 import { openViewer } from './helpers.mjs';
 
 /* A zone and a shelf are one row of the plan. The viewer used to present them

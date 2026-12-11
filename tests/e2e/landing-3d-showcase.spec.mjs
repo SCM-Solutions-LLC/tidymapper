@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* Visitors did not know the plan comes with a 3D view: the landing showed a
    print of it, captioned, with nothing to press. The showcase now names it and

@@ -1,4 +1,4 @@
-import {test,expect} from 'playwright/test';
+import {test,expect} from './fixtures.mjs';
 
 test('every setup builds its own semantic 3D scene inside measured bounds',async({page})=>{
   test.setTimeout(90_000);

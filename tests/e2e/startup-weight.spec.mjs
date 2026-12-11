@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 import { fakeSession, REF } from './helpers.mjs';
 
 /* What the landing page downloads before anyone has asked for anything.

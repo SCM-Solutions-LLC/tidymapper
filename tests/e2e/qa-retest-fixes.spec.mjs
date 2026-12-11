@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* Two items from the QA tester's report (12-08) still open after the first
    round of fixes. */

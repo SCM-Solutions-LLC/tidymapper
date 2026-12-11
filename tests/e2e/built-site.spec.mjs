@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 
 /* Every other spec serves the source tree. The deploy runs
    scripts/build-site.sh first, and its CSS inliner once rebased the url(#n)
