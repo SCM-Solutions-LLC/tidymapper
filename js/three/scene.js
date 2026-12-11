@@ -27,6 +27,26 @@ function extrudedShape(points){
   return geometry;
 }
 
+/* A box with its edges turned. Every carton, bin, folded towel and tool
+   handle was a BoxGeometry, and a razor-edged box is the thing that makes a
+   scene read as blocks. A rounded rectangle extruded with a bevel of the
+   same radius rounds all twelve edges without an addon. Sizes are in the
+   unit box items are authored in; reflow's scale stretches the radius with
+   the item, which at these radii reads as a softer or tighter corner and
+   not as a fault. Segments are kept low: a shelf holds dozens of these. */
+function roundedBox(w,h,d,r=0.06){
+  const x=w/2-r, y=h/2-r;
+  const shape=new THREE.Shape();
+  shape.moveTo(-x,-h/2+r*0);
+  shape.absarc(-x+r*0, -y, 0, Math.PI, Math.PI*1.5, false);
+  shape.absarc( x, -y, 0, Math.PI*1.5, Math.PI*2, false);
+  shape.absarc( x,  y, 0, 0, Math.PI*0.5, false);
+  shape.absarc(-x,  y, 0, Math.PI*0.5, Math.PI, false);
+  const geometry=new THREE.ExtrudeGeometry(shape,{depth:d-2*r,bevelEnabled:true,bevelSize:r,bevelThickness:r,bevelSegments:3,curveSegments:4});
+  geometry.translate(0,0,-(d-2*r)/2);
+  return geometry;
+}
+
 /* A bottle and a can were a cone frustum and a straight cylinder with a torus
    stuck on the rim — the evaluation that asked for this port recorded them as
    boxes, which they were not, but the complaint underneath it was right: both
@@ -181,20 +201,20 @@ function createSemanticItem(name,kind,color){
     mesh=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.5,0.16,24),mat);
     mesh.rotation.x=Math.PI/2;
   }else if(kind==='tool'){
-    mesh=new THREE.Mesh(new THREE.BoxGeometry(0.2,1,0.2),mat);
-    addChild(mesh,new THREE.BoxGeometry(0.78,0.22,0.28),itemMaterial(0x7f746a),[0,0.42,0]);
+    mesh=new THREE.Mesh(roundedBox(0.2,1,0.2,0.05),mat);
+    addChild(mesh,roundedBox(0.78,0.22,0.28,0.05),itemMaterial(0x8a8178),[0,0.42,0]);
   }else if(kind==='food'){
     mesh=new THREE.Mesh(extrudedShape([
       [-0.42,-0.5],[0.42,-0.5],[0.38,0.34],[0.27,0.5],[-0.27,0.5],[-0.38,0.34],
     ]),mat);
     addLabel(mesh,name,color,{width:0.66,height:0.6,z:0.125});
   }else{
-    mesh=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),mat);
+    mesh=new THREE.Mesh(roundedBox(1,1,1,kind==='linen'?0.14:0.06),mat);
     if(kind==='linen'){
       addChild(mesh,new THREE.BoxGeometry(0.92,0.04,1.04),itemMaterial(0xf4eee5),[0,0.08,0]);
       addChild(mesh,new THREE.BoxGeometry(0.92,0.04,1.04),itemMaterial(0xf4eee5),[0,-0.15,0]);
     }else if(kind==='container'){
-      addChild(mesh,new THREE.BoxGeometry(1.06,0.09,1.06),itemMaterial(0xf0e5d6),[0,0.46,0]);
+      addChild(mesh,roundedBox(1.06,0.09,1.06,0.03),itemMaterial(0xf0e5d6),[0,0.46,0]);
       addChild(mesh,new THREE.BoxGeometry(0.36,0.05,1.08),itemMaterial(0xf8f4ec),[0,0.06,0.01]);
       addLabel(mesh,name,color,{width:0.52,height:0.42,z:0.505});
     }else{
