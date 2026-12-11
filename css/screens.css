@@ -147,6 +147,26 @@
 .v3d-wrap{border:var(--rule);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm);overflow:hidden;background:var(--tint);position:relative}
 .v3d-wrap canvas{display:block;width:100%;height:min(68vh,560px);touch-action:none;cursor:grab}
 .v3d-wrap canvas:active{cursor:grabbing}
+/* The move bar for a chosen item: over the foot of the drawing, 44px
+   buttons, the item's name and shelf on the left. */
+.v3d-move{
+  position:absolute;left:8px;right:8px;bottom:8px;z-index:1;
+  display:flex;align-items:center;gap:8px;
+  padding:6px 6px 6px 12px;border:var(--rule);border-radius:var(--radius-lg);
+  background:var(--stock);box-shadow:var(--shadow-sm);
+}
+.v3d-move.hide{display:none}
+.v3d-move-name{margin:0;font-family:var(--sans);font-weight:700;font-size:var(--fs-sm);line-height:1.25;min-width:0;flex:1 1 0}
+.v3d-move-name,.v3d-move-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v3d-move-name span{display:block;font-weight:400;color:var(--ink-2)}
+.v3d-move-btns{display:flex;gap:4px;flex:none}
+.v3d-move-btn{
+  width:44px;height:44px;border:var(--rule);border-radius:var(--radius);
+  background:var(--tint);color:var(--ink);font-family:var(--sans);font-size:var(--fs-sm);
+  cursor:pointer;display:grid;place-items:center;padding:0;
+}
+.v3d-move-btn:hover{background:var(--sel-bg)}
+.v3d-move-done{font-weight:700;font-size:var(--fs-lg)}
 /* The drawing takes keyboard focus (it is a widget, not a picture); the ring
    sits inside the frame so the frame's own rule stays a rule. */
 .v3d-wrap canvas:focus-visible{outline:2px solid var(--spot);outline-offset:-3px}
@@ -161,6 +181,12 @@
   box-shadow:var(--shadow-sm);cursor:pointer;transition:.15s;
 }
 .v3d-keys-btn:hover{background:var(--tint)}
+.v3d-labels-btn{
+  position:absolute;top:10px;left:10px;z-index:1;min-height:44px;padding:0 14px;
+  border:var(--rule);border-radius:var(--radius-pill);background:var(--stock);color:var(--ink);
+  font-family:var(--sans);font-size:var(--fs-sm);font-weight:700;box-shadow:var(--shadow-sm);cursor:pointer;
+}
+.v3d-labels-btn:hover{background:var(--tint)}
 .v3d-keys-btn[aria-expanded="true"]{background:var(--sel-bg);border-color:var(--primary-line);color:var(--primary-2)}
 
 .v3d-zones{align-self:start}

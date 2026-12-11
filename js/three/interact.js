@@ -13,31 +13,108 @@ import {
    nothing but can warn (safety). The same moves are on the keyboard below,
    and `announce(text)` is how each keyboard step is read out. */
 
-export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce }={}){
+/* How far a finger may travel before a touch counts as turning the view
+   rather than a tap, and how near a tap has to land to an item to choose it.
+   A door rack's items are about 15px wide on a phone, under half a fingertip,
+   so a touch that had to land on the item itself mostly missed and spun the
+   camera instead. 28px is the radius of a 56px target, a little over the
+   44px minimum, and the nearest item inside it wins. */
+export const TOUCH_SLOP_PX=10;
+export const TOUCH_PICK_PX=28;
+
+export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSelect }={}){
   const { renderer, camera, controls, items, shelves, reflow, requestRender }=view;
   const surfaces=(view.surfaces||shelves).slice().sort((a,b)=>a.index-b.index);
   const canvas=renderer.domElement;
   const ray=new THREE.Raycaster();
   const pointer=new THREE.Vector2();
+  const projected=new THREE.Vector3();
   let dragging=null, dragSurface=null;
   let hovered=null;
+  /* Touch works in two steps, because one finger also turns the view. A tap
+     chooses an item (selected); a drag that starts on the chosen item moves
+     it; a drag that starts anywhere else turns the view, as before. A mouse
+     still picks up whatever it presses, and a click that does not move
+     chooses the item too, so the move buttons work for both. */
+  let selected=null;
+  let pending=null;     // a touch that has not yet moved far enough to be a turn
+  let pressAt=null;     // where a mouse press started, to tell a click from a drag
+  const touches=new Set();
 
-  function cast(e, targets){
+  function cast(e, targets, recursive=false){
     const r=canvas.getBoundingClientRect();
     pointer.x=((e.clientX-r.left)/r.width)*2-1;
     pointer.y=-((e.clientY-r.top)/r.height)*2+1;
     ray.setFromCamera(pointer, camera);
-    return ray.intersectObjects(targets, false);
+    return ray.intersectObjects(targets, recursive);
+  }
+
+  /* What a press on an organizer picks up: the item it holds. A riser or a
+     turntable is drawn under what sits on it and travels with it (scene.js
+     reflow), but only the item was ever a pick target, so a press on the rack
+     itself found nothing and the rack read as bolted down (Saawan, 12-11:
+     "spice racks and stuff that can't be moved"). The rack and every copy
+     of it drawn along the shelf answer for their item now. */
+  function organizerHost(e){
+    const roots=new Map();
+    for(const m of items){
+      const org=m.userData.organizer;
+      if(!org) continue;
+      roots.set(org, m);
+      (org.userData.displayCopies||[]).forEach(copy=>{ if(copy.visible) roots.set(copy, m); });
+    }
+    if(!roots.size) return null;
+    const hit=cast(e, [...roots.keys()], true)[0];
+    for(let o=hit&&hit.object; o; o=o.parent){
+      if(roots.has(o)) return roots.get(o);
+    }
+    return null;
+  }
+
+  /* The item under the point (or under the organizer under it), or failing
+     that the nearest one whose centre is within `radius` screen pixels. */
+  function itemNear(e, radius){
+    const hit=cast(e, items)[0];
+    if(hit) return hit.object;
+    const host=organizerHost(e);
+    if(host) return host;
+    if(!radius) return null;
+    const r=canvas.getBoundingClientRect();
+    let best=null, bestD=radius;
+    for(const m of items){
+      projected.copy(m.position).project(camera);
+      if(projected.z>1) continue;
+      const d=Math.hypot(
+        r.left+(projected.x+1)/2*r.width-e.clientX,
+        r.top+(1-projected.y)/2*r.height-e.clientY,
+      );
+      if(d<bestD){ bestD=d; best=m; }
+    }
+    return best;
   }
 
   function uProject(pos, surface){
     return surfaceOffsetForPoint(pos, surface);
   }
 
-  function onDown(e){
-    const hit=cast(e, items)[0];
-    if(!hit) return;
-    dragging=hit.object;
+  const SELECTED_GLOW=0x2e5a3c;
+  function select(item){
+    if(selected===item) return;
+    const prev=selected;
+    selected=item||null;
+    if(prev){
+      if(prev!==dragging) prev.material.emissive=new THREE.Color(0x000000);
+      if(prev.userData.label&&prev!==hovered) prev.userData.label.visible=false;
+    }
+    if(selected){
+      selected.material.emissive=new THREE.Color(SELECTED_GLOW);
+      if(selected.userData.label) selected.userData.label.visible=true;
+    }
+    if(onSelect) onSelect(selected, selected?surfaceName(surfaceOf(selected)):null);
+  }
+
+  function startDrag(item, e){
+    dragging=item;
     hovered=dragging;
     if(dragging.userData.label) dragging.userData.label.visible=true;
     (dragging.userData.displayCopies||[]).forEach(copy=>{ copy.visible=false; });
@@ -45,15 +122,49 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce }={})
     controls.enabled=false;
     dragging.position.y+=1.2;
     dragging.material.emissive=new THREE.Color(0x1c2b20);
-    canvas.setPointerCapture(e.pointerId);
+    try{ canvas.setPointerCapture(e.pointerId); }catch(_){}
+  }
+
+  /* A second finger mid-drag means a pinch: the item goes back where it was
+     (its shelfIndex and slot were never changed) and the view is left to
+     zoom. */
+  function abandonDrag(){
+    const item=dragging;
+    dragging=null;
+    controls.enabled=true;
+    item.material.emissive=new THREE.Color(item===selected?SELECTED_GLOW:0x000000);
+    reflow();
+  }
+
+  function onDown(e){
+    if(e.pointerType==='touch'){
+      touches.add(e.pointerId);
+      if(touches.size>1){
+        if(dragging) abandonDrag();
+        pending=null;
+        return;
+      }
+      const near=itemNear(e, TOUCH_PICK_PX);
+      if(near&&near===selected){ startDrag(near, e); return; }
+      pending={ item:near, x:e.clientX, y:e.clientY, id:e.pointerId };
+      return;
+    }
+    pressAt={ x:e.clientX, y:e.clientY };
+    const picked=itemNear(e, 0);
+    if(!picked) return;
+    startDrag(picked, e);
   }
 
   function onMove(e){
+    if(pending&&pending.id===e.pointerId
+      &&Math.hypot(e.clientX-pending.x, e.clientY-pending.y)>TOUCH_SLOP_PX){
+      pending=null;     // it was a turn of the view
+    }
     if(!dragging){
-      const hit=cast(e,items)[0];
-      const next=hit&&hit.object;
+      if(e.pointerType==='touch') return;
+      const next=itemNear(e, 0);
       if(next!==hovered){
-        if(hovered&&hovered.userData.label) hovered.userData.label.visible=false;
+        if(hovered&&hovered.userData.label&&hovered!==selected) hovered.userData.label.visible=false;
         hovered=next||null;
         if(hovered&&hovered.userData.label) hovered.userData.label.visible=true;
         canvas.style.cursor=hovered?'grab':'default';
@@ -90,7 +201,20 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce }={})
   }
 
   function onUp(e){
-    if(!dragging) return;
+    if(e.pointerType==='touch') touches.delete(e.pointerId);
+    if(pending&&pending.id===e.pointerId){
+      const tapped=pending.item;
+      pending=null;
+      if(e.type!=='pointercancel') select(tapped||null);
+      return;
+    }
+    const click=pressAt&&Math.hypot(e.clientX-pressAt.x, e.clientY-pressAt.y)<=TOUCH_SLOP_PX;
+    pressAt=null;
+    if(!dragging){
+      // A click on nothing clears the choice; a drag on nothing turned the view.
+      if(click&&e.pointerType!=='touch') select(null);
+      return;
+    }
     const item=dragging;
     dragging=null;
     controls.enabled=true;
@@ -100,7 +224,9 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce }={})
        surface alone — so a bottle or a stack of cans floated in mid-air under
        the rail with its own geometry. Leaving shelfIndex and slot untouched
        means the reflow below simply returns it to where it came from. */
-    if(dragSurface && canDrop && !canDrop(item, dragSurface)){
+    if(click){
+      // A press that did not move is a choice, not a move.
+    }else if(dragSurface && canDrop && !canDrop(item, dragSurface)){
       if(onRejectDrop) onRejectDrop(item, dragSurface);
     }else if(dragSurface){
       item.userData.shelfIndex=dragSurface.index;
@@ -117,10 +243,17 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce }={})
     if(item.userData.label) item.userData.label.visible=false;
     hovered=null;
     try{ canvas.releasePointerCapture(e.pointerId); }catch(_){}
+    if(click||e.pointerType==='touch'){
+      if(selected===item){ selected=null; }   // re-announce where it now sits
+      select(item);
+    }else if(selected===item){
+      item.material.emissive=new THREE.Color(SELECTED_GLOW);
+      if(item.userData.label) item.userData.label.visible=true;
+    }
   }
 
   function onLeave(){
-    if(!dragging&&hovered&&hovered.userData.label) hovered.userData.label.visible=false;
+    if(!dragging&&hovered&&hovered.userData.label&&hovered!==selected) hovered.userData.label.visible=false;
     if(!dragging) hovered=null;
   }
 
@@ -248,6 +381,42 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce }={})
     hovered=null;
   }
 
+  /* The move buttons under the drawing: one step for the chosen item, the
+     keyboard's carry and put-down in one press, through the same canDrop and
+     onDrop. A shelf that refuses the item (a rod, for a jar) is stepped over
+     rather than ending the trip, so Down still reaches the shelf beyond it. */
+  function moveSelected(dShelf, dSlot){
+    const item=selected;
+    if(!item||dragging) return false;
+    const here=surfaceOf(item);
+    if(!here) return false;
+    let target=here;
+    if(dShelf){
+      let i=surfaces.indexOf(here)+dShelf;
+      target=null;
+      for(; i>=0&&i<surfaces.length; i+=dShelf){
+        if(!canDrop||canDrop(item, surfaces[i])){ target=surfaces[i]; break; }
+      }
+      if(!target){
+        say(`Nothing ${dShelf<0?'above':'below'} ${surfaceName(here)} can take ${item.userData.name}.`);
+        return false;
+      }
+    }
+    const others=items.filter(m=>m!==item&&m.userData.shelfIndex===target.index);
+    const slot=dShelf?others.length:Math.max(0, Math.min(others.length, item.userData.slot+dSlot));
+    if(!dShelf&&slot===item.userData.slot){
+      say(`${item.userData.name} is already at the ${dSlot<0?'start':'end'} of ${surfaceName(target)}.`);
+      return false;
+    }
+    placeAt(item, target.index, slot);
+    if(onDrop) onDrop(item, target);
+    say(`${item.userData.name} on ${surfaceName(target)}, position ${slot+1} of ${others.length+1}.`);
+    if(onSelect) onSelect(item, surfaceName(target));
+    requestRender();
+    return true;
+  }
+  function clearSelection(){ select(null); requestRender(); }
+
   /* The render loop is on-demand now (js/three/scene.js): nothing repaints on
      its own, so every handler here that can move or restyle something in the
      scene — a drag in flight, a lift, a keyboard carry — has to ask for a
@@ -271,7 +440,7 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce }={})
   canvas.addEventListener('pointerleave', onLeaveR);
   canvas.addEventListener('keydown', onKeyR);
   canvas.addEventListener('blur', onBlurR);
-  return ()=>{
+  const detach=()=>{
     canvas.removeEventListener('pointerdown', onDownR);
     canvas.removeEventListener('pointermove', onMoveR);
     canvas.removeEventListener('pointerup', onUpR);
@@ -280,4 +449,7 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce }={})
     canvas.removeEventListener('keydown', onKeyR);
     canvas.removeEventListener('blur', onBlurR);
   };
+  /* Still a plain function to the callers that only ever detach, with the
+     move buttons' two entry points on it. */
+  return Object.assign(detach, { moveSelected, clearSelection, selected:()=>selected });
 }
