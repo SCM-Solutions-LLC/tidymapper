@@ -91,12 +91,15 @@ export function accentFor(row){
 function zoneLabelText(row){
   const place=String(row.lv||'').trim();
   const zone=String(row.zone||'').split(/[:·]/)[0].trim();
-  const flag=row.safety&&row.safety.flag?`  ·  ${row.safety.flag.replace(/-/g,' ')}`:'';
+  const flag=row.safety&&row.safety.flag?` · ${row.safety.flag.replace(/-/g,' ')}`:'';
   if(!zone) return place+flag;
   if(!place) return zone+flag;
   const joined=`${place} · ${zone}`;
   return (joined.length>38?joined.slice(0,37)+'…':joined)+flag;
 }
+
+/* Inches from where a builder asks for its label down to the shelf it names. */
+const LABEL_DROP=3.6;
 
 /* `normal` is the direction the surface faces. Front-facing runs are the
    common case, so it defaults to +z and only the layouts with side walls
@@ -106,7 +109,13 @@ export function addShelfLabel(scene, row, leftEdge, y, z, { normal=null }={}){
   if(!row) return;
   const text=zoneLabelText(row);
   const label=makeLabelSprite(text, { color:'#3b4237' });
-  label.position.set(leftEdge+label.scale.x/2+1.5, y, z);
+  /* Every builder asks for a spot a few inches above its shelf, which is
+     where the things on that shelf stand, so the names sat across the middle
+     of the items they named. The label hangs from the shelf's front edge
+     instead, like a shelf tag: its top at the board, its body over the empty
+     headroom of the level below. */
+  label.center.set(0.5,1);
+  label.position.set(leftEdge+label.scale.x/2+1.5, y-LABEL_DROP, z);
   /* Shown by default. They were built hidden and revealed only while the
      pointer sat on a sidebar row, which meant the zone names did not exist at
      all on a touch screen — there is no hover to give. */
