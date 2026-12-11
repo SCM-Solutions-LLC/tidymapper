@@ -11,6 +11,25 @@ section condensed here) is in [`docs/handoff-archive.md`](handoff-archive.md).
 trail `main`. When it and `git log --oneline -20` disagree, git is right
 (CLAUDE.md). Re-derive specifics before acting on them (open item 8).
 
+## What the 2026-12-10 search session changed
+
+- **Search engines.** tidymapper.com is a verified Domain property in Google
+  Search Console (DNS TXT `google-site-verification=...` on Porkbun; removing
+  it un-verifies the site) and is in Bing Webmaster Tools, imported from Search
+  Console. `sitemap.xml` is submitted to both. The domain was new on
+  2026-12-10, so nothing ranked before that date.
+- **Organizing guides.** `guides.html` plus six `<space>-organization.html`
+  pages (pantry, closet, garage, fridge, under-sink, linen closet). They are
+  plain documents: no app JavaScript, and `css/guides.css` is inlined with the
+  critical block, so do not add `components.css` or a module to them. The copy
+  lives in `scripts/guides/build-guides.py`; edit there and re-run it, the
+  pages are committed output. A new guide also needs a line in `sitemap.xml`
+  and in the page lists of `tests/guides.test.mjs`, `tests/site-hygiene.test.mjs`
+  and `tests/copy-conventions.test.mjs`.
+- **`?plan=<space>`.** Each guide's button links to `./?plan=closet&ref=guide-closet`.
+  `initializeRoute` treats it as the last resort: a share link, a saved space
+  or a draft with answers all win over it, and an unknown id is ignored.
+
 ## What the 2026-12-03 session changed
 
 - **Landing redesigned: "Label maker"** (owner request, overriding the item 6
