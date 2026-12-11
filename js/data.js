@@ -156,6 +156,7 @@ export const CUSTOMIZE = [
 export const SAVE_OPTS = [
   [SVG.bookmark,'Save plan'],
   [SVG.download,'Download checklist'],
+  [SVG.printer,'Print or save as PDF'],
   [SVG.send,'Send shopping list'],
   [SVG.refreshCw,'Start another space'],
   [SVG.columns,'Compare before &amp; after'],

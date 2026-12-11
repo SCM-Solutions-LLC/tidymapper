@@ -259,8 +259,6 @@
   .chapter.collapsed .ch-sub { display: revert; }
   .chapter .ch-head::after { display: none; }
   .chapter .ch-head { cursor: auto; padding-right: 0 }
-  /* Screen-only controls that mean nothing on paper. */
-  #res-actions, #res-rate, .v3d-cta, .ch-head[role="button"] { break-inside: avoid }
   .chapter { break-inside: auto; page-break-inside: auto }
   .step, .shelf, .feat { break-inside: avoid; page-break-inside: avoid }
   /* A room's walls are tabs on screen and nothing on paper: every panel
@@ -269,4 +267,70 @@
   .wall-panel[hidden] { display: block }
   .wall-panel::before { content: attr(data-label); display: block; font-family: var(--sans); font-size: var(--fs-sm); font-weight: 700; margin: 14px 0 8px }
   .shelf-why[hidden] { display: block }
+}
+
+/* The colophon exists only on paper. */
+.print-colophon{display:none}
+
+/* ---------- The report on paper ----------
+   "Print or save as PDF" (js/planExport.js printPlan) opens the browser's
+   print dialog over this screen, so this block is the PDF's whole design.
+   Before it, a printed plan opened with the site's Sign in bar, spent its
+   first page on a table of contents and a drawing the width of the sheet,
+   and printed every control: Mark complete, Skip, Why?, the steps toggle,
+   the rating form, five buttons, and the site footer. Nine pages for the
+   sample, a third of them buttons.
+
+   Paper keeps what someone carries into the room: the drawing, where
+   things go and why, the steps with an empty box to tick by hand, and the
+   shopping list. Anything you would have to tap goes. */
+@media print {
+  @page { margin: 14mm 13mm }
+  html, body { background: #fff !important }
+
+  .appbar, .site-footer, .skip-link, .toast, .modal-backdrop,
+  .report-toc, .plan-3d-badge, .shelf-chev, .ch-flag,
+  .progwrap, .steps-bar, #focus-pos, .focus-nav, #res-steps .acts,
+  #after-gen-row, #ba-slider input[type="range"], .spot-rebuild,
+  .v3d-cta, .shop-actions, #res-rate, #res-actions, .after-tabs { display: none !important }
+
+  .screen { padding: 0 !important; max-width: none !important }
+  .screen.active.entering { animation: none }
+  .print-colophon { display: block; margin: 22px 0 0; padding-top: 8px; border-top: var(--rule); font-size: var(--fs-2xs); color: var(--ink-3) }
+
+  /* The band is a full-bleed box-shadow on screen; on paper it is ink. */
+  #screen-results .report-mast.app-band { background: none !important; box-shadow: none !important; clip-path: none; margin: 0 0 6px; padding: 0 0 6px }
+  /* Copy beside the drawing, as on a laptop, rather than a sheet-wide
+     drawing under it: the sheet is narrower than the 880px breakpoint. */
+  .plan-hero { grid-template-columns: 38fr 62fr; gap: 22px; align-items: start }
+  .plan-hero h1 { font-size: var(--fs-section); margin-top: 0 }
+  .plan-hero-photo, .plan-hero-photo img { break-inside: avoid }
+
+  .report-body { display: block; margin-top: 0 }
+  .chapter { padding-top: 14px; margin-top: 14px }
+  .chapter h2 { break-after: avoid }
+
+  /* A shelf row's reasoning is a tap away on screen; here it is the point. */
+  .shelf-head { min-height: 0; padding: 8px 12px; cursor: auto }
+
+  /* Every step, whichever view was on screen. The numbered circle is the
+     box to tick with a pen; ticked ones print ticked. */
+  #ch-steps.focus-mode #res-steps .task { display: grid }
+  /* Two to a row: one step is a short card, and one per row ran the
+     sample's nine steps over three pages. */
+  #res-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+  .task, .feat, .shelf, #res-upgrades > *, .shopping li { break-inside: avoid }
+  /* The disclosure is a control; its zone and size limit are already in the plan. */
+  .pmore { display: none }
+  .task { box-shadow: none !important; padding: 10px 12px; gap: 10px }
+  .task .check { pointer-events: none }
+  .step-art { height: 60px; width: 160px; margin: 6px 0 2px }
+  .step-art .sa { width: 58px; height: 58px; visibility: visible !important }
+  .step-art video { display: none }
+  .step-tip { display: block !important; margin-top: 6px }
+  .step-tip .tip-how { display: none }
+
+  /* Links print as their text; the shopping list says where to buy. */
+  a { color: inherit; text-decoration: none }
+  .pcheck input { accent-color: #000 }
 }

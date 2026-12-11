@@ -259,3 +259,28 @@ export async function sendShoppingList() {
     toast('Shopping list downloaded.');
   }
 }
+
+/* "Print or save as PDF" is the browser's own print dialog over the report,
+   styled for paper by the @media print block in css/report.css. Every
+   browser's dialog offers Save as PDF, so the plan becomes a PDF without a
+   PDF library in the bundle, and what prints is the report itself (the
+   drawing, the shelf map, the steps) rather than a second rendering of it
+   that could drift.
+
+   From Save & share the report is not the screen on show, and printing there
+   would print the save options, so it goes back to the report first. Lazy
+   product photos further down have not loaded yet for a reader who never
+   scrolled to them, and Safari prints a lazy image that has not loaded as a
+   blank box; they are asked for now and given a moment, not waited on
+   forever. */
+export async function printPlan() {
+  const results = document.getElementById('screen-results');
+  // window.go, not an import of router.js: the node tests load this module
+  // for its text builders, and the router pulls in the whole app.
+  if (results && !results.classList.contains('active')) /** @type {any} */ (window).go('results');
+  const lazy = [...document.querySelectorAll('#screen-results img[loading="lazy"]')];
+  lazy.forEach((img) => { /** @type {HTMLImageElement} */ (img).loading = 'eager'; });
+  const loaded = Promise.all(lazy.map((img) => /** @type {HTMLImageElement} */ (img).decode().catch(() => {})));
+  await Promise.race([loaded, new Promise((r) => setTimeout(r, 1500))]);
+  window.print();
+}
