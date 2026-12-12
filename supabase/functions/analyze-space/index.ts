@@ -72,7 +72,7 @@ Return ONLY a JSON object (no markdown, no prose) with exactly these keys:
   "map": [{                                    // 1-12 rows, one per storage level. NEVER more than 12.
     "level": string,                           // e.g. "Top shelf"
     "icon": string,                            // up|eye|middle|down|door|hook|rod|drawer
-    "zone": string,                            // e.g. "Daily snacks · Breakfast items"
+    "zone": string,                            // e.g. "Daily snacks · Breakfast items". Every part names something in this row's items.
     "why": string,                             // ONE short sentence, max 14 words. No second sentence.
     "eye": boolean,                            // true for the row at eye height: exactly one row for a single unit, one row per wall for a multi-wall space
     "shelfIndex": number,                      // 0 = top shelf, counting down; must be < geometry.shelfCount

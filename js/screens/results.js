@@ -875,7 +875,11 @@ const SAFETY_LABEL={'kid-safe':'kid safe','keep-high':'keep high','lock-or-latch
    shelf index, the number a step's `rows` points at. */
 function shelfRow(m, i, idx, stripWall){
   const flag=m.safety&&m.safety.flag;
-  const badge=flag?`<span class="tag ${flag==='kid-safe'?'green':'warn'}" style="margin-left:8px;vertical-align:2px">${SAFETY_LABEL[flag]}</span>`:'';
+  /* The badge is its own line under the title, not a box inside it. Inline
+     in the title, its padding sat outside the line box, so wherever the
+     title wrapped (every phone) the badge was drawn over the line above:
+     "Dog food bins · Dental chews" read through a "lock or latch" box. */
+  const badge=flag?`<span class="tag safety-tag ${flag==='kid-safe'?'green':'warn'}">${SAFETY_LABEL[flag]}</span>`:'';
   const safetyWhy=(m.safety&&m.safety.why)?`<div class="why">${SVG.shield}<span>${escapeHtml(m.safety.why)}</span></div>`:'';
   // Under a wall tab the wall is said already, so "Back wall: eye level" reads "Eye level".
   const lv=stripWall?levelLabel(m.lv):String(m.lv||'');
@@ -890,7 +894,7 @@ function shelfRow(m, i, idx, stripWall){
         <span class="ic">${iconFor(m.ic)}</span>
         <span class="shelf-titles">
           <span class="lv${eyeLevel?' eye-mark':''}">${eyeLevel?SVG.eye:''}${escapeHtml(lv)}</span>
-          <span class="zone">${escapeHtml(m.zone)}${badge}</span>
+          <span class="zone">${escapeHtml(m.zone)}</span>${badge}
         </span>
         ${eyeWords?`<span class="eye-mark">${SVG.eye}Eye level</span>`:''}
         <span class="shelf-chev" aria-hidden="true"></span>
@@ -1055,7 +1059,7 @@ export function includeSpottedItem(i){
   const cfg=SPACE_CFG[state.space]||SPACE_CFG.pantry;
   const offered=optionsForHousehold(cfg.categories, state.household);
   const done=Array.isArray(state.stepDone)?state.stepDone.slice():null;
-  includeSpotted(state.ai, i, offered);
+  includeSpotted(state.ai, i, offered, { archetype:currentArchetype() });
   for(const c of state.ai.cats||[]) if(!state.cats.includes(c)){ state.cats.push(c); listGrewFromSpotted=true; }
   state.catsTouched=true;
   /* The rebuild redraws the map and the chips, so the wall the reader had

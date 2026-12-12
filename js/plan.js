@@ -122,6 +122,28 @@ function normalizeItems(arr){
   }));
 }
 
+/* A row's title and its chips are two lists the model writes separately, and
+   they drifted: a floor titled "Dog food bins · Dental chews · Bulk overflow"
+   came with chips for the bins and the overflow and none for the chews (a
+   real run, 12-12). Each part of the title is something the reader was told
+   goes there, so a part that no chip shares a word with gets a chip of its
+   own, up to the six a merged level is allowed. The other direction is
+   left alone: chips name the actual things ("Cereal bags") under a title
+   that groups them ("Breakfast cereal"). */
+const TITLE_STOP = new Set(['and','the','for','with','goods','items','other','things','misc','extra','extras']);
+const wordRe = (w) => new RegExp('\\b'+w.replace(/s$/,'')+'s?\\b','i');
+function coverZoneParts(items, zone){
+  if(!items.length || !zone) return items;
+  const out = items.slice();
+  for(const part of zone.split(/\s*·\s*/)){
+    const words = [...new Set(part.toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>=3 && !TITLE_STOP.has(w)))].map(wordRe);
+    if(!words.length || out.length>=6) continue;
+    if(out.some(it=>words.some(re=>re.test(it.name)))) continue;
+    out.push({ name: part.trim(), size: 's', flags: [] });
+  }
+  return out;
+}
+
 // Derive surface kind from raw icon keyword (must happen before iconKey canonicalises it)
 function deriveSurface(raw, iconKeyword) {
   if (raw && SURFACES.includes(raw)) return raw;
@@ -232,7 +254,7 @@ export function normalizeAi(j){
         flag: (m.safety && SAFETY_FLAGS.has(m.safety.flag)) ? m.safety.flag : null,
         why: s(m.safety && m.safety.why) || null,
       },
-      items: normalizeItems(m.items),
+      items: coverZoneParts(normalizeItems(m.items), s(m.zone)),
       surface: deriveSurface(m.surface, m.icon),
     })),
     geometry,
