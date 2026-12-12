@@ -13,14 +13,14 @@ async function driveToResults(page) {
   await page.goto('/index.html');
   await page.locator('#screen-landing .btn-primary').first().click();
   await page.locator('#space-cards .room-card', { hasText: 'Pantry' }).first().click();
-  await next();
+  await next(); // space → photos
+  await next(); // photos (none) → setup
   await expect(page.locator('#setup-cards .wz-setup.sel')).toHaveCount(1);
   await next();
   await page.fill('#m-num-w', '3');
   await page.fill('#m-num-h', '6');
   await page.fill('#m-num-d', '1.33');
-  await next(); // measurements → photos
-  await next(); // photos (none) → household
+  await next(); // measurements → household
   await next(); // household defaults → contents
   await next(); // contents → goals
   await page.locator('#goal-list .wz-goal').first().click();

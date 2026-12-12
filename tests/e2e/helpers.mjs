@@ -169,21 +169,21 @@ export async function driveWizardToReview(page, { photo = null, cats = null, set
   await page.goto('/index.html');
   await page.locator('#screen-landing .btn-primary').first().click();
   await page.locator('#space-cards .room-card', { hasText: 'Pantry' }).first().click();
-  await page.locator('#flow-next').click();
-  if (setup) await page.locator('#setup-cards .wz-setup', { hasText: setup }).first().click();
-  await page.locator('#flow-next').click();          // setup
-  const [w, h, d] = dims || ['3', '6', '1.33'];
-  await page.fill('#m-num-w', w);
-  await page.fill('#m-num-h', h);
-  await page.fill('#m-num-d', d);
-  await page.locator('#flow-next').click();          // measure → photos
+  await page.locator('#flow-next').click();          // space → photos
   if (photo) {
     await page.setInputFiles('#photo-input', photo);
     // The tile confirms the file reached handleFiles, which is what sets
     // state.capture — without it the analysis is silently skipped downstream.
     await page.locator('#photo-tiles .wz-photo').first().waitFor();
   }
-  await page.locator('#flow-next').click();          // photos → household
+  await page.locator('#flow-next').click();          // photos → setup
+  if (setup) await page.locator('#setup-cards .wz-setup', { hasText: setup }).first().click();
+  await page.locator('#flow-next').click();          // setup → measure
+  const [w, h, d] = dims || ['3', '6', '1.33'];
+  await page.fill('#m-num-w', w);
+  await page.fill('#m-num-h', h);
+  await page.fill('#m-num-d', d);
+  await page.locator('#flow-next').click();          // measure → household
   await page.locator('#flow-next').click();          // household
   for (const name of cats || []) {
     // Exact, not a substring: "Snacks" must not tick "Kids' snacks" as well.

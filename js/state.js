@@ -58,6 +58,10 @@
  * @property {string[]} cats
  * @property {boolean} catsTouched
  * @property {string[]} detected
+ * @property {Object|null} scan                 the quick photo read (scanSchema.js normalizeScan), null until one lands
+ * @property {{type:string,count:number}[]} owned  containers already in the space, pre-filled from the scan
+ * @property {boolean} ownedTouched             they edited that list; a later scan no longer refills it
+ * @property {boolean} dimsFromScan             the measure step's numbers are the scan's estimate
  * @property {string|null} budget
  * @property {string|null} effort
  * @property {boolean} effortTouched
@@ -144,6 +148,9 @@ export const state = {
      it is ours. */
   effortTouched:false, shoppingTouched:false, householdTouched:false,
   detected:[],     // item labels surfaced on the photos step
+  /* The quick photo read (scan-space). The steps after the photos pre-fill
+     from it, each only while the user has not answered it themselves. */
+  scan:null, owned:[], ownedTouched:false, dimsFromScan:false,
   catsTouched:false, // user edited the contents step → their list is authoritative
   prefs:new Set(), budget:null, effort:'Weekend reset',
   /* Reader preference, not plan data — see getUnits() below. Seeded from
@@ -305,6 +312,7 @@ const ANSWER_DEFAULTS = {
   room:'kitchen', space:'pantry', spaceTouched:false, goal:null, capture:null,
   setup:'cabinet', setupLabel:'Cabinet', setupTouched:false,
   goals:[], styles:[], cats:[], catsTouched:false, detected:[],
+  scan:null, owned:[], ownedTouched:false, dimsFromScan:false,
   budget:null, effort:'Weekend reset', effortTouched:false,
   shoppingPref:'Use what I have', shoppingTouched:false,
   /* The household counters start at two adults, and kids/pets present at

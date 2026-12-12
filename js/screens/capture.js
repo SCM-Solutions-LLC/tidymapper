@@ -5,11 +5,11 @@
    prototype. The existing client-side quality pre-check stays: dark or
    blurry photos get an advisory badge, never a block.
 
-   Detection: with no backend configured, adding photos runs the design's
-   client-side "Here's what we spotted" affordance and pre-fills the
-   contents step from the space's detection list. With a real backend the
-   photos are analyzed for real when the plan is built — inventing
-   detections here would be a lie.
+   Detection: with a backend, adding or removing a photo runs the quick
+   photo read (js/photoScan.js), which pre-fills the steps after this one
+   from what the photos really show. With no backend configured, the
+   design's client-side "Here's what we spotted" affordance pre-fills the
+   contents step from the space's detection list.
    ============================================================ */
 import { SPACE_CFG } from '../wizard-data.js';
 import { state } from '../state.js';
@@ -17,6 +17,7 @@ import { toast, escapeHtml } from '../ui.js';
 import { backendConfigured } from '../config.js';
 import { assessImageFile, qualityLabel } from '../imageQuality.js';
 import { MAX_PHOTOS } from '../media.js';
+import { runPhotoScan, renderScanSummary } from '../photoScan.js';
 
 /* Per-file quality verdicts, keyed by the File object so they survive reorder
    and removal. Advisory only: a flagged photo still uploads if the user keeps it. */
@@ -68,6 +69,7 @@ export function renderPhotoTiles(){
       if(u){ try{ URL.revokeObjectURL(u); }catch(_){} previewUrls.delete(file); }
       state.uploadedFiles.splice(i, 1);
       renderPhotoTiles();
+      if(backendConfigured()) runPhotoScan();
     };
     tile.appendChild(rm);
     grid.appendChild(tile);
@@ -92,6 +94,7 @@ export function renderPhotoTiles(){
       grid.appendChild(shoot);
     }
   }
+  renderScanSummary();
   // Advisory line: a retake usually gives a better plan, but nothing is blocked.
   const note = document.getElementById('photo-quality-note');
   if(note){
@@ -134,7 +137,8 @@ export function handleFiles(fileList){
       if(a){ photoQuality.set(file, a); if(state.uploadedFiles.includes(file)) renderPhotoTiles(); }
     });
   });
-  if(!backendConfigured()) runLocalDetection();
+  if(backendConfigured()) runPhotoScan();
+  else runLocalDetection();
 }
 
 /* Design-spec detection affordance for the no-backend path: a short look,

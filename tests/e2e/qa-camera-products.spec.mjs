@@ -10,7 +10,7 @@ async function toPhotoStep(page) {
   await page.goto('/index.html');
   await page.evaluate(() => window.go('space'));
   await page.locator('#space-cards .room-card', { hasText: 'Pantry' }).first().click();
-  for (let i = 0; i < 3; i++) await page.locator('#flow-next').click();
+  await page.locator('#flow-next').click();
   await expect(page.locator('#screen-capture')).toHaveClass(/active/);
 }
 

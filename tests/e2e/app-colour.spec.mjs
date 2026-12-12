@@ -38,7 +38,8 @@ test('the planner wears the colour of the room being planned', async ({ page }) 
   await page.goto('/index.html');
   await page.locator('#screen-landing .btn-primary').first().click();
   await page.locator('#space-cards .room-card', { hasText: 'Closet' }).first().click();
-  await page.locator('#flow-next').click();
+  await page.locator('#flow-next').click();   // → photos
+  await page.locator('#flow-next').click();   // → setup
   await expect(page.locator('#screen-setup')).toHaveClass(/active/);
   await expect(page.locator('body')).toHaveAttribute('data-room', 'bedroom');
   const [band, bedroom] = await page.evaluate(() => {

@@ -12,7 +12,8 @@ test('Review calls an untouched size our default, and a changed one theirs', asy
   await page.goto('/index.html');
   await page.getByRole('button', { name: 'Plan my space' }).first().click();
   await page.locator('#space-cards button', { hasText: 'Pantry' }).first().click();
-  await page.click('#flow-next');
+  await page.click('#flow-next');   // → photos
+  await page.click('#flow-next');   // → setup
   await page.locator('#setup-cards .wz-setup', { hasText: 'Cabinet' }).first().click();
   await page.click('#flow-next');
   await gotoStep(page, 'review');

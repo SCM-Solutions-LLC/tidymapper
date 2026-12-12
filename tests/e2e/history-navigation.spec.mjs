@@ -23,14 +23,14 @@ async function enterWizard(page) {
 test('Back walks the wizard in reverse instead of leaving the site', async ({ page }) => {
   await enterWizard(page);
   for (let i = 0; i < 3; i++) await page.locator('#flow-next').click();
-  await expect(page.locator('#screen-capture')).toHaveClass(/active/);
+  await expect(page.locator('#screen-measure')).toHaveClass(/active/);
 
   const trail = [];
   for (let i = 0; i < 4; i++) {
     await page.goBack();
     trail.push(await screen(page));
   }
-  expect(trail).toEqual(['measure', 'setup', 'space', 'landing']);
+  expect(trail).toEqual(['setup', 'capture', 'space', 'landing']);
   expect(page.url()).not.toContain('#');
 });
 
@@ -51,7 +51,7 @@ test('Back keeps going past the landing page and leaves the app', async ({ page 
   await page.locator('#screen-landing .btn-primary').first().click();
   await pickPantry(page);
   for (let i = 0; i < 2; i++) await page.locator('#flow-next').click();
-  await expect(page.locator('#screen-measure')).toHaveClass(/active/);
+  await expect(page.locator('#screen-setup')).toHaveClass(/active/);
 
   for (let i = 0; i < 3; i++) await page.goBack();
   expect(await screen(page)).toBe('landing');
@@ -92,27 +92,29 @@ test('Forward returns along the same path', async ({ page }) => {
   await enterWizard(page);
   await page.locator('#flow-next').click();
   await page.locator('#flow-next').click();
-  await expect(page.locator('#screen-measure')).toHaveClass(/active/);
+  await expect(page.locator('#screen-setup')).toHaveClass(/active/);
 
   await page.goBack();
   await page.goBack();
   expect(await screen(page)).toBe('space');
   await page.goForward();
-  expect(await screen(page)).toBe('setup');
+  expect(await screen(page)).toBe('capture');
   await page.goForward();
-  expect(await screen(page)).toBe('measure');
+  expect(await screen(page)).toBe('setup');
 });
 
 test('the answers survive the round trip', async ({ page }) => {
   await enterWizard(page);
   await page.locator('#space-cards .room-card', { hasText: 'Workbench' }).first().click();
   await page.locator('#flow-next').click();
-  await expect(page.locator('#screen-setup')).toHaveClass(/active/);
+  await expect(page.locator('#screen-capture')).toHaveClass(/active/);
 
   await page.goBack();
   await expect(page.locator('#screen-space')).toHaveClass(/active/);
   await expect(page.locator('#space-cards .room-card.sel')).toContainText(/workbench/i);
   await page.goForward();
+  await expect(page.locator('#screen-capture')).toHaveClass(/active/);
+  await page.locator('#flow-next').click();
   await expect(page.locator('#screen-setup')).toHaveClass(/active/);
   // The setup cards are the workbench's, not the kitchen defaults they would
   // fall back to if the area answer had been dropped on the way through.
@@ -124,7 +126,7 @@ test('the URL names the screen, and the landing page keeps a clean one', async (
   await enterWizard(page);
   expect(new URL(page.url()).hash).toBe('#space');
   await page.locator('#flow-next').click();
-  expect(new URL(page.url()).hash).toBe('#setup');
+  expect(new URL(page.url()).hash).toBe('#capture');
   await page.goBack();
   await page.goBack();
   expect(new URL(page.url()).hash).toBe('');
@@ -210,12 +212,12 @@ test('Back onto a pre-merge "area" entry lands on the space step', async ({ page
   await enterWizard(page);
   await page.locator('#space-cards .room-card', { hasText: 'Closet' }).first().click();
   await page.locator('#flow-next').click();
-  await expect(page.locator('#screen-setup')).toHaveClass(/active/);
+  await expect(page.locator('#screen-capture')).toHaveClass(/active/);
 
   await page.evaluate(() => {
     const gen = history.state.gen;
     history.pushState({ screen: 'area', gen }, '', '#area');
-    history.pushState({ screen: 'setup', gen }, '', '#setup');
+    history.pushState({ screen: 'capture', gen }, '', '#capture');
   });
   await page.goBack();
   await expect(page.locator('#screen-space')).toHaveClass(/active/);

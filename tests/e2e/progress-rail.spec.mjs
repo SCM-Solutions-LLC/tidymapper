@@ -25,13 +25,13 @@ test('the rail stays full once the wizard is complete', async ({ page }) => {
 /* The same walk driveWizardToReview makes, with the rail read on every step. */
 const STEPS = [
   ['space', (page) => page.locator('#space-cards .room-card', { hasText: 'Pantry' }).first().click()],
+  ['capture', null],
   ['setup', null],
   ['measure', async (page) => {
     await page.fill('#m-num-w', '3');
     await page.fill('#m-num-h', '6');
     await page.fill('#m-num-d', '1.33');
   }],
-  ['capture', null],
   ['household', null],
   ['contents', null],
   ['goals', (page) => page.locator('#goal-list .wz-goal').first().click()],

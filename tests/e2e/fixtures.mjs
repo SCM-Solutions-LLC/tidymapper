@@ -41,4 +41,17 @@ export const test = base.extend({
     }
     await use(undefined);
   }, { scope: 'worker', auto: true }],
+
+  /* Since 2026-12-12 adding a photo starts a quick read (scan-space) at once.
+     No spec should reach the live function: it costs a model call and spends
+     the rate limit. The default answer is a 503, which the app treats like
+     being offline (a quiet note, every answer left as it was). A spec that
+     wants a scan routes the same URL on its page; page routes win over
+     context routes. */
+  stubPhotoScan: [async ({ context }, use) => {
+    await context.route('**/functions/v1/scan-space', (route) => route.fulfill({
+      status: 503, contentType: 'application/json', body: '{"error":"stubbed in tests"}',
+    }));
+    await use(undefined);
+  }, { auto: true }],
 });

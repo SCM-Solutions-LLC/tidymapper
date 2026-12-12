@@ -91,7 +91,7 @@ test('a number we cannot use is replaced visibly, not silently', async ({ page }
   await page.locator('#screen-landing .btn-primary').first().click();
   // Continue on the space step waits for a pick; the pantry is a placeholder.
   await page.locator('#space-cards .room-card', { hasText: 'Pantry' }).first().click();
-  for (let i = 0; i < 2; i++) await page.locator('#flow-next').click();
+  for (let i = 0; i < 3; i++) await page.locator('#flow-next').click();   // photos, setup, measure
   await expect(page.locator('#screen-measure')).toHaveClass(/active/);
 
   await page.fill('#m-num-w', '4');
@@ -147,7 +147,7 @@ test('a style answer is readable on the report without opening a disclosure', as
   await page.goto('/index.html');
   await page.locator('#screen-landing .btn-primary').first().click();
   await page.locator('#space-cards .room-card', { hasText: 'Pantry' }).first().click();
-  // space → setup → measure → capture → household → contents → goals → style
+  // space → capture → setup → measure → household → contents → goals → style
   for (let i = 0; i < 7; i++) await page.locator('#flow-next').click();
   await expect(page.locator('#screen-style')).toHaveClass(/active/);
   const label = await page.locator('#style-cards .wz-style', { hasText: /label/i }).first().innerText();

@@ -650,6 +650,67 @@ function repairOptionalFields(plan, context) {
   }
 }
 
+/* Cleaning products, medicine and blades the model put in "spotted" instead
+   of on the map. The prompt says a chemical or sharp thing it can see is
+   always placed, whatever the contents list says, but a real plan for a home
+   with a toddler (2026-12-12) listed "Cleaning and medicine bottles" and "Pet
+   medication syringes" as seen on the kids' bottom shelf and planned neither,
+   so the plan left them where a child could reach them and said nothing.
+
+   Repaired rather than rejected: the right move is known, and a rejection
+   would spend the user's analysis to ask for it. Each one goes onto the
+   highest row that holds nothing a child uses daily, flagged so the safety
+   rules check it. With a young child and no row above the reach line, that
+   row is flagged lock-or-latch, which the household rules accept. Runs before
+   repairOptionalFields, which drops "spotted" entirely when there is no
+   confirmed list, so the hazard is placed either way. Narrow on purpose:
+   cooking spray is food. */
+const HAZARD_NAME = /\b(?:bleach|cleaners?|cleaning|detergents?|disinfect\w*|sprays?|medicines?|medications?|meds|pills?|vitamins?|supplements?|syringes?|pesticides?|insecticides?|poisons?|chemicals?|solvents?|lighter fluid|antifreeze|knife|knives|blades?|razors?|scissors)\b/i;
+const NOT_HAZARD = /\bcooking spray\b|\boil spray\b/i;
+const SHARP_NAME = /\b(?:knife|knives|blades?|razors?|scissors)\b/i;
+
+export function hazardFlagFor(name) {
+  const n = String(name == null ? '' : name);
+  if (!HAZARD_NAME.test(n) || NOT_HAZARD.test(n)) return null;
+  return SHARP_NAME.test(n) ? 'sharp' : 'chemical';
+}
+
+export function placeSpottedHazards(plan, context = {}) {
+  if (!Array.isArray(plan.spotted) || !plan.spotted.length || !plan.map.length) return;
+  const household = (context && context.household) || {};
+  const kids = household.kids || {};
+  const kidsPresent = kids.present === true;
+  const petsPresent = (household.pets || {}).present === true;
+  const ageYears = kids.ageYears;
+  const youngKids = kidsPresent
+    && (!ageYears || !Number.isFinite(Number(ageYears.min)) || Number(ageYears.min) <= YOUNG_KID_MAX_AGE);
+  const kept = [];
+  for (const s of plan.spotted) {
+    const flag = s && typeof s.name === 'string' ? hazardFlagFor(s.name) : null;
+    if (!flag) { kept.push(s); continue; }
+    const candidates = plan.map.filter((row) => !kidItemsOn(row).length
+      && !(row.safety && row.safety.flag === 'kid-safe'));
+    if (!candidates.length) { kept.push(s); continue; }
+    const height = (row) => { const h = rowHeightIn(plan, row); return h === null ? -row.shelfIndex : h; };
+    const row = candidates.reduce((best, r) => (height(r) > height(best) ? r : best), candidates[0]);
+    const name = s.name.trim();
+    row.items = Array.isArray(row.items) ? row.items : [];
+    if (!row.items.some((it) => it && String(it.name).toLowerCase() === name.toLowerCase())) {
+      row.items.push({ name, size: 's', flags: [flag] });
+    }
+    row.safety = row.safety || { flag: null, why: null };
+    const reach = rowHeightIn(plan, row);
+    if (youngKids && reach !== null && reach < KID_REACH_IN && row.safety.flag !== 'lock-or-latch') {
+      row.safety.flag = 'lock-or-latch';
+      row.safety.why = 'Cleaning products and medicine go here behind a latch, out of a child\'s reach.';
+    } else if ((kidsPresent || petsPresent) && !row.safety.flag) {
+      row.safety.flag = 'keep-high';
+      row.safety.why = 'Cleaning products and medicine sit up here, out of reach.';
+    }
+  }
+  plan.spotted = kept;
+}
+
 /* A step that takes something OFF a level, while the map still lists it on
    that level, is a plan arguing with itself: a real tidy-pantry plan said
    "Move paper towels out of eye level" over an eye-level row whose zone and
@@ -787,6 +848,7 @@ export function validatePlan(raw, context = {}) {
   // and the optional row references are checked against that count.
   alignShelfCount(structural.data);
   normalizeShelfYFracs(structural.data.geometry);
+  placeSpottedHazards(structural.data, context);
   repairOptionalFields(structural.data, context);
   dropItemsMovedOff(structural.data);
   trimClosetShelfNeeds(structural.data, context);

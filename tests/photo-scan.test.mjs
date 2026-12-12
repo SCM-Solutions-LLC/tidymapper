@@ -1,0 +1,219 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { normalizeScan, scanContextLines, containerLabel, SCAN_ITEMS_MAX } from '../supabase/functions/_shared/scanSchema.js';
+import { buildContext } from '../supabase/functions/_shared/promptContext.js';
+import { validatePlan, placeSpottedHazards, hazardFlagFor } from '../supabase/functions/_shared/planSchema.js';
+import { state, resetWizardAnswers } from '../js/state.js';
+import { applyScanAnswers, WIZARD_STEPS } from '../js/screens/wizard.js';
+import { FLOW, FLOW_SCREENS } from '../js/router.js';
+import { buildAnalysisContext } from '../js/plan.js';
+import { dimsMeasured } from '../js/wizard-data.js';
+
+/* The quick photo read (2026-12-12). Saawan tested a real pantry and found the
+   plan read like a template: every question before the analysis was the same
+   fixed list for everyone, because the photos were only read after Review.
+   The photos now come second and are read straight away; these tests hold the
+   rules for what that read may fill in, and the safety repair found in the
+   same plan. */
+
+const PANTRY = { setups: ['cabinet', 'reachin', 'walkin', 'lshape', 'butler'],
+  categories: ['Dry goods & grains', 'Canned goods', 'Snacks', 'Breakfast', 'Baking', "Kids' snacks"] };
+
+/* ---------- the cleaner ---------- */
+
+test('a scan keeps what the steps can use and drops what they cannot', () => {
+  const scan = normalizeScan({
+    seenSetup: 'walkin',
+    shelfCount: 6,
+    size: { w_in: 60, h_in: 96, d_in: 48 },
+    containers: [{ type: 'basket', count: 3 }, { type: 'basket', count: 9 }, { type: 'spaceship', count: 1 }, { type: 'turntable' }],
+    categories: ['canned goods', 'Snacks', 'Cereal boxes'],
+    items: [
+      { name: 'Dog food bin', shelf: 5, count: 1, flags: ['heavy'] },
+      { name: 'Red item', shelf: 2 },
+      { name: 'Bleach', shelf: 5, flags: ['chemical', 'explosive'] },
+      { name: 'dog food bin', shelf: 1 },
+      { name: 'Black beans (cans)', shelf: 9, count: 6 },
+    ],
+  }, PANTRY);
+  assert.equal(scan.seenSetup, 'walkin');
+  assert.equal(scan.shelfCount, 6);
+  assert.deepEqual(scan.size, { w_in: 60, h_in: 96, d_in: 48 });
+  // One entry per type, the first wins; unknown types go; a missing count is one.
+  assert.deepEqual(scan.containers, [{ type: 'basket', count: 3 }, { type: 'turntable', count: 1 }]);
+  // Chips come back in the step's own spelling; one the step does not offer goes.
+  assert.deepEqual(scan.categories, ['Canned goods', 'Snacks']);
+  // A colour-and-position name and a duplicate go; a shelf the space lacks becomes unknown.
+  assert.deepEqual(scan.items.map((i) => i.name), ['Dog food bin', 'Bleach', 'Black beans (cans)']);
+  assert.deepEqual(scan.items[1].flags, ['chemical']);
+  assert.equal(scan.items[2].shelf, null);
+  assert.equal(scan.items[2].count, 6);
+});
+
+test('a setup the step does not offer, a size out of bounds and a junk answer read as nothing', () => {
+  const scan = normalizeScan({ seenSetup: 'spaceship', shelfCount: 40, size: { w_in: 2000, h_in: 80, d_in: 16 } }, PANTRY);
+  assert.equal(scan.seenSetup, null);
+  assert.equal(scan.shelfCount, null);
+  assert.equal(scan.size, null);
+  assert.deepEqual(normalizeScan(null), { seenSetup: null, shelfCount: null, size: null, containers: [], categories: [], items: [] });
+  const many = normalizeScan({ items: Array.from({ length: 80 }, (_, i) => ({ name: `Jar ${i}` })) });
+  assert.equal(many.items.length, SCAN_ITEMS_MAX);
+});
+
+test('the analysis is told what was seen, with shelves, and what they already own', () => {
+  const ctx = buildContext({
+    scan: { items: [{ name: 'Dog food bin', shelf: 5, count: 1, flags: ['heavy'] }, { name: 'Black beans (cans)', shelf: 2, count: 6, flags: [] }] },
+    owned: [{ type: 'basket', count: 3 }, { type: 'flamethrower', count: 1 }],
+    detected: ['should not appear'],
+  });
+  assert.match(ctx, /Dog food bin \(shelf 5\) \[heavy\]/);
+  assert.match(ctx, /6x Black beans \(cans\) \(shelf 2\)/);
+  assert.match(ctx, /already have: 3 baskets\./);
+  assert.doesNotMatch(ctx, /flamethrower|should not appear/);
+  assert.equal(containerLabel('box', 1), '1 box');
+  assert.deepEqual(scanContextLines(normalizeScan({})), []);
+});
+
+/* ---------- what the read may fill in ---------- */
+
+function freshPantry() {
+  resetWizardAnswers(state);
+  state.space = 'pantry';
+  state.setup = 'cabinet';
+  state.setupLabel = 'Cabinet';
+  state.dimsFt = { w: 3, h: 7, d: 2 };
+  state.dims = { w_in: 36, h_in: 84, d_in: 24, shelves: null, measured: false };
+}
+
+const SCAN = normalizeScan({
+  seenSetup: 'walkin', shelfCount: 6, size: { w_in: 62, h_in: 96, d_in: 50 },
+  containers: [{ type: 'basket', count: 3 }], categories: ['Snacks', 'Canned goods'],
+  items: [{ name: 'Dog food bin', shelf: 5 }],
+}, PANTRY);
+
+test('an untouched wizard takes the setup, the size, the shelves, the chips and the organizers', () => {
+  freshPantry();
+  applyScanAnswers(SCAN);
+  assert.equal(state.setup, 'walkin');
+  assert.equal(state.setupTouched, false, 'the photos pick a preselection, not an answer');
+  assert.deepEqual(state.dimsFt, { w: 5.25, h: 8, d: 4.25 });
+  assert.equal(state.dims.shelves, 6);
+  assert.equal(dimsMeasured(state.dims, state.setup), false, 'an estimate is never a measurement');
+  assert.equal(state.dimsFromScan, true);
+  assert.deepEqual(state.cats, ['Snacks', 'Canned goods']);
+  assert.equal(state.catsTouched, false);
+  assert.deepEqual(state.owned, [{ type: 'basket', count: 3 }]);
+  assert.deepEqual(state.detected, ['Dog food bin']);
+  const ctx = buildAnalysisContext();
+  assert.deepEqual(ctx.owned, [{ type: 'basket', count: 3 }]);
+  assert.equal(ctx.scan.items[0].name, 'Dog food bin');
+  assert.equal(ctx.dimsMeasured, false);
+});
+
+test('answers the user gave stay theirs when a read lands', () => {
+  freshPantry();
+  state.setup = 'reachin'; state.setupLabel = 'Reach-in'; state.setupTouched = true;
+  state.dimsFt = { w: 4, h: 7, d: 1.5 };
+  state.dims = { w_in: 48, h_in: 84, d_in: 18, shelves: null, measured: true };
+  state.cats = ['Baking']; state.catsTouched = true;
+  state.owned = []; state.ownedTouched = true;
+  applyScanAnswers(SCAN);
+  assert.equal(state.setup, 'reachin');
+  assert.deepEqual(state.dimsFt, { w: 4, h: 7, d: 1.5 });
+  assert.equal(state.dims.shelves, null);
+  assert.equal(state.dimsFromScan, false);
+  assert.deepEqual(state.cats, ['Baking']);
+  assert.deepEqual(state.owned, []);
+  assert.equal(state.scan, SCAN, 'the read is still kept for the analysis');
+});
+
+test('photos come second, before the questions the read answers', () => {
+  assert.deepEqual(WIZARD_STEPS.slice(0, 4), ['space', 'capture', 'setup', 'measure']);
+  assert.deepEqual(FLOW.slice(1, 5), ['space', 'capture', 'setup', 'measure']);
+  // Back and Continue agree with the order, every step.
+  for (let i = 0; i < WIZARD_STEPS.length - 1; i++) {
+    assert.equal(FLOW_SCREENS[WIZARD_STEPS[i]].next, WIZARD_STEPS[i + 1]);
+    assert.equal(FLOW_SCREENS[WIZARD_STEPS[i + 1]].back, WIZARD_STEPS[i]);
+  }
+});
+
+test('the scan function is declared, and runs with its own rate limit', () => {
+  const toml = fs.readFileSync(new URL('../supabase/config.toml', import.meta.url), 'utf8');
+  assert.match(toml, /\[functions\.scan-space\]\s*\nverify_jwt = false/);
+  const fn = fs.readFileSync(new URL('../supabase/functions/scan-space/index.ts', import.meta.url), 'utf8');
+  assert.match(fn, /checkAndLog\(admin, 'scan-space'/);
+  assert.match(fn, /normalizeScan\(/);
+});
+
+/* ---------- the safety repair ---------- */
+
+/* The plan from Saawan's friend's pantry (2026-12-12), reduced to the rows that
+   matter: a toddler in the house, and the model listed cleaning and medicine
+   bottles it saw on the kids' bottom shelf under "spotted" and planned
+   neither. */
+function toddlerPlan() {
+  const row = (shelfIndex, level, zone, items, safety = { flag: null, why: null }) =>
+    ({ level, icon: 'middle', zone, why: 'Keeps like with like.', shelfIndex, safety, items, eye: shelfIndex === 1 });
+  return {
+    spaceType: 'Pantry',
+    summary: 'A walk-in pantry with mixed snacks and dry goods.',
+    map: [
+      row(0, 'Overhead shelf', 'Picnic basket · Lunch bags', [{ name: 'Picnic basket', size: 'l', flags: [] }]),
+      row(1, 'Top shelf', 'Granola bars · Crackers', [{ name: 'Granola bars', size: 'm', flags: [] }]),
+      row(2, 'Second shelf', 'Sauces · Baking', [{ name: 'Baking boxes', size: 'm', flags: [] }]),
+      row(3, 'Bottom shelf', "Kids' snacks", [{ name: "Kids' snack packs", size: 'm', flags: ['kid-frequent'] }],
+        { flag: 'kid-safe', why: 'Snacks sit low so your toddler can reach them without climbing.' }),
+    ],
+    geometry: { unit: 'in', width: 60, height: 96, depth: 48, shelfCount: 4, shelfYFracs: [0.1, 0.35, 0.6, 0.85], estimated: true },
+    steps: Array.from({ length: 7 }, (_, i) => ({ task: `Sort shelf ${i + 1}`, time: '10 min', why: 'Keeps the zones clear.' })),
+    productNeeds: [],
+    spotted: [{ name: 'Cleaning and medicine bottles', row: 3 }, { name: 'Pet medication syringes', row: 3 }, { name: 'Superman toaster toy', row: 0 }],
+  };
+}
+const toddlerHome = { effort: 'Weekend project', categories: ['Snacks'], categoriesTouched: true,
+  household: { kids: { present: true, ageYears: { min: 2, max: 2 } }, pets: { present: true } } };
+
+test('cleaning products and medicine the model only "spotted" are moved up and flagged', () => {
+  const v = validatePlan(toddlerPlan(), toddlerHome);
+  assert.equal(v.ok, true, v.errors.join('\n'));
+  const top = v.value.map.find((r) => r.shelfIndex === 0);
+  assert.deepEqual(top.items.filter((i) => i.flags.includes('chemical')).map((i) => i.name),
+    ['Cleaning and medicine bottles', 'Pet medication syringes']);
+  assert.equal(top.safety.flag, 'keep-high');
+  assert.ok(top.safety.why);
+  // Not left on the kids' shelf, and no longer offered as a chip.
+  assert.equal(v.value.map.find((r) => r.shelfIndex === 3).items.some((i) => i.flags.includes('chemical')), false);
+  assert.deepEqual(v.value.spotted.map((s) => s.name), ['Superman toaster toy']);
+});
+
+test('with no row above a child\'s reach, the row they go on is latched', () => {
+  const plan = toddlerPlan();
+  plan.geometry.height = 40;   // a low cabinet: every row is under 48in
+  placeSpottedHazards(plan, toddlerHome);
+  const top = plan.map[0];
+  assert.equal(top.safety.flag, 'lock-or-latch');
+  assert.equal(validatePlan(plan, toddlerHome).ok, true);
+});
+
+test('food is not mistaken for a hazard', () => {
+  assert.equal(hazardFlagFor('Cooking spray'), null);
+  assert.equal(hazardFlagFor('Hot sauce'), null);
+  assert.equal(hazardFlagFor('Kitchen knives'), 'sharp');
+  assert.equal(hazardFlagFor('Vitamins'), 'chemical');
+});
+
+/* The deploy copies only the shared modules the browser imports, by name
+   (scripts/build-site.sh). A new browser import from _shared that the script
+   does not copy is a 404 on production only, and the whole app fails to boot. */
+test('every shared module the browser imports is copied into the deploy', () => {
+  const build = fs.readFileSync('scripts/build-site.sh', 'utf8');
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (
+    e.isDirectory() ? walk(`${dir}/${e.name}`) : e.name.endsWith('.js') ? [`${dir}/${e.name}`] : []));
+  const shared = new Set();
+  for (const f of walk('js')) {
+    for (const m of fs.readFileSync(f, 'utf8').matchAll(/from\s+'[^']*supabase\/functions\/_shared\/([\w.-]+\.js)'/g)) shared.add(m[1]);
+  }
+  assert.ok(shared.has('scanSchema.js'), 'the browser imports the scan cleaner');
+  for (const name of shared) assert.ok(build.includes(`_shared/${name}`), `${name} is imported by the browser but not copied by build-site.sh`);
+});

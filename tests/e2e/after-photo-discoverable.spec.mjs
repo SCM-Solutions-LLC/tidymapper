@@ -52,19 +52,19 @@ async function planWithPhoto(page, { photos = 1 } = {}) {
   await page.goto('/index.html');
   await page.locator('#screen-landing .btn-primary').first().click();
   await page.locator('#space-cards .room-card', { hasText: 'Pantry' }).first().click();
-  await page.locator('#flow-next').click();
-  await page.locator('#flow-next').click();                    // setup
-  await page.fill('#m-num-w', '3');
-  await page.fill('#m-num-h', '6');
-  await page.fill('#m-num-d', '1.33');
-  await page.locator('#flow-next').click();                    // measure → photos
+  await page.locator('#flow-next').click();                    // space → photos
 
   if (photos) {
     await page.setInputFiles('#photo-input', Array.from({ length: photos }, () => PHOTO));
     await expect(page.locator('#photo-tiles .wz-photo')).toHaveCount(photos);
   }
 
-  await page.locator('#flow-next').click();                    // photos → household
+  await page.locator('#flow-next').click();                    // photos → setup
+  await page.locator('#flow-next').click();                    // setup → measure
+  await page.fill('#m-num-w', '3');
+  await page.fill('#m-num-h', '6');
+  await page.fill('#m-num-d', '1.33');
+  await page.locator('#flow-next').click();                    // measure → household
   await page.locator('#flow-next').click();
   await page.locator('#flow-next').click();                    // contents
   await page.locator('#goal-list .wz-goal').first().click();

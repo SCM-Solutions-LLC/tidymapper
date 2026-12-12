@@ -147,13 +147,13 @@ test('a fridge whose photos show other doors asks, and Switch builds for those d
   await page.goto('/index.html');
   await page.locator('#screen-landing .btn-primary').first().click();
   await page.locator('#space-cards .room-card', { hasText: 'Fridge' }).first().click();
-  await page.locator('#flow-next').click();
-  await page.locator('#setup-cards .wz-setup', { hasText: 'Side-by-side' }).click();
-  await page.locator('#flow-next').click();          // setup → measure
-  await page.locator('#flow-next').click();          // measure → photos
+  await page.locator('#flow-next').click();          // space → photos
   await page.setInputFiles('#photo-input', PHOTO);
   await page.locator('#photo-tiles .wz-photo').first().waitFor();
-  for (let i = 0; i < 2; i++) await page.locator('#flow-next').click();   // photos, household
+  await page.locator('#flow-next').click();          // photos → setup
+  await page.locator('#setup-cards .wz-setup', { hasText: 'Side-by-side' }).click();
+  await page.locator('#flow-next').click();          // setup → measure
+  for (let i = 0; i < 2; i++) await page.locator('#flow-next').click();   // measure, household
   await page.locator('#flow-next').click();          // contents
   await page.locator('#goal-list .wz-goal').first().click();
   for (let i = 0; i < 5; i++) await page.locator('#flow-next').click();   // goals, style, effort, shopping, review → build

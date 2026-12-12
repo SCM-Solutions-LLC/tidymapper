@@ -13,7 +13,8 @@ async function pickSpace(page, card) {
   await page.goto('/index.html');
   await page.locator('#screen-landing .btn-primary').first().click();
   await page.locator('#space-cards .room-card', { hasText: card }).first().click();
-  await next(page);
+  await next(page);   // photos
+  await next(page);   // setup
   await expect(page.locator('#screen-setup')).toHaveClass(/active/);
 }
 
@@ -46,7 +47,6 @@ test('a fridge is not asked about drilling; a pantry still is', async ({ page })
     await page.locator('#setup-cards .wz-setup', { hasText: setup }).first().click();
     await next(page);            // setup
     await next(page);            // measure
-    await next(page);            // photos
     await expect(page.locator('#screen-household')).toHaveClass(/active/);
   };
   await toHousehold('Fridge & freezer', 'French door');

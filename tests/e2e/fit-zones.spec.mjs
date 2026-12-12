@@ -310,8 +310,7 @@ test('the measure step asks about plural spaces in the plural', async ({ page })
     await page.goto('/index.html');
     await page.locator('#screen-landing .btn-primary').first().click();
     await page.locator(`#space-cards .room-card[data-area="${area}"]`).first().click();
-    await page.locator('#flow-next').click();
-    await page.locator('#flow-next').click();
+    for (let i = 0; i < 3; i++) await page.locator('#flow-next').click();   // photos, setup, measure
     await expect(page.locator('#screen-measure h1')).toHaveText(heading);
   }
 });
@@ -333,7 +332,7 @@ test('a step change lands at the top at once, not at the end of an animation', a
     document.getElementById('flow-next').click();
     return { y: window.scrollY, screen: document.querySelector('.screen.active').id };
   });
-  expect(after.screen).toBe('screen-setup');
+  expect(after.screen).toBe('screen-capture');
   expect(after.y).toBe(0);
 });
 

@@ -133,7 +133,7 @@ initializeRoute({
     const room=ROOMS.find(r=>(AREAS[r.id]||[]).some(a=>a.id===spaceId));
     if(!room) return false;
     setArea(room.id, spaceId);
-    go('setup');
+    go('capture');
     return true;
   },
   /* Read-only share links, in two halves on purpose: the fetch must leave

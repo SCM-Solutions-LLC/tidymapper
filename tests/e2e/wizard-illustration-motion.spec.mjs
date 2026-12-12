@@ -104,7 +104,8 @@ async function openArea(page, area) {
   await page.goto('/index.html');
   await page.locator('#screen-landing .btn-primary').first().click();
   await page.locator('#space-cards .room-card', { hasText: area }).first().click();
-  await page.locator('#flow-next').click();
+  await page.locator('#flow-next').click();   // → photos
+  await page.locator('#flow-next').click();   // → setup
   await expect(page.locator('#setup-cards .wz-setup').first()).toBeVisible();
   await page.waitForTimeout(350);
 }

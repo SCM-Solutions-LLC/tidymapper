@@ -14,18 +14,16 @@ test('a reload that lost the photos says so', async ({ page }) => {
   await page.goto('/index.html');
   await page.locator('#screen-landing .btn-primary').first().click();
   await page.locator('#space-cards .room-card', { hasText: 'Pantry' }).first().click();
-  await page.locator('#flow-next').click();
-  await page.locator('#flow-next').click();
-  await page.locator('#flow-next').click();   // measure, with its defaults, to the photo step
+  await page.locator('#flow-next').click();   // the photo step comes straight after the space
   await expect(page.locator('#screen-capture')).toHaveClass(/active/);
   await page.setInputFiles('#photo-input', PHOTO);
   await page.locator('#photo-tiles .wz-photo').first().waitFor();
   await page.waitForTimeout(400);   // the draft is written on the next screen change or tick; give it one
-  await page.locator('#flow-next').click();   // household, which writes the draft
+  await page.locator('#flow-next').click();   // setup, which writes the draft
   await page.reload();
   await expect(page.locator('#toast')).toContainText('photos you added were not kept', { timeout: 5_000 });
   await expect(page.locator('#toast')).toContainText('answers are still here');
-  await expect(page.locator('#screen-household')).toHaveClass(/active/);
+  await expect(page.locator('#screen-setup')).toHaveClass(/active/);
 });
 
 test('a reload with no photos to lose says only that the answers are here', async ({ page }) => {
@@ -38,5 +36,5 @@ test('a reload with no photos to lose says only that the answers are here', asyn
   await page.reload();
   await expect(page.locator('#toast')).toHaveText('Your answers are still here.', { timeout: 5_000 });
   // and back on the step the reload happened on, not the homepage (QA, 2026-12)
-  await expect(page.locator('#screen-setup')).toHaveClass(/active/);
+  await expect(page.locator('#screen-capture')).toHaveClass(/active/);
 });

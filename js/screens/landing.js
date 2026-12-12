@@ -126,7 +126,7 @@ function renderSpaces(){
     if(!card) return;
     if(!confirmAreaChange(card.querySelector('h3').textContent)) return;
     setArea(card.dataset.room, card.dataset.area);
-    go('setup');
+    go('capture');
   });
 }
 
