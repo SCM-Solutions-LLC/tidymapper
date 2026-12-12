@@ -644,7 +644,11 @@ const HAZARD_FLAGS = ['heavy', 'chemical', 'sharp'];
    never goes there. */
 export function contentRuleFor(archetype) {
   const rule = ARCHETYPE_CONTENT_RULES[archetype];
-  return rule ? { excludes: (name) => rule.excludeZone.test(String(name || '')), note: rule.note } : null;
+  return rule ? {
+    excludes: (name) => rule.excludeZone.test(String(name || '')),
+    excludesFlags: (flags) => (flags || []).some(f => (rule.excludeFlags || []).includes(f)),
+    note: rule.note,
+  } : null;
 }
 
 function applyContentRules(plan, archetype) {
