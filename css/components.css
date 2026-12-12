@@ -206,6 +206,9 @@ textarea{resize:vertical;min-height:84px}
 .eye-mark{flex:none;display:inline-flex;align-items:center;gap:4px;font-family:var(--sans);font-size:var(--fs-xs);font-weight:600;line-height:1.3;color:var(--primary-2);border:1px solid var(--primary-line);border-radius:var(--radius);padding:2px 8px;white-space:nowrap}
 .eye-mark svg{width:14px;height:14px}
 .shelf-titles .eye-mark{align-self:flex-start;color:var(--primary-2)}
+/* The safety badge sits under the title on a line of its own, in the eye
+   mark's type, so a wrapped title can never run under it. */
+.shelf-titles .safety-tag{align-self:flex-start;margin-top:4px;font-family:var(--sans);font-size:var(--fs-xs);font-weight:600;line-height:1.3;padding:2px 8px}
 /* The chevron is the fold's only hint, so it turns when the fold is open. */
 .shelf-chev{flex:none;width:7px;height:7px;margin:0 4px 3px 2px;border-right:2px solid var(--ink-3);border-bottom:2px solid var(--ink-3);transform:rotate(45deg);transition:transform .18s}
 .shelf-head[aria-expanded="true"] .shelf-chev{transform:rotate(-135deg);margin:3px 4px 0 2px}

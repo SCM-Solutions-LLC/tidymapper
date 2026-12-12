@@ -1251,8 +1251,14 @@ const spotStepTitle = (name) => `Find a spot for ${String(name).replace(/^[A-Z](
    A fridge's "Fresh produce" lives in rows the model calls vegetables, fruit
    and greens, and with no word in common the chip went to the eye-level
    leftovers shelf. */
+/* "Canned goods" on a pantry whose shelves the model called beans, lentils
+   and soups had no word in common with any of them, so the cans went to the
+   eye-level snacks shelf (a real run at a friend's house, 12-12). */
 const CATEGORY_HINTS = [
   [/\bproduce\b/i, /\b(?:vegetables?|veg|veggies|fruits?|greens|salad|crispers?)\b/i],
+  [/\bcann(?:ed)?\b|\bcans?\b/i, /\b(?:cans?|canned|tins?|soups?|beans?|legumes?|lentils?|tomato(?:es)?)\b/i],
+  [/\bbreakfast\b/i, /\b(?:cereals?|oats?|oatmeal|granola)\b/i],
+  [/\bdrinks?\b/i, /\b(?:beverages?|juices?|sodas?|water|coffee|tea)\b/i],
 ];
 const hintsFor = (name) => CATEGORY_HINTS.filter(([re]) => re.test(String(name || ''))).map(([, hint]) => hint);
 const rowText = (m) => `${m.zone || ''} ${m.lv || ''} ${itemNames(m).join(' ')}`;
@@ -1431,11 +1437,42 @@ export function applyCategoryEdits(normalized, cats, { offered, archetype } = {}
       fit.items = fit.items || [];
       fit.items.push({ name: cat, size: 'm', flags: [] });
       allZoneNames.add(catStem(cat));
+      /* The title says what the shelf holds, so it says this too. A chip for
+         "Canned goods" under "Granola bars · Crackers" read as a mistake,
+         and the title is what the reader scans. */
+      if (!catPhraseRe(cat).test(String(fit.zone || ''))) {
+        const zone = String(fit.zone || '').trim();
+        fit.zone = zone && zone !== 'Flexible space' ? `${zone} · ${cat}` : cat;
+      }
     }
   }
 
   normalized.cats = want;
   return normalized;
+}
+
+/* A thing's hazard flags read off its name, for something that arrives with
+   no flags of its own (a spotted entry is a name and a row). Cooking spray
+   and protein supplements are food, so neither "spray" nor "supplement" is
+   on the list; gummy vitamins are a real poisoning risk, so vitamins are. */
+const CHEMICAL_NAME = /\b(?:clean(?:ing|ers?|ser)|bleach|detergents?|chemicals?|solvents?|paints?|medicines?|medications?|meds|pills?|vitamins?|insecticides?|pesticides?|poisons?|ammonia|disinfectants?|batter(?:y|ies)|lighter fluid)\b/i;
+const SHARP_NAME = /\b(?:knife|knives|blades?|razors?|scissors|syringes?|needles?|box cutters?)\b/i;
+export function hazardFlagsFor(name) {
+  const text = String(name || '');
+  return [...(CHEMICAL_NAME.test(text) ? ['chemical'] : []), ...(SHARP_NAME.test(text) ? ['sharp'] : [])];
+}
+
+/* Where a hazard goes: the highest row the plan keeps high, else the highest
+   latched row that is not the floor, else the top row that is not the floor
+   or a door. Rows are compared by shelfIndex, 0 being the top. */
+function safeRowFor(rows) {
+  const top = (list) => list.slice().sort((a, b) => rowIndex(rows, a) - rowIndex(rows, b))[0] || null;
+  const low = (m) => m.surface === 'floor' || m.surface === 'door';
+  const flag = (m) => m && m.safety && m.safety.flag;
+  return top(rows.filter(m => flag(m) === 'keep-high'))
+    || top(rows.filter(m => flag(m) === 'lock-or-latch' && !low(m)))
+    || top(rows.filter(m => !low(m) && flag(m) !== 'kid-safe'))
+    || null;
 }
 
 /* The Add button on "Also in your photo". spotted[index] is something the
@@ -1457,7 +1494,13 @@ export function applyCategoryEdits(normalized, cats, { offered, archetype } = {}
    finds the item on its row, the chip in the list and a step naming it, and
    changes nothing. `offered` is the same chip list applyCategoryEdits takes;
    without it no chip is invented, and the item still lands on the map. */
-export function includeSpotted(normalized, index, offered = null) {
+/**
+ * @param {any} normalized
+ * @param {number} index
+ * @param {string[]|null} [offered]
+ * @param {{ archetype?: string }} [opts]  the shape drawn, whose content rule a hazard must obey
+ */
+export function includeSpotted(normalized, index, offered = null, { archetype } = {}) {
   if (!normalized || !Array.isArray(normalized.spotted)) return normalized;
   const entry = normalized.spotted[index];
   if (!entry || !entry.name) return normalized;
@@ -1465,14 +1508,31 @@ export function includeSpotted(normalized, index, offered = null) {
   const rows = Array.isArray(normalized.map) ? normalized.map : [];
   entry.included = true;
 
+  /* Cleaners, medicine and sharp things do not go where the photo saw them.
+     "Cleaning and medicine bottles" seen on a kids' snack shelf were put back
+     on that shelf by one tap, under its "kid safe" badge. They go to the
+     shelf the plan keeps high or latched, or the top one, and carry the flag
+     the rest of the safety rules read. */
+  const flags = hazardFlagsFor(name);
+  const rule = flags.length ? contentRuleFor(archetype) : null;
+  if (rule && rule.excludesFlags(flags)) {
+    normalized.safetyNotes = Array.isArray(normalized.safetyNotes) ? normalized.safetyNotes : [];
+    if (!normalized.safetyNotes.includes(rule.note)) normalized.safetyNotes.unshift(rule.note);
+    return normalized;
+  }
   const holder = rows.find(m => itemNames(m).some(n => catStem(n) === catStem(name)));
   const recorded = Number.isInteger(entry.row)
     ? (rows.find(m => m.shelfIndex === entry.row) || rows[entry.row] || null)
     : null;
-  const fit = holder || recorded || keywordFit(rows, name) || rows.find(m => m.eye) || rows[0] || null;
+  const fit = holder
+    || (flags.length ? safeRowFor(rows) : null)
+    || recorded || keywordFit(rows, name) || rows.find(m => m.eye) || rows[0] || null;
   if (fit && !holder) {
     fit.items = fit.items || [];
-    fit.items.push({ name, size: 'm', flags: [], added: true });
+    fit.items.push({ name, size: 'm', flags, added: true });
+    if (flags.length && !(fit.safety && fit.safety.flag)) {
+      fit.safety = { flag: 'keep-high', why: 'Cleaners, medicine and sharp things stay up here, out of reach.' };
+    }
   }
 
   /* The chip that IS this thing, before the chip whose word it contains. The
@@ -1501,8 +1561,9 @@ export function includeSpotted(normalized, index, offered = null) {
     const row = fit ? rowIndex(rows, fit) : -1;
     // Only a 'photo' entry is known to have come off a photo; a 'scope'
     // entry can come from a plan built with no photo at all.
+    const said = entry.source === 'photo' ? 'You added it from your photo.' : 'You added it back to the plan.';
     normalized.steps.push({
-      t: title, m: '5 min', w: entry.source === 'photo' ? 'You added it from your photo.' : 'You added it back to the plan.',
+      t: title, m: '5 min', w: flags.length ? `${said} It goes up high, out of reach.` : said,
       ...(row >= 0 ? { rows: [row] } : {}),
       _p: true,
     });
