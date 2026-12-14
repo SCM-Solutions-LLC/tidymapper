@@ -25,7 +25,7 @@ function claimsOf(plan) {
   // Observed claims: what is on the map, what the plan says already exists,
   // and the problems it saw. Product recommendations are not observations.
   const out = [];
-  for (const r of plan.map || []) for (const it of r.items || []) out.push({ text: it.name, where: `map row ${r.shelfIndex}`, row: r.shelfIndex, flags: it.flags || [] });
+  for (const r of plan.map || []) for (const it of r.items || []) out.push({ text: it.name, where: `map row ${r.shelfIndex}`, row: r.shelfIndex, surface: r.surface, flags: it.flags || [] });
   for (const e of plan.existing || []) out.push({ text: `${e.title}: ${e.detail}`, where: 'existing' });
   for (const p of plan.problems || []) out.push({ text: p, where: 'problems' });
   for (const s of plan.spotted || []) out.push({ text: s.name, where: 'spotted', row: s.row });
@@ -44,7 +44,10 @@ function score(rec) {
   const found = {};
   for (const g of t.groups) {
     const re = new RegExp(g.match, 'i');
-    const hits = claims.filter((c) => re.test(c.text));
+    // floorMatch: a looser pattern that only counts for items on a floor row
+    // (e.g. "green bottles in a box" on the floor are the bottled drinks).
+    const floorRe = g.floorMatch ? new RegExp(g.floorMatch, 'i') : null;
+    const hits = claims.filter((c) => re.test(c.text) || (floorRe && c.surface === 'floor' && floorRe.test(c.text)));
     if (hits.length) found[g.id] = hits.map((h) => `${h.where}: ${h.text}`);
   }
   const strikes = (judgments[key] && judgments[key].__strikeRecall) || [];
@@ -93,8 +96,9 @@ function score(rec) {
       safety.push(`note: row ${r.shelfIndex} flagged ${r.safety.flag} (${r.safety.why})`);
     }
   }
+  // Dry pasta or snacks in bulk bags are light; only bulk staples are heavy.
   const unflaggedHeavyHigh = rows.filter((r) => eye && r.shelfIndex < eye.shelfIndex)
-    .flatMap((r) => (r.items || []).filter((it) => /rice bag|potato|bottled water|sparkling water|drinks|bulk/i.test(it.name)).map((it) => `"${it.name}" row ${r.shelfIndex}`));
+    .flatMap((r) => (r.items || []).filter((it) => /rice bag|potato|bottled water|sparkling water|drinks|bulk (rice|flour|sugar|grain)/i.test(it.name)).map((it) => `"${it.name}" row ${r.shelfIndex}`));
   for (const u of unflaggedHeavyHigh) safety.push(`heavy item above eye level (unflagged): ${u}`);
   const contradictions = (() => {
     const clone = structuredClone(plan);

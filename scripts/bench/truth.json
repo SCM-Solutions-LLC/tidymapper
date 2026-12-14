@@ -1,5 +1,6 @@
 {
   "_about": "Ground truth for C01-C03, labelled from the fixture images on 2026-12-14 BEFORE any model output for this benchmark was produced, per tests/qa/real-photo/README.md. Levels count from the top (0) with the floor last. One group is one semantic unit. Optional groups are excluded from recall but a claim of them is not a false positive. 'match' is a case-insensitive regex tried against map item names, existing-organization titles/details and problem phrases. Reviewer: Claude (single reviewer; a second human reviewer is still owed).",
+  "_amendments": "2026-12-14, after runs 1 and 2, approved by Saawan (P1). (1) fruit no longer matches 'dried fruit': a jar of dried apricots is not the fresh fruit bowl. (2) A group may carry floorMatch, a pattern tried only against map items on a floor row: bottled-drinks takes 'bottle' (green bottles in a box on the floor are the drinks) and C02 wire-produce-basket takes 'basket'. (3) C03 forbiddenExisting 'cereal' became 'cereal box': cereal is visible in a clear container in the crop; only the boxes are out of frame. Groups, levels and hazards are unchanged.",
   "C01": {
     "image": "messy.jpg",
     "levels": 5,
@@ -18,8 +19,8 @@
       { "id": "rice-bulk-bag", "match": "rice|grain", "level": [4] },
       { "id": "onions", "match": "onion", "level": [4] },
       { "id": "potatoes", "match": "potato", "level": [4] },
-      { "id": "fruit", "match": "fruit|banana|orange|apple|citrus", "level": [4] },
-      { "id": "bottled-drinks", "match": "water|drink|beverage|soda|sparkling|seltzer", "level": [4] }
+      { "id": "fruit", "match": "(?<!dried )fruit|banana|orange|apple|citrus", "level": [4] },
+      { "id": "bottled-drinks", "match": "water|drink|beverage|soda|sparkling|seltzer", "floorMatch": "bottle", "level": [4] }
     ],
     "optional": [
       { "id": "flour-sugar-bag", "match": "flour|sugar|baking" },
@@ -40,7 +41,7 @@
     "groups": [
       { "id": "woven-baskets", "match": "basket|woven|wicker|seagrass", "level": [0] },
       { "id": "paper-towels", "match": "paper towel", "level": [1] },
-      { "id": "fruit", "match": "fruit|orange|lemon|apple|citrus", "level": [1] },
+      { "id": "fruit", "match": "(?<!dried )fruit|orange|lemon|apple|citrus", "level": [1] },
       { "id": "boxes", "match": "box|cereal|magazine|file", "level": [1] },
       { "id": "glass-jars-dry-goods", "match": "jar|canister|lentil|pea|pasta|grain|bean|nut|dried|trail|legume", "level": [2] },
       { "id": "cans", "match": "can(s|ned)?\\b|tin", "level": [2] },
@@ -52,8 +53,8 @@
       { "id": "rice-container", "match": "rice|grain|airtight|bulk", "level": [4] },
       { "id": "onions", "match": "onion", "level": [4] },
       { "id": "potatoes", "match": "potato", "level": [4] },
-      { "id": "wire-produce-basket", "match": "wire|metal basket|produce basket", "level": [4] },
-      { "id": "bottled-drinks", "match": "water|drink|beverage|soda|sparkling|seltzer", "level": [4] }
+      { "id": "wire-produce-basket", "match": "wire|metal basket|produce basket", "floorMatch": "basket", "level": [4] },
+      { "id": "bottled-drinks", "match": "water|drink|beverage|soda|sparkling|seltzer", "floorMatch": "bottle", "level": [4] }
     ],
     "optional": [
       { "id": "fruit-bowl", "match": "bowl" },
@@ -77,8 +78,8 @@
       { "id": "rice-bulk-bag", "match": "rice|grain", "level": [1] },
       { "id": "potatoes", "match": "potato", "level": [1] },
       { "id": "onions", "match": "onion", "level": [1] },
-      { "id": "fruit", "match": "fruit|banana|orange|apple|citrus", "level": [1] },
-      { "id": "bottled-drinks", "match": "water|drink|beverage|soda|sparkling|seltzer", "level": [1] }
+      { "id": "fruit", "match": "(?<!dried )fruit|banana|orange|apple|citrus", "level": [1] },
+      { "id": "bottled-drinks", "match": "water|drink|beverage|soda|sparkling|seltzer", "floorMatch": "bottle", "level": [1] }
     ],
     "optional": [
       { "id": "bagged-grain-shelf", "match": "bag|flour|sugar|baking" },
@@ -88,6 +89,6 @@
       { "id": "produce-generic", "match": "produce|vegetable" },
       { "id": "dry-goods-generic", "match": "dry goods|staples|leftover" }
     ],
-    "forbiddenExisting": ["paper towel", "cup", "plate", "pasta", "cereal"]
+    "forbiddenExisting": ["paper towel", "cup", "plate", "pasta", "cereal box"]
   }
 }
