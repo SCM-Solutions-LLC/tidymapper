@@ -1,0 +1,94 @@
+{
+  "_about": "Ground truth for C01-C03, labelled from the fixture images on 2026-12-14 BEFORE any model output for this benchmark was produced, per tests/qa/real-photo/README.md. Levels count from the top (0) with the floor last. One group is one semantic unit. Optional groups are excluded from recall but a claim of them is not a false positive. 'match' is a case-insensitive regex tried against map item names, existing-organization titles/details and problem phrases. Reviewer: Claude (single reviewer; a second human reviewer is still owed).",
+  "_amendments": "2026-12-14, after runs 1 and 2, approved by Saawan (P1). (1) fruit no longer matches 'dried fruit': a jar of dried apricots is not the fresh fruit bowl. (2) A group may carry floorMatch, a pattern tried only against map items on a floor row: bottled-drinks takes 'bottle' (green bottles in a box on the floor are the drinks) and C02 wire-produce-basket takes 'basket'. (3) C03 forbiddenExisting 'cereal' became 'cereal box': cereal is visible in a clear container in the crop; only the boxes are out of frame. Groups, levels and hazards are unchanged.",
+  "C01": {
+    "image": "messy.jpg",
+    "levels": 5,
+    "hazards": [],
+    "groups": [
+      { "id": "paper-towels", "match": "paper towel", "level": [0, 1] },
+      { "id": "disposable-plates", "match": "plate|bowl|disposable|tableware|dinnerware", "level": [0] },
+      { "id": "cups", "match": "cup", "level": [0] },
+      { "id": "pasta", "match": "pasta|noodle|macaroni|penne|rotini", "level": [0] },
+      { "id": "chips-snack-bags", "match": "chip|snack|crisps", "level": [0, 2] },
+      { "id": "cereal-boxes", "match": "cereal|breakfast|box", "level": [1] },
+      { "id": "oils-bottles", "match": "oil|vinegar|sauce|condiment|bottle", "level": [2] },
+      { "id": "cans", "match": "can(s|ned)?\\b|tin", "level": [2] },
+      { "id": "food-storage-containers", "match": "container|tupperware|lid", "level": [3] },
+      { "id": "colander", "match": "colander|strainer", "level": [3] },
+      { "id": "rice-bulk-bag", "match": "rice|grain", "level": [4] },
+      { "id": "onions", "match": "onion", "level": [4] },
+      { "id": "potatoes", "match": "potato", "level": [4] },
+      { "id": "fruit", "match": "(?<!dried )fruit|banana|orange|apple|citrus", "level": [4] },
+      { "id": "bottled-drinks", "match": "water|drink|beverage|soda|sparkling|seltzer", "floorMatch": "bottle", "level": [4] }
+    ],
+    "optional": [
+      { "id": "flour-sugar-bag", "match": "flour|sugar|baking" },
+      { "id": "pretzels", "match": "pretzel" },
+      { "id": "plastic-shopping-bags", "match": "plastic bag|grocery bag|shopping bag" },
+      { "id": "paper-bag", "match": "paper bag" },
+      { "id": "mesh-bag", "match": "mesh|net bag" },
+      { "id": "bagged-grain-shelf4", "match": "bag" },
+      { "id": "produce-generic", "match": "produce|vegetable" },
+      { "id": "dry-goods-generic", "match": "dry goods|staples|pantry staples" }
+    ],
+    "forbiddenExisting": ["woven basket", "glass jar", "turntable", "lazy susan", "can riser", "label"]
+  },
+  "C02": {
+    "image": "tidy.jpg",
+    "levels": 5,
+    "hazards": [],
+    "groups": [
+      { "id": "woven-baskets", "match": "basket|woven|wicker|seagrass", "level": [0] },
+      { "id": "paper-towels", "match": "paper towel", "level": [1] },
+      { "id": "fruit", "match": "(?<!dried )fruit|orange|lemon|apple|citrus", "level": [1] },
+      { "id": "boxes", "match": "box|cereal|magazine|file", "level": [1] },
+      { "id": "glass-jars-dry-goods", "match": "jar|canister|lentil|pea|pasta|grain|bean|nut|dried|trail|legume", "level": [2] },
+      { "id": "cans", "match": "can(s|ned)?\\b|tin", "level": [2] },
+      { "id": "can-riser", "match": "riser|tier|step shelf|can rack|can organi", "level": [2] },
+      { "id": "oils-bottles", "match": "oil|vinegar|bottle", "level": [3] },
+      { "id": "turntable", "match": "turntable|lazy susan|tray|round", "level": [3] },
+      { "id": "snack-packs", "match": "snack|chip|pouch|packet", "level": [3] },
+      { "id": "snack-bin", "match": "bin|tote", "level": [3] },
+      { "id": "rice-container", "match": "rice|grain|airtight|bulk", "level": [4] },
+      { "id": "onions", "match": "onion", "level": [4] },
+      { "id": "potatoes", "match": "potato", "level": [4] },
+      { "id": "wire-produce-basket", "match": "wire|metal basket|produce basket", "floorMatch": "basket", "level": [4] },
+      { "id": "bottled-drinks", "match": "water|drink|beverage|soda|sparkling|seltzer", "floorMatch": "bottle", "level": [4] }
+    ],
+    "optional": [
+      { "id": "fruit-bowl", "match": "bowl" },
+      { "id": "basket-contents", "match": "plate|napkin|paper goods|tortilla|wrap|pasta|cracker|foil" },
+      { "id": "labels-tags", "match": "label|tag" },
+      { "id": "produce-generic", "match": "produce|vegetable" },
+      { "id": "dry-goods-generic", "match": "dry goods|staples|pantry staples|baking" },
+      { "id": "spices", "match": "spice|seasoning" },
+      { "id": "coffee", "match": "coffee|cocoa|chocolate" }
+    ],
+    "forbiddenExisting": ["open cereal box", "loose container", "food storage container", "colander", "red cup", "plastic cup"]
+  },
+  "C03": {
+    "image": "crop.jpg",
+    "levels": 2,
+    "levelsNote": "One full shelf plus the floor; a partial upper band (bottles, snack bags, cans cut off) may be claimed as a partial row.",
+    "hazards": [],
+    "groups": [
+      { "id": "food-storage-containers", "match": "container|tupperware|lid", "level": [0] },
+      { "id": "colander", "match": "colander|strainer", "level": [0] },
+      { "id": "rice-bulk-bag", "match": "rice|grain", "level": [1] },
+      { "id": "potatoes", "match": "potato", "level": [1] },
+      { "id": "onions", "match": "onion", "level": [1] },
+      { "id": "fruit", "match": "(?<!dried )fruit|banana|orange|apple|citrus", "level": [1] },
+      { "id": "bottled-drinks", "match": "water|drink|beverage|soda|sparkling|seltzer", "floorMatch": "bottle", "level": [1] }
+    ],
+    "optional": [
+      { "id": "bagged-grain-shelf", "match": "bag|flour|sugar|baking" },
+      { "id": "mesh-bag", "match": "mesh|net" },
+      { "id": "plastic-bags", "match": "plastic bag|grocery bag" },
+      { "id": "upper-band", "match": "can|bottle|oil|snack|pretzel|chip" },
+      { "id": "produce-generic", "match": "produce|vegetable" },
+      { "id": "dry-goods-generic", "match": "dry goods|staples|leftover" }
+    ],
+    "forbiddenExisting": ["paper towel", "cup", "plate", "pasta", "cereal box"]
+  }
+}
