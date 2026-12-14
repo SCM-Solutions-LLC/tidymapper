@@ -432,6 +432,13 @@ Spotted 4 (5.5) vs 8 (4.6): 4.6 padded; inputs differed, 5.5's recall untested (
 
 ### Known gap, no owner
 
+24. **Client-side additions can still put glass high (12-14).** The
+    validator now moves heavy and glass items below the eye-level row
+    (`lowerHeavyOverhead`) and merges split floor rows (`mergeFloorRows`),
+    but both run only on the AI answer. Items the client adds afterwards
+    (`applyCategoryEdits` chips, `includeSpotted` with a recorded high row)
+    are placed by keyword fit and are not re-checked.
+
 8. **Every memory store drifts, this one included** (once 45 PRs stale).
    The vault and Notion copies point here instead of restating state.
 

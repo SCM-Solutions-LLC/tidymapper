@@ -711,6 +711,9 @@ export function dropItemsMovedOff(plan) {
    on its own. Multi-wall spaces keep their per-wall floor rows: the 3D
    builder places those by wall. */
 const FLOOR_SPOT = /^\s*floor\b\s*[:\-,]?\s*/i;
+/* A zone is a title, so the merged one keeps the first few parts. Every part
+   still names something on the row; the rest of the items stay listed. */
+const FLOOR_ZONE_PARTS = 4;
 export function mergeFloorRows(plan) {
   const map = plan.map || [];
   if (map.some((r) => r.wall != null)) return;
@@ -745,7 +748,7 @@ export function mergeFloorRows(plan) {
   const merged = {
     ...first,
     level: floors.length > 1 && levels.every((l) => FLOOR_SPOT.test(l)) ? 'Floor' : levels[0] || 'Floor',
-    zone: parts.join(' · ') || first.zone,
+    zone: parts.slice(0, FLOOR_ZONE_PARTS).join(' · ') || first.zone,
     eye: floors.some((r) => r.eye === true) || undefined,
     shelfIndex: floorIndex,
     safety: { flag: flagOf(first), why: whys.length ? [...new Set(whys)].join(' ') : (first.safety && first.safety.why) || null },
@@ -919,7 +922,9 @@ export function lowerHeavyOverhead(plan, context) {
     const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
     return `${list} moved down to the ${lowerFirst(String(to.level || 'lower shelf'))}, so nothing heavy or breakable sits overhead.`;
   });
-  plan.safetyNotes = [...(Array.isArray(plan.safetyNotes) ? plan.safetyNotes : []), ...lines];
+  /* First, because the client shows at most six notes and this one says the
+     plan was changed. */
+  plan.safetyNotes = [...lines, ...(Array.isArray(plan.safetyNotes) ? plan.safetyNotes : [])];
 }
 
 /* One line of counts per accepted plan, for the function log: whether the
