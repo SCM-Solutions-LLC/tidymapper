@@ -753,6 +753,241 @@ export function dropItemsMovedOff(plan) {
   }
 }
 
+/* The floor is one level. The map is a vertical list, so three floor zones
+   side by side ("Floor: left", "Floor: center", "Floor: right") returned as
+   three rows become three stacked levels: the benchmark's cropped pantry
+   photo (C03, run 2) came back that way from the production model, with
+   shelfYFracs [0.05, 0.45, 0.55, 0.55, 0.55]. Those fracs are not increasing,
+   so normalizeShelfYFracs spaced the five rows evenly and the 3D view drew
+   two of the floor zones as raised boards 32 and 19 inches up, under a rice
+   bag and a case of glass bottles.
+
+   Repaired rather than rejected: the right shape is known from the plan
+   itself. For a single unit (no row on a wall), every row whose surface is
+   "floor" becomes one row, the last one, holding all their items and zone
+   parts; every row reference (steps, layout sections, spotted, a product's
+   targetZone) follows the new numbering. Skipped when the floor rows carry
+   different safety flags, because merging them would have to pick one, and
+   when the row indexes are not a clean 0..n-1, which checkInvariants rejects
+   on its own. Multi-wall spaces keep their per-wall floor rows: the 3D
+   builder places those by wall. */
+const FLOOR_SPOT = /^\s*floor\b\s*[:\-,]?\s*/i;
+/* A zone is a title, so the merged one keeps the first few parts. Every part
+   still names something on the row; the rest of the items stay listed. */
+const FLOOR_ZONE_PARTS = 4;
+export function mergeFloorRows(plan) {
+  const map = plan.map || [];
+  if (map.some((r) => r.wall != null)) return;
+  const n = map.length;
+  const indexes = map.map((r) => r.shelfIndex);
+  if (new Set(indexes).size !== n || indexes.some((i) => !Number.isInteger(i) || i < 0 || i >= n)) return;
+  const byIndex = [...map].sort((a, b) => a.shelfIndex - b.shelfIndex);
+  const floors = byIndex.filter((r) => r.surface === 'floor');
+  if (!floors.length) return;
+  if (floors.length === 1 && floors[0].shelfIndex === n - 1) return;
+  const flagOf = (r) => (r.safety && r.safety.flag) || null;
+  if (floors.some((r) => flagOf(r) !== flagOf(floors[0]))) return;
+
+  const others = byIndex.filter((r) => r.surface !== 'floor');
+  const remap = new Map();
+  others.forEach((r, i) => remap.set(r.shelfIndex, i));
+  const floorIndex = others.length;
+  floors.forEach((r) => remap.set(r.shelfIndex, floorIndex));
+
+  const oldFracs = Array.isArray(plan.geometry.shelfYFracs) ? plan.geometry.shelfYFracs : [];
+  const fracAt = (i) => Number(oldFracs[i]);
+  const levels = floors.map((r) => String(r.level || '').trim());
+  const oldLevels = new Set(levels.map((l) => l.toLowerCase()));
+  const parts = [];
+  for (const r of floors) {
+    for (const p of String(r.zone || '').split(' · ').map((s) => s.trim()).filter(Boolean)) {
+      if (!parts.some((q) => q.toLowerCase() === p.toLowerCase())) parts.push(p);
+    }
+  }
+  const first = floors[0];
+  const whys = floors.map((r) => r.safety && r.safety.why).filter(Boolean);
+  const merged = {
+    ...first,
+    level: floors.length > 1 && levels.every((l) => FLOOR_SPOT.test(l)) ? 'Floor' : levels[0] || 'Floor',
+    zone: parts.slice(0, FLOOR_ZONE_PARTS).join(' · ') || first.zone,
+    eye: floors.some((r) => r.eye === true) || undefined,
+    shelfIndex: floorIndex,
+    safety: { flag: flagOf(first), why: whys.length ? [...new Set(whys)].join(' ') : (first.safety && first.safety.why) || null },
+    items: floors.flatMap((r) => (Array.isArray(r.items) ? r.items : [])),
+  };
+  if (merged.eye === undefined) delete merged.eye;
+  if (!floors.some((r) => Array.isArray(r.items))) delete merged.items;
+
+  others.forEach((r) => { r.shelfIndex = remap.get(r.shelfIndex); });
+  plan.map = [...others, merged];
+
+  /* The model's own fracs for the rows that stay, and the floor at the
+     bottom. A list that still is not increasing is spaced evenly by
+     normalizeShelfYFracs, exactly as before. */
+  if (oldFracs.length === n) {
+    plan.geometry.shelfYFracs = [...others.map((r) => fracAt(indexes[map.indexOf(r)])), 1];
+  }
+  const re = (i) => (remap.has(i) ? remap.get(i) : i);
+  for (const step of plan.steps || []) {
+    if (Array.isArray(step.rows)) step.rows = [...new Set(step.rows.map(re))];
+  }
+  if (plan.layout && Array.isArray(plan.layout.sections)) {
+    for (const sec of plan.layout.sections) sec.rows = [...new Set(sec.rows.map(re))];
+  }
+  if (Array.isArray(plan.spotted)) {
+    for (const s of plan.spotted) if (s && Number.isInteger(s.row)) s.row = re(s.row);
+  }
+  for (const need of plan.productNeeds || []) {
+    if (oldLevels.has(String(need.targetZone || '').trim().toLowerCase())) need.targetZone = merged.level;
+  }
+}
+
+/* Nothing heavy or breakable sits above the eye-level row, in any household.
+
+   The benchmark's cropped pantry photo (C03) came back from the production
+   model, in two runs out of two, with "Bottles and jars" flagged fragile on
+   the top shelf of a 72-inch pantry, over an eye-level row it had marked
+   itself. The prompt only said "heavy items go LOW" inside the rules that
+   apply when there are children, so a plan for two adults had nothing
+   telling it otherwise, and nothing here checked. A glass jar that slips
+   from over your head breaks on you, whoever lives in the house.
+
+   Repaired rather than rejected, so it holds whatever model wrote the plan
+   and never costs the user a retry: each such item moves down to a row the
+   plan itself says is at or below eye level, on the same wall. Heavy items,
+   and every item when young children live there, go to the lowest suitable
+   row; a breakable that is not heavy goes to the eye-level row, which keeps
+   it in easy reach. A note in safetyNotes says what moved where, so the plan
+   explains itself.
+
+   What counts: an item flagged heavy, an item flagged fragile whose name
+   says glass, a bottle, a jar or a jug, and an unflagged item named as glass
+   bottles or jars. A fragile cereal box is not a hazard overhead, and
+   drinking glasses are often kept high on purpose, so "glasses" alone is not
+   moved. Chemical or sharp items with a young child in the house are left
+   where they are: those are meant to be high, and moving one low would break
+   the rule checkInvariants enforces. Rods, doors, pegboards, hooks and
+   drawers never receive a moved item. */
+const BREAKABLE_NAME = /\b(?:bottles?|bottled|jars?|jugs?|carafes?|decanters?)\b|\bglass\b(?!es)/i;
+const GLASS_CONTAINER = /\bglass\b(?!es)/i;
+const CONTAINER_WORD = /\b(?:bottles?|bottled|jars?|jugs?)\b/i;
+const RECEIVING_SURFACES = new Set(['shelf', 'floor', 'worktop']);
+const WAIST_IN = 36;
+const STEP_FILLER = new Set(['and', 'the', 'for', 'with', 'all', 'box', 'bag', 'set']);
+
+export function overheadKind(item) {
+  const flags = (item && item.flags) || [];
+  const name = String((item && item.name) || '');
+  if (flags.includes('heavy')) return 'heavy';
+  if (flags.includes('fragile') && BREAKABLE_NAME.test(name)) return 'breakable';
+  if (GLASS_CONTAINER.test(name) && CONTAINER_WORD.test(name)) return 'breakable';
+  return null;
+}
+
+const lowerFirst = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s);
+
+export function lowerHeavyOverhead(plan, context) {
+  const household = (context && context.household) || {};
+  const kids = household.kids || {};
+  const ageYears = kids.ageYears;
+  const youngKids = kids.present === true
+    && (!ageYears || !Number.isFinite(Number(ageYears.min)) || Number(ageYears.min) <= YOUNG_KID_MAX_AGE);
+  const notes = [];
+
+  const groups = new Map();
+  for (const row of plan.map || []) {
+    const key = row.wall == null ? '' : row.wall;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(row);
+  }
+  for (const rows of groups.values()) {
+    rows.sort((a, b) => a.shelfIndex - b.shelfIndex);
+    const eye = rows.find((r) => r.eye === true);
+    if (!eye) continue;
+    const high = rows.filter((r) => r.shelfIndex < eye.shelfIndex);
+    const receivers = rows.filter((r) => r.shelfIndex >= eye.shelfIndex
+      && (r.surface == null || RECEIVING_SURFACES.has(r.surface)));
+    if (!high.length || !receivers.length) continue;
+
+    for (const row of high) {
+      if (!Array.isArray(row.items)) continue;
+      const kept = [];
+      for (const item of row.items) {
+        const kind = overheadKind(item);
+        const hazard = (item.flags || []).some((f) => HAZARD_ITEM_FLAGS.includes(f));
+        if (!kind || (hazard && youngKids)) { kept.push(item); continue; }
+        /* With a child in the house a row marked kid-safe never takes glass
+           (the prompt says so), so it is passed over when there is another. */
+        const allowed = youngKids
+          ? (receivers.filter((r) => !(r.safety && r.safety.flag === 'kid-safe')).length
+            ? receivers.filter((r) => !(r.safety && r.safety.flag === 'kid-safe'))
+            : receivers)
+          : receivers;
+        let target;
+        if (kind === 'heavy' || youngKids) {
+          target = allowed[allowed.length - 1];
+          if (youngKids) {
+            const atWaist = allowed.filter((r) => {
+              const h = rowHeightIn(plan, r);
+              return h !== null && h <= WAIST_IN;
+            });
+            if (atWaist.length) target = atWaist[atWaist.length - 1];
+          }
+        } else {
+          target = allowed[0];
+        }
+        if (!Array.isArray(target.items)) target.items = [];
+        target.items.push(item);
+        notes.push({ name: item.name, from: row, to: target });
+      }
+      if (kept.length === row.items.length) continue;
+      row.items = kept;
+
+      /* The source row's zone loses the parts that named what left, as in
+         dropItemsMovedOff, keeping at least one; the receiving row's zone
+         gains them, since every zone part names something on its row. */
+      const movedHere = notes.filter((n) => n.from === row);
+      const zoneParts = String(row.zone || '').split(' · ');
+      const movesPart = (p) => movedHere.some((n) => samePhrase(thingKey(p), thingKey(n.name)));
+      const stays = zoneParts.filter((p) => !movesPart(p));
+      if (stays.length && stays.length < zoneParts.length) {
+        for (const p of zoneParts.filter(movesPart)) {
+          const to = movedHere.find((n) => samePhrase(thingKey(p), thingKey(n.name))).to;
+          const has = String(to.zone || '').split(' · ');
+          if (!has.some((q) => q.toLowerCase() === p.toLowerCase())) to.zone = [...has.filter(Boolean), p].join(' · ');
+        }
+        row.zone = stays.join(' · ');
+      }
+    }
+  }
+  if (!notes.length) return;
+
+  /* A step that worked on the item's old row now also names its new one, so
+     the report prints both places under it. */
+  for (const n of notes) {
+    const key = thingKey(n.name);
+    for (const step of plan.steps || []) {
+      if (!Array.isArray(step.rows) || !step.rows.includes(n.from.shelfIndex)) continue;
+      if (step.rows.includes(n.to.shelfIndex) || step.rows.length >= STEP_ROWS_MAX) continue;
+      const task = thingKey(step.task);
+      if (key.split(' ').some((w) => w.length >= 3 && !STEP_FILLER.has(w) && ` ${task} `.includes(` ${w} `))) step.rows.push(n.to.shelfIndex);
+    }
+  }
+
+  const byTarget = new Map();
+  for (const n of notes) {
+    if (!byTarget.has(n.to)) byTarget.set(n.to, []);
+    byTarget.get(n.to).push(n.name);
+  }
+  const lines = [...byTarget].map(([to, names]) => {
+    const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+    return `${list} moved down to the ${lowerFirst(String(to.level || 'lower shelf'))}, so nothing heavy or breakable sits overhead.`;
+  });
+  /* First, because the client shows at most six notes and this one says the
+     plan was changed. */
+  plan.safetyNotes = [...lines, ...(Array.isArray(plan.safetyNotes) ? plan.safetyNotes : [])];
+}
+
 /* One line of counts per accepted plan, for the function log: whether the
    answers reached the plan. Counts only, never a name, a goal or an item.
    Watched after deploy the way validation_failed is. */
@@ -844,13 +1079,17 @@ export function validatePlan(raw, context = {}) {
   if (!structural.success) {
     return { ok: false, value: null, errors: issuesToStrings(structural.error) };
   }
-  // Order matters: the fracs are regenerated to match the corrected count,
-  // and the optional row references are checked against that count.
+  // Order matters: the floor rows are merged before the count is aligned to
+  // the map, the fracs are regenerated to match the corrected count, the
+  // optional row references are checked against that count, and items are
+  // moved down only once row heights and step rows are settled.
+  mergeFloorRows(structural.data);
   alignShelfCount(structural.data);
   normalizeShelfYFracs(structural.data.geometry);
   placeSpottedHazards(structural.data, context);
   repairOptionalFields(structural.data, context);
   dropItemsMovedOff(structural.data);
+  lowerHeavyOverhead(structural.data, context);
   trimClosetShelfNeeds(structural.data, context);
   const errors = checkInvariants(structural.data, context);
   if (errors.length) {

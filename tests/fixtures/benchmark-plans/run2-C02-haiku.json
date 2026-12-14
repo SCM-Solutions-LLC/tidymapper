@@ -1,0 +1,341 @@
+{
+ "source": "model-benchmark run2 C02 claude-haiku-5-5 (PR 288 harness, 2026-12-14)",
+ "servedModel": "claude-haiku-5-5",
+ "context": {
+  "spaceType": "pantry",
+  "room": "kitchen",
+  "setup": {
+   "id": "reachin",
+   "label": "Reach-in",
+   "archetype": "shelves",
+   "touched": true
+  },
+  "goal": null,
+  "goals": [],
+  "styles": [],
+  "shopping": "Use what I have",
+  "shoppingTouched": false,
+  "detected": [],
+  "categories": [],
+  "categoriesTouched": false,
+  "categoriesOffered": [
+   "Dry goods & grains",
+   "Canned goods",
+   "Snacks",
+   "Breakfast",
+   "Baking",
+   "Drinks",
+   "Spices & oils",
+   "Appliances",
+   "Bulk & overflow"
+  ],
+  "prefs": [],
+  "budget": null,
+  "effort": "Weekend reset",
+  "effortTouched": false,
+  "toggles": {},
+  "dims": null,
+  "dimsMeasured": false,
+  "metric": false,
+  "household": {
+   "adults": 2,
+   "kids": {
+    "present": false,
+    "count": 0,
+    "ages": [],
+    "ageYears": null
+   },
+   "pets": {
+    "present": false,
+    "count": 0,
+    "types": []
+   },
+   "mobility": [],
+   "notes": ""
+  }
+ },
+ "validation": {
+  "ok": true
+ },
+ "rawPlan": {
+  "spaceType": "Pantry",
+  "summary": "A reach-in pantry that is mostly tidy, with a few mixed zones to fix.",
+  "categories": [
+   "Dry goods & grains",
+   "Canned goods",
+   "Snacks",
+   "Drinks",
+   "Spices & oils",
+   "Bulk & overflow"
+  ],
+  "problems": [
+   "Dry goods and snacks share one shelf",
+   "Snack packets loose in a bin",
+   "Produce and bulk bags mixed on the floor"
+  ],
+  "opportunities": [
+   "Group pastas and grains in clear jars",
+   "Stack cans by color on the riser",
+   "Move bulk items to the lowest shelf"
+  ],
+  "map": [
+   {
+    "level": "Top shelf: overflow",
+    "icon": "up",
+    "zone": "Bulk & overflow \u00b7 Paper goods",
+    "why": "Rarely used bulk packs fit high and out of the way.",
+    "eye": false,
+    "shelfIndex": 0,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Bulk pasta bags",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Spare containers",
+      "size": "s",
+      "flags": []
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "shelf"
+   },
+   {
+    "level": "Upper shelf: baskets",
+    "icon": "eye",
+    "zone": "Dry goods & grains \u00b7 Breakfast items",
+    "why": "Baskets keep grab items together and easy to pull down.",
+    "eye": true,
+    "shelfIndex": 1,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Paper towel rolls",
+      "size": "l",
+      "flags": []
+     },
+     {
+      "name": "Cereal boxes",
+      "size": "m",
+      "flags": []
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "shelf"
+   },
+   {
+    "level": "Middle shelf: jars",
+    "icon": "middle",
+    "zone": "Dry goods & grains \u00b7 Baking",
+    "why": "Clear jars show contents and keep grains sealed.",
+    "eye": false,
+    "shelfIndex": 2,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Lentils jar",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Pasta jar",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Dried fruit jar",
+      "size": "m",
+      "flags": []
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "shelf"
+   },
+   {
+    "level": "Lower shelf: cans",
+    "icon": "down",
+    "zone": "Canned goods \u00b7 Drinks",
+    "why": "Cans on a riser are easy to scan and rotate.",
+    "eye": false,
+    "shelfIndex": 3,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Canned goods",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Oil bottles",
+      "size": "m",
+      "flags": [
+       "fragile"
+      ]
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "shelf"
+   },
+   {
+    "level": "Floor: bulk bins",
+    "icon": "down",
+    "zone": "Bulk & overflow \u00b7 Drinks",
+    "why": "Heavy bulk and bottled drinks belong low and stable.",
+    "eye": false,
+    "shelfIndex": 4,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Rice bin",
+      "size": "l",
+      "flags": [
+       "heavy"
+      ]
+     },
+     {
+      "name": "Onion and potato basket",
+      "size": "l",
+      "flags": [
+       "heavy"
+      ]
+     },
+     {
+      "name": "Sparkling water",
+      "size": "l",
+      "flags": [
+       "heavy"
+      ]
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "floor"
+   }
+  ],
+  "layout": null,
+  "geometry": {
+   "unit": "in",
+   "width": 36,
+   "height": 84,
+   "depth": 16,
+   "shelfCount": 5,
+   "shelfYFracs": [
+    0,
+    0.2,
+    0.4,
+    0.6,
+    0.8
+   ],
+   "estimated": true
+  },
+  "safetyNotes": [
+   "Keep heavy bulk bins low so they can be slid out safely."
+  ],
+  "productNeeds": [
+   {
+    "type": "turntable",
+    "qty": 1,
+    "purpose": "Spin oils and spices into view",
+    "targetZone": "Top shelf: overflow",
+    "maxDims": null,
+    "priority": "nice"
+   },
+   {
+    "type": "clear-bin",
+    "qty": 2,
+    "purpose": "Corral loose snack packets",
+    "targetZone": "Lower shelf: cans",
+    "maxDims": null,
+    "priority": "high"
+   }
+  ],
+  "existingLede": "Your pantry is in decent shape. A few zones just need separating.",
+  "existing": [
+   {
+    "icon": "up",
+    "title": "Baskets up top",
+    "detail": "Good for grouping paper and breakfast items."
+   },
+   {
+    "icon": "middle",
+    "title": "Jars in the middle",
+    "detail": "Grains are easy to see and reach."
+   }
+  ],
+  "dontBuy": "Skip new racks until you have sorted what you own.",
+  "steps": [
+   {
+    "task": "Separate snacks from dry goods",
+    "time": "10 min",
+    "why": "Mixed snacks make it hard to find grains.",
+    "rows": [
+     1,
+     3
+    ],
+    "goal": null
+   },
+   {
+    "task": "Group cans together by type",
+    "time": "10 min",
+    "why": "Grouping makes stock easy to scan.",
+    "rows": [
+     3
+    ],
+    "goal": null
+   },
+   {
+    "task": "Move bulk bags to the top shelf",
+    "time": "5 min",
+    "why": "Rarely used items should stay out of the way.",
+    "rows": [
+     0
+    ],
+    "goal": null
+   },
+   {
+    "task": "Put heavy bins on the floor",
+    "time": "5 min",
+    "why": "Heavy items are safer and easier to slide out low.",
+    "rows": [
+     4
+    ],
+    "goal": null
+   },
+   {
+    "task": "Corral snack packets in a clear bin",
+    "time": "10 min",
+    "why": "A bin keeps loose packets from spilling across shelves.",
+    "rows": [
+     1
+    ],
+    "goal": null
+   }
+  ],
+  "seenLayout": "shelves",
+  "seenSetup": null,
+  "spotted": [],
+  "time": "30-60 min",
+  "cost": "$0 / $15-30"
+ }
+}

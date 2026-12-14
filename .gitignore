@@ -7,3 +7,4 @@ _site/
 .claude/launch.json
 .impeccable/questions/
 qa-results/
+bench-results/

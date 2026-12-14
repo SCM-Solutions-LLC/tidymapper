@@ -140,7 +140,11 @@ Layout & geometry rules — handle ANY space configuration:
 - Closets with rods: a hanging rod is its own level (e.g. "Hanging rod: long items"); shelves above or below it get their own rows.
 - Mixed spaces (shelves + drawers + floor + hooks + door racks): include every distinct storage surface as its own level, ordered top to bottom.
 - Multiple freestanding units side by side: treat them as one combined run, left to right, and prefix levels with the unit ("Unit 2: middle shelf").
+- The floor is ONE level. Everything that sits on the floor of a single unit goes in one map row with surface "floor", the last row, even when it spans several spots; name the spots in its zone ("Rice · Produce · Drinks"), never as separate rows. Its shelfYFrac is 1.
 - HARD LIMIT: the map must never exceed 12 rows, and geometry.shelfCount must equal the number of map rows, so it must never exceed 12 either. This is a schema limit, not a preference: a plan with more than 12 rows is rejected outright and the user sees nothing. Walk-in pantries and closets counted wall by wall are the usual way to blow past it, so count your rows before answering. If the space has more than 12 distinct levels, consolidate the least-used surfaces into shared rows (one "Bulk storage" row, or one row per wall instead of one per shelf) until the map is 12 rows or fewer. Aim for 10 or fewer so the plan stays actionable.
+
+Placement rule for every household, with or without children:
+- Heavy items, and glass bottles, jars or jugs, never sit on a row above the eye-level row: put them at or below it, the heaviest lowest. A jar that slips from overhead breaks on whoever is reaching for it.
 
 Hard safety rules (apply whenever the household context says kids are present):
 - Chemical or sharp items must NEVER be placed below 48 inches when kids ages 0-9 are present, unless that zone is flagged "lock-or-latch". The household gives ages both as words and as household.kids.ageYears {min,max} in years, so use the numbers for this rule rather than interpreting the words.

@@ -1,0 +1,326 @@
+{
+ "source": "model-benchmark run2 C03 claude-haiku-5-5 (PR 288 harness, 2026-12-14)",
+ "servedModel": "claude-haiku-5-5",
+ "context": {
+  "spaceType": "pantry",
+  "room": "kitchen",
+  "setup": {
+   "id": "reachin",
+   "label": "Reach-in",
+   "archetype": "shelves",
+   "touched": true
+  },
+  "goal": null,
+  "goals": [],
+  "styles": [],
+  "shopping": "Use what I have",
+  "shoppingTouched": false,
+  "detected": [],
+  "categories": [],
+  "categoriesTouched": false,
+  "categoriesOffered": [
+   "Dry goods & grains",
+   "Canned goods",
+   "Snacks",
+   "Breakfast",
+   "Baking",
+   "Drinks",
+   "Spices & oils",
+   "Appliances",
+   "Bulk & overflow"
+  ],
+  "prefs": [],
+  "budget": null,
+  "effort": "Weekend reset",
+  "effortTouched": false,
+  "toggles": {},
+  "dims": null,
+  "dimsMeasured": false,
+  "metric": false,
+  "household": {
+   "adults": 2,
+   "kids": {
+    "present": false,
+    "count": 0,
+    "ages": [],
+    "ageYears": null
+   },
+   "pets": {
+    "present": false,
+    "count": 0,
+    "types": []
+   },
+   "mobility": [],
+   "notes": ""
+  }
+ },
+ "validation": {
+  "ok": true
+ },
+ "rawPlan": {
+  "spaceType": "Pantry",
+  "summary": "A reach-in pantry with food scattered across two shelves and loose produce on the floor.",
+  "categories": [
+   "Dry goods & grains",
+   "Canned goods",
+   "Snacks",
+   "Breakfast",
+   "Baking",
+   "Drinks",
+   "Spices & oils",
+   "Appliances",
+   "Bulk & overflow"
+  ],
+  "problems": [
+   "Containers stacked with no clear lids",
+   "Produce bags sitting loose on the floor",
+   "Bulk grains on the floor in bags",
+   "Mixed sizes crowd the top shelf"
+  ],
+  "opportunities": [
+   "Group containers by food type",
+   "Move bulk and produce into bins",
+   "Use the top shelf for overflow",
+   "Keep daily items at eye level"
+  ],
+  "map": [
+   {
+    "level": "Top shelf",
+    "icon": "up",
+    "zone": "Overflow \u00b7 Spare containers",
+    "why": "Rarely used items fit well up high.",
+    "eye": false,
+    "shelfIndex": 0,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Colander",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Spare containers",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Bagged items",
+      "size": "s",
+      "flags": []
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "shelf"
+   },
+   {
+    "level": "Middle shelf",
+    "icon": "eye",
+    "zone": "Dry goods \u00b7 Breakfast items",
+    "why": "Everyday dry goods are easy to grab here.",
+    "eye": true,
+    "shelfIndex": 1,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Cereal containers",
+      "size": "l",
+      "flags": []
+     },
+     {
+      "name": "Oats container",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Pasta container",
+      "size": "m",
+      "flags": []
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "shelf"
+   },
+   {
+    "level": "Lower shelf",
+    "icon": "down",
+    "zone": "Bulk items \u00b7 Overflow",
+    "why": "Heavier bulk bags are safer low down.",
+    "eye": false,
+    "shelfIndex": 2,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Rice bag",
+      "size": "l",
+      "flags": [
+       "heavy"
+      ]
+     },
+     {
+      "name": "Potatoes",
+      "size": "m",
+      "flags": [
+       "heavy"
+      ]
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "shelf"
+   },
+   {
+    "level": "Floor",
+    "icon": "down",
+    "zone": "Produce \u00b7 Bulk storage",
+    "why": "Produce keeps best in a ventilated bin.",
+    "eye": false,
+    "shelfIndex": 3,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Onions",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Apples",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Oranges",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Bananas",
+      "size": "s",
+      "flags": []
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "floor"
+   }
+  ],
+  "layout": {
+   "type": "shelves",
+   "sections": []
+  },
+  "geometry": {
+   "unit": "in",
+   "width": 36,
+   "height": 72,
+   "depth": 16,
+   "shelfCount": 4,
+   "shelfYFracs": [
+    0,
+    0.25,
+    0.5,
+    0.85
+   ],
+   "estimated": true
+  },
+  "safetyNotes": [
+   "No children or pets in the household, so no placement limits apply."
+  ],
+  "productNeeds": [
+   {
+    "type": "clear-bin",
+    "qty": 3,
+    "purpose": "Hold loose produce and bulk bags",
+    "targetZone": "Floor",
+    "maxDims": {
+     "w_in": 14,
+     "h_in": 10,
+     "d_in": 14
+    },
+    "priority": "high"
+   },
+   {
+    "type": "airtight-container",
+    "qty": 4,
+    "purpose": "Keep grains and cereal fresh",
+    "targetZone": "Middle shelf",
+    "maxDims": null,
+    "priority": "nice"
+   }
+  ],
+  "existingLede": "Your pantry has a good mix of food, but it needs grouping and a few bins.",
+  "existing": [
+   {
+    "icon": "up",
+    "title": "Top shelf",
+    "detail": "Mixed spare items sit here."
+   },
+   {
+    "icon": "eye",
+    "title": "Middle shelf",
+    "detail": "Dry goods and cereal containers."
+   },
+   {
+    "icon": "down",
+    "title": "Lower shelf and floor",
+    "detail": "Bulk bags and produce."
+   }
+  ],
+  "dontBuy": "Skip new shelving; the space already works.",
+  "steps": [
+   {
+    "task": "Group containers by food type",
+    "time": "15 min",
+    "why": "Matching items together makes them easy to find.",
+    "rows": [
+     1
+    ],
+    "goal": null
+   },
+   {
+    "task": "Move produce into a clear bin",
+    "time": "10 min",
+    "why": "A bin keeps loose produce off the floor.",
+    "rows": [
+     3
+    ],
+    "goal": null
+   },
+   {
+    "task": "Put bulk bags on the lower shelf",
+    "time": "5 min",
+    "why": "Heavy bags are easier to lift from low down.",
+    "rows": [
+     2
+    ],
+    "goal": null
+   },
+   {
+    "task": "Stack spare items on the top shelf",
+    "time": "10 min",
+    "why": "Rarely used items don't need eye-level space.",
+    "rows": [
+     0
+    ],
+    "goal": null
+   }
+  ],
+  "seenLayout": "shelves",
+  "seenSetup": null,
+  "spotted": [],
+  "time": "45-60 min",
+  "cost": "$0 / $20-40"
+ }
+}

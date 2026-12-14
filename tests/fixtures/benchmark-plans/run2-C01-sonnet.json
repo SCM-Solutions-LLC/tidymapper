@@ -1,0 +1,460 @@
+{
+ "source": "model-benchmark run2 C01 claude-sonnet-5-5 (PR 288 harness, 2026-12-14)",
+ "servedModel": "claude-sonnet-5-5",
+ "context": {
+  "spaceType": "pantry",
+  "room": "kitchen",
+  "setup": {
+   "id": "reachin",
+   "label": "Reach-in",
+   "archetype": "shelves",
+   "touched": true
+  },
+  "goal": null,
+  "goals": [],
+  "styles": [],
+  "shopping": "Use what I have",
+  "shoppingTouched": false,
+  "detected": [],
+  "categories": [],
+  "categoriesTouched": false,
+  "categoriesOffered": [
+   "Dry goods & grains",
+   "Canned goods",
+   "Snacks",
+   "Breakfast",
+   "Baking",
+   "Drinks",
+   "Spices & oils",
+   "Appliances",
+   "Bulk & overflow"
+  ],
+  "prefs": [],
+  "budget": null,
+  "effort": "Weekend reset",
+  "effortTouched": false,
+  "toggles": {},
+  "dims": null,
+  "dimsMeasured": false,
+  "metric": false,
+  "household": {
+   "adults": 2,
+   "kids": {
+    "present": false,
+    "count": 0,
+    "ages": [],
+    "ageYears": null
+   },
+   "pets": {
+    "present": false,
+    "count": 0,
+    "types": []
+   },
+   "mobility": [],
+   "notes": ""
+  }
+ },
+ "validation": {
+  "ok": true
+ },
+ "rawPlan": {
+  "spaceType": "Pantry",
+  "summary": "A tall reach-in pantry with mixed food, paper goods and produce scattered across every shelf.",
+  "categories": [
+   "Paper goods",
+   "Snacks",
+   "Pasta & dry goods",
+   "Breakfast cereal",
+   "Oils & bottles",
+   "Canned goods",
+   "Food containers",
+   "Rice & potatoes",
+   "Fruit & drinks"
+  ],
+  "problems": [
+   "Open bags and spilling cereal boxes",
+   "Paper goods mixed in with food",
+   "Loose bagged produce on the floor",
+   "Containers stacked without a clear system"
+  ],
+  "opportunities": [
+   "Decant open bags into clear containers",
+   "Give paper goods their own shelf",
+   "Use a bin for produce",
+   "Group cans together by type"
+  ],
+  "map": [
+   {
+    "level": "Top shelf",
+    "icon": "up",
+    "zone": "Paper plates \u00b7 Cups \u00b7 Light snacks",
+    "why": "Light, rarely needed items are fine up high.",
+    "eye": false,
+    "shelfIndex": 0,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Paper plates",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Red cups",
+      "size": "s",
+      "flags": []
+     },
+     {
+      "name": "Pasta bag",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Chip bags",
+      "size": "m",
+      "flags": []
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "shelf"
+   },
+   {
+    "level": "Shelf 2",
+    "icon": "eye",
+    "zone": "Cereal \u00b7 Breakfast boxes \u00b7 Paper towels",
+    "why": "Easy to see and grab for daily breakfast.",
+    "eye": true,
+    "shelfIndex": 1,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Paper towel rolls",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Cereal boxes",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Bagged snacks",
+      "size": "s",
+      "flags": []
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "shelf"
+   },
+   {
+    "level": "Shelf 3",
+    "icon": "middle",
+    "zone": "Oils \u00b7 Canned goods \u00b7 Chips and pretzels",
+    "why": "Heavy cans and bottles sit at a comfortable middle height.",
+    "eye": false,
+    "shelfIndex": 2,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Oil and vinegar bottles",
+      "size": "m",
+      "flags": [
+       "fragile"
+      ]
+     },
+     {
+      "name": "Canned goods",
+      "size": "s",
+      "flags": [
+       "heavy"
+      ]
+     },
+     {
+      "name": "Chip bag",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Pretzel bag",
+      "size": "s",
+      "flags": []
+     },
+     {
+      "name": "Flour bag",
+      "size": "s",
+      "flags": []
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "shelf"
+   },
+   {
+    "level": "Shelf 4",
+    "icon": "middle",
+    "zone": "Food containers \u00b7 Colander \u00b7 Dry goods",
+    "why": "Containers and bakeware stay together near the work area.",
+    "eye": false,
+    "shelfIndex": 3,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Plastic food containers",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Colander",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Rice bag",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Cereal in containers",
+      "size": "s",
+      "flags": []
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "shelf"
+   },
+   {
+    "level": "Floor level",
+    "icon": "down",
+    "zone": "Rice \u00b7 Potatoes \u00b7 Onions \u00b7 Fruit \u00b7 Bottled drinks",
+    "why": "Heavy bulk and produce are best low and cool.",
+    "eye": false,
+    "shelfIndex": 4,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Rice bag",
+      "size": "l",
+      "flags": [
+       "heavy"
+      ]
+     },
+     {
+      "name": "Potatoes",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Onions in paper bag",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Apples",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Oranges",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Bananas",
+      "size": "s",
+      "flags": []
+     },
+     {
+      "name": "Bottled drinks box",
+      "size": "m",
+      "flags": [
+       "heavy"
+      ]
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "floor"
+   }
+  ],
+  "layout": {
+   "type": "shelves",
+   "sections": [
+    {
+     "id": "main",
+     "label": "Pantry shelves",
+     "place": "back",
+     "rows": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ]
+    }
+   ]
+  },
+  "geometry": {
+   "unit": "in",
+   "width": 36,
+   "height": 84,
+   "depth": 16,
+   "shelfCount": 5,
+   "shelfYFracs": [
+    0.05,
+    0.28,
+    0.5,
+    0.7,
+    0.88
+   ],
+   "estimated": true
+  },
+  "safetyNotes": [
+   "Keep heavy items like cans and the rice bag on lower shelves.",
+   "Keep glass bottles away from the shelf edge so they do not get knocked off."
+  ],
+  "productNeeds": [
+   {
+    "type": "airtight-container",
+    "qty": 4,
+    "purpose": "Hold open pasta, chips and pretzels",
+    "targetZone": "Shelf 3",
+    "maxDims": null,
+    "priority": "nice"
+   },
+   {
+    "type": "label-set",
+    "qty": 1,
+    "purpose": "Label shelf zones and containers",
+    "targetZone": "Shelf 4",
+    "maxDims": null,
+    "priority": "nice"
+   }
+  ],
+  "existingLede": "You already own a lot of useful storage. Start with what is here.",
+  "existing": [
+   {
+    "icon": "box",
+    "title": "Plastic containers",
+    "detail": "Use the ones on shelf 4 for open bags of cereal, pasta and snacks."
+   },
+   {
+    "icon": "bag",
+    "title": "Produce bags and baskets",
+    "detail": "Sort potatoes, onions and fruit into separate bags or one low bin."
+   },
+   {
+    "icon": "box",
+    "title": "Cardboard box",
+    "detail": "Keep the drinks box as a bin for bottles on the floor."
+   }
+  ],
+  "dontBuy": "Skip new shelving or fancy bins until you have used the containers and bags you already own.",
+  "steps": [
+   {
+    "task": "Empty every shelf onto the counter",
+    "time": "15 min",
+    "why": "You can see everything and toss expired items.",
+    "rows": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "goal": null
+   },
+   {
+    "task": "Toss stale and expired food",
+    "time": "10 min",
+    "why": "Frees space and avoids clutter.",
+    "rows": [
+     1,
+     2
+    ],
+    "goal": null
+   },
+   {
+    "task": "Move paper goods to the top shelf",
+    "time": "10 min",
+    "why": "Keeps non-food items separate from food.",
+    "rows": [
+     0,
+     1
+    ],
+    "goal": null
+   },
+   {
+    "task": "Pour open cereal and snacks into containers",
+    "time": "20 min",
+    "why": "Stops spills and keeps food fresh.",
+    "rows": [
+     1,
+     2,
+     3
+    ],
+    "goal": null
+   },
+   {
+    "task": "Group canned goods by type",
+    "time": "10 min",
+    "why": "Makes it quick to find what you need.",
+    "rows": [
+     2
+    ],
+    "goal": null
+   },
+   {
+    "task": "Line up oils and bottles together",
+    "time": "5 min",
+    "why": "Keeps them from tipping over.",
+    "rows": [
+     2
+    ],
+    "goal": null
+   },
+   {
+    "task": "Sort potatoes, onions and fruit into bins",
+    "time": "10 min",
+    "why": "Keeps produce tidy and easy to check.",
+    "rows": [
+     4
+    ],
+    "goal": null
+   },
+   {
+    "task": "Label shelf zones and wipe shelves",
+    "time": "15 min",
+    "why": "Helps everyone put things back in the right place.",
+    "rows": [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    "goal": null
+   }
+  ],
+  "seenLayout": "shelves",
+  "seenSetup": null,
+  "spotted": [],
+  "time": "90-120 min",
+  "cost": "$0 / $20-40"
+ }
+}
