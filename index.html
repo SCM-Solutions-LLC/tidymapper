@@ -47,6 +47,17 @@
   "publisher": { "@type": "Organization", "name": "SCM Solutions LLC", "url": "https://scmsolutions.org/" }
 }
 </script>
+<!-- Site name for search engines. The alternate spelling is there because a
+     search for the one-word name was being corrected to a different brand. -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "name": "TidyMapper",
+  "alternateName": ["Tidy Mapper", "tidymapper.com"],
+  "url": "https://tidymapper.com/"
+}
+</script>
 <!-- Early-click guard. The header and landing buttons are plain HTML, so they
      can be seen and clicked before js/main.js and its module graph have run,
      and each one calls a global that main.js has not defined yet: on a cold

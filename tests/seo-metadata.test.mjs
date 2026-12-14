@@ -90,8 +90,10 @@ test('the landing title fits a search result and the share cards repeat it', () 
 test('the landing page describes itself in JSON-LD that matches the page', () => {
   const src = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const blocks = [...src.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
-  assert.equal(blocks.length, 1, 'expected one JSON-LD block');
-  const ld = JSON.parse(blocks[0][1]);
+  assert.equal(blocks.length, 2, 'expected the app block and the site-name block');
+  const all = blocks.map(b => JSON.parse(b[1]));
+  const ld = all.find(b => b['@type'] === 'WebApplication');
+  assert.ok(ld, 'no WebApplication block');
   assert.equal(ld['@context'], 'https://schema.org');
   assert.equal(ld['@type'], 'WebApplication');
   assert.equal(ld.name, 'TidyMapper');
@@ -104,6 +106,19 @@ test('the landing page describes itself in JSON-LD that matches the page', () =>
     assert.match(terms, /TidyMapper is free/, 'the JSON-LD says free; terms.html no longer does');
   }
   assert.equal(ld.aggregateRating, undefined, 'there are no ratings to report');
+});
+
+/* Google reads the site name from a WebSite block on the home page. The
+   two-word spelling is listed because a search for "tidymapper" was being
+   corrected to another brand while "tidy mapper" found the site. */
+test('the landing page names the site, with the two-word spelling as an alternate', () => {
+  const src = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const site = [...src.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
+    .map(b => JSON.parse(b[1])).find(b => b['@type'] === 'WebSite');
+  assert.ok(site, 'no WebSite block');
+  assert.equal(site.name, /<meta property="og:site_name" content="([^"]+)"/.exec(src)[1]);
+  assert.equal(site.url, /<link rel="canonical" href="([^"]+)"/.exec(src)[1]);
+  assert.ok(site.alternateName.includes('Tidy Mapper'));
 });
 
 /* PNG width, height and colour type from the IHDR chunk, which always comes
