@@ -421,7 +421,7 @@ export async function buildProducts(){
     const b = e.target.closest('[data-plan-area]'); if(!b) return;
     if(!confirmAreaChange(areaFor(b.dataset.planArea).label)) return;
     setArea(b.dataset.planRoom, b.dataset.planArea);
-    go('setup');
+    go('capture');
   });
   wireMagnifier(groups);
   wireZoom();

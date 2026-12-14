@@ -96,13 +96,13 @@ async function buildAPlan(page, { room = 'Bedroom', area = 'Closet' } = {}) {
 // wizard from "Edit answers" without starting a new page.
 async function walkWizardFromSpaceStep(page, { area }) {
   await page.locator('#space-cards .room-card', { hasText: area }).first().click();
-  await page.locator('#flow-next').click();
+  await page.locator('#flow-next').click();              // space
+  await page.locator('#flow-next').click();              // capture (no photos)
   await page.locator('#flow-next').click();              // setup
   await page.fill('#m-num-w', '4');
   await page.fill('#m-num-h', '7');
   await page.fill('#m-num-d', '2');
   await page.locator('#flow-next').click();              // measure
-  await page.locator('#flow-next').click();              // capture (no photos)
   await page.locator('#flow-next').click();              // household
   await page.locator('#flow-next').click();              // contents
   await page.locator('#goal-list .wz-goal').first().click();

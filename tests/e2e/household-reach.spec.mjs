@@ -17,13 +17,13 @@ async function driveToHousehold(page) {
   await page.goto('/index.html');
   await page.locator('#screen-landing .btn-primary').first().click();
   await page.locator('#space-cards .room-card', { hasText: 'Pantry' }).first().click();
-  await page.locator('#flow-next').click();
-  await page.locator('#flow-next').click();          // setup
+  await page.locator('#flow-next').click();          // space → capture
+  await page.locator('#flow-next').click();          // capture → setup
+  await page.locator('#flow-next').click();          // setup → measure
   await page.fill('#m-num-w', '3');
   await page.fill('#m-num-h', '6');
   await page.fill('#m-num-d', '1.33');
-  await page.locator('#flow-next').click();          // measure
-  await page.locator('#flow-next').click();          // capture → household
+  await page.locator('#flow-next').click();          // measure → household
   await expect(page.locator('#screen-household')).toHaveClass(/active/);
 }
 

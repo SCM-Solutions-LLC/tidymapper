@@ -36,6 +36,7 @@ const next = (page) => page.locator('#flow-next').click();
    nothing: the DOM at step N is the same either way. */
 const WIZARD_STEPS = [
   ['space', async (page) => page.locator('#space-cards .room-card', { hasText: 'Pantry' }).first().click()],
+  ['capture', null],
   ['setup', async (page) => expect(page.locator('#setup-cards .wz-setup.sel')).toHaveCount(1)],
   ['measure', async (page) => {
     await page.fill('#m-num-w', '3');
@@ -43,7 +44,6 @@ const WIZARD_STEPS = [
     await page.fill('#m-num-d', '1.33');
     await page.locator('#m-num-d').blur();
   }],
-  ['capture', null],
   ['household', async (page) => {
     await page.locator('.wz-count', { hasText: 'Kids' }).locator('.wc-btn[data-d="1"]').click();
     await page.locator('#mobility-chips .chip').first().click();

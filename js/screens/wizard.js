@@ -1,8 +1,12 @@
 /* ============================================================
    Wizard screens — the design-contract flow, eleven steps since 2026-09-03.
 
-   space → setup → measurements → photos → household →
+   space → photos → setup → measurements → household →
    contents → goals → style → effort → shopping → review
+
+   Photos moved up to second on 2026-12-12: the quick photo read
+   (js/photoScan.js) pre-fills the setup card, the size and the contents, so
+   it has to happen before those questions are asked.
 
    The design's first two steps (room, then a spot in it) are one screen
    now: every space, grouped under its room the way the homepage
@@ -28,11 +32,12 @@ import { escapeHtml } from '../ui.js';
 import { updateGate } from '../router.js';
 import { renderPhotoTiles } from './capture.js';
 import { planIsSample } from '../planProvenance.js';
+import { containerLabel } from '../../supabase/functions/_shared/scanSchema.js';
 
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-11"/></svg>';
 
 /* Step order — the single source for numbering, progress, and context. */
-export const WIZARD_STEPS = ['space','setup','measure','capture','household','contents','goals','style','effort','shopping','review'];
+export const WIZARD_STEPS = ['space','capture','setup','measure','household','contents','goals','style','effort','shopping','review'];
 export function stepNumFor(id){ return WIZARD_STEPS.indexOf(id) + 1; }
 
 /* ---------- selection state transitions ---------- */
@@ -66,6 +71,10 @@ export function setArea(roomId, spaceId, { chosen = true } = {}){
   state.goal = null;
   state.styles = [];
   state.detected = [];
+  state.scan = null;
+  state.owned = [];
+  state.ownedTouched = false;
+  state.dimsFromScan = false;
   recomputePrefs();
 }
 
@@ -116,6 +125,38 @@ function applySetupDims(setupId){
   syncDims(false);
 }
 
+/* The quick photo read lands (js/photoScan.js). Each answer it can fill is
+   filled only while the user has not given it: a setup card they picked, a
+   size they typed, a contents list they edited and an organizer list they
+   changed all stay theirs. The setup it picks stays a preselection
+   (setupTouched false), so the analysis is not pinned to our guess. The size
+   stays unmeasured, so it travels as an estimate (analysisContextForPhotos). */
+const quarter = (ft) => Math.round(ft * 4) / 4;
+export function applyScanAnswers(scan){
+  if(!scan) return;
+  state.scan = scan;
+  if(scan.seenSetup && !state.setupTouched && scan.seenSetup !== state.setup){
+    const st = (SETUP_TYPES[state.space] || []).find(t => t.id === scan.seenSetup);
+    if(st){
+      state.setup = st.id;
+      state.setupLabel = st.label;
+      if(!dimsMeasured(state.dims, state.setup)) applySetupDims(st.id);
+    }
+  }
+  if(!dimsMeasured(state.dims, state.setup)){
+    if(scan.size){
+      const clamp = (k, v) => { const f = MEASURE_FIELDS.find(m => m.k === k); return Math.min(f.max, Math.max(f.min, quarter(v / 12))); };
+      state.dimsFt = { w: clamp('w', scan.size.w_in), h: clamp('h', scan.size.h_in), d: clamp('d', scan.size.d_in) };
+      state.dimsFromScan = true;
+    }
+    syncDims(false);
+    if(scan.shelfCount && state.dims) state.dims.shelves = scan.shelfCount;
+  }
+  if(!state.catsTouched && scan.categories.length) state.cats = scan.categories.slice();
+  state.detected = scan.items.map(i => i.name);
+  if(!state.ownedTouched) state.owned = scan.containers.map(c => ({ type: c.type, count: c.count }));
+}
+
 /* dims are stored in inches (the plan/3D contract); dimsFt drives the UI. */
 export function dimsFtNums(){
   const dd = SETUP_DIMS[state.setup] || { w: 3, h: 6.5, d: 1.5 };
@@ -143,6 +184,7 @@ function syncDims(measured){
     shelves: (state.dims && state.dims.shelves) || null,
     measured: typeof measured === 'boolean' ? measured : was,
   };
+  if(measured === true) state.dimsFromScan = false;
 }
 
 /* Styles + shopping answers feed the deterministic personalization layer
@@ -365,10 +407,28 @@ function renderSetup(){
       <span class="ws-img card-visual">${cardArt(t)}</span>
       <span class="ws-ttl">${t.label}</span>
       <span class="ws-sub">${t.desc}</span>`;
-    b.onclick = () => { setSetup(t.id); markSelected(wrap, b); };
+    b.onclick = () => { setSetup(t.id); markSelected(wrap, b); renderSetupNote(); };
     wrap.appendChild(b);
   });
+  renderSetupNote();
 }
+
+/* Says which card came from the photos, until the user picks one. */
+function renderSetupNote(){
+  const wrap = document.getElementById('setup-cards');
+  if(!wrap) return;
+  let note = document.getElementById('setup-scan-note');
+  if(!note){
+    note = document.createElement('p');
+    note.id = 'setup-scan-note';
+    note.className = 'wz-prefilled';
+    wrap.parentNode.insertBefore(note, wrap);
+  }
+  const fromPhotos = !state.setupTouched && !!(state.scan && state.scan.seenSetup === state.setup);
+  note.classList.toggle('hide', !fromPhotos);
+  note.innerHTML = fromPhotos ? `${CHECK_SMALL}Picked from your photos. Tap another if we got it wrong.` : '';
+}
+const CHECK_SMALL = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-11"/></svg>';
 
 /* ---------- measurements ---------- */
 
@@ -497,7 +557,14 @@ function refreshMeasure(k, syncRange){
 
 function refreshMeasureSummary(){
   const el = document.getElementById('measure-summary');
-  if(el) el.innerHTML = `About <b>${escapeHtml(measureSummary(state.setup, dimsFtNums(), isMetric()))}</b>. Sound right?`;
+  if(!el) return;
+  /* A size read off one photo can be a foot out either way. It is offered as
+     a starting point and never presented as measured. */
+  const estimate = state.dimsFromScan && !dimsMeasured(state.dims, state.setup);
+  const shelves = estimate && state.scan && state.scan.shelfCount ? `, with ${plural(state.scan.shelfCount, 'level')} we could see` : '';
+  el.innerHTML = estimate
+    ? `Estimated from your photos: about <b>${escapeHtml(measureSummary(state.setup, dimsFtNums(), isMetric()))}</b>${shelves}. Photos can be off by a foot or so, so measure if you can.`
+    : `About <b>${escapeHtml(measureSummary(state.setup, dimsFtNums(), isMetric()))}</b>. Sound right?`;
 }
 
 /* The toggle switches what is displayed, never what is stored, so flipping it
@@ -704,7 +771,8 @@ function renderContents(){
   if(!wrap) return;
   const cfg = SPACE_CFG[state.space] || SPACE_CFG.pantry;
   const note = document.getElementById('contents-detected');
-  if(note) note.classList.toggle('hide', !state.detected.length);
+  // Only while the chips are still the ones the photos ticked.
+  if(note) note.classList.toggle('hide', !(state.detected.length && state.cats.length && !state.catsTouched));
   wrap.innerHTML = '';
   optionsForHousehold(cfg.categories, state.household).forEach(cat => {
     const c = document.createElement('button');
@@ -720,6 +788,53 @@ function renderContents(){
       c.setAttribute('aria-pressed', c.classList.contains('sel'));
     };
     wrap.appendChild(c);
+  });
+  renderContentsSeen();
+  renderOwned();
+}
+
+/* What the quick photo read named, shown so the user can see the plan will
+   work from their own things rather than our chip list. Read only here: the
+   chips above are the answer; these travel to the analysis as what was seen. */
+const SEEN_SHOWN = 14;
+function renderContentsSeen(){
+  const block = document.getElementById('contents-seen');
+  const chips = document.getElementById('contents-seen-chips');
+  if(!block || !chips) return;
+  const items = (state.scan && state.scan.items) || [];
+  block.classList.toggle('hide', !items.length);
+  const shown = items.slice(0, SEEN_SHOWN).map(i =>
+    `<span class="wz-detected-chip">${escapeHtml(i.count && i.count > 1 ? `${i.name} ×${i.count}` : i.name)}</span>`);
+  if(items.length > SEEN_SHOWN) shown.push(`<span class="wz-detected-chip muted">+${items.length - SEEN_SHOWN} more</span>`);
+  chips.innerHTML = shown.join('');
+}
+
+/* Organizers the photos show. Ticked means "I have this, use it": the list
+   goes to the analysis, which plans around them before suggesting anything
+   to buy. Unticking one is an edit, so a later read no longer refills it. */
+function renderOwned(){
+  const block = document.getElementById('contents-owned');
+  const wrap = document.getElementById('contents-owned-chips');
+  if(!block || !wrap) return;
+  const seen = (state.scan && state.scan.containers) || [];
+  block.classList.toggle('hide', !seen.length);
+  wrap.innerHTML = '';
+  seen.forEach(c => {
+    const on = state.owned.some(o => o.type === c.type);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip' + (on ? ' sel' : '');
+    b.setAttribute('aria-pressed', String(on));
+    b.textContent = containerLabel(c.type, c.count);
+    b.onclick = () => {
+      state.ownedTouched = true;
+      const i = state.owned.findIndex(o => o.type === c.type);
+      if(i < 0) state.owned.push({ type: c.type, count: c.count }); else state.owned.splice(i, 1);
+      const now = i < 0;
+      b.classList.toggle('sel', now);
+      b.setAttribute('aria-pressed', String(now));
+    };
+    wrap.appendChild(b);
   });
 }
 
@@ -848,11 +963,14 @@ function renderReviewSummary(){
     /* One row for the one answer: the space step picks the spot and its room
        together, and two rows read as two questions the wizard never asked. */
     ['Space', state.spaceTouched ? `${area.label} · ${room.label}` : dflt(`${area.label} · ${room.label}`), 'space'],
+    ['Photos', plural(state.uploadedFiles.length, 'photo'), 'capture'],
     ['Setup', state.setupLabel, 'setup'],
     /* The setup's starting size is ours until it is changed, the same as the
-       household count below (QA, 12-08: Review marked no untouched size). */
-    ['Measurements', dimsAreDefault() ? dflt(measureSummary(state.setup, dimsFtNums(), isMetric())) : measureSummary(state.setup, dimsFtNums(), isMetric()), 'measure'],
-    ['Photos', plural(state.uploadedFiles.length, 'photo'), 'capture'],
+       household count below (QA, 12-08: Review marked no untouched size). A
+       size read off the photos is an estimate, and says so. */
+    ['Measurements', dimsAreDefault() ? dflt(measureSummary(state.setup, dimsFtNums(), isMetric()))
+      : state.dimsFromScan && !dimsMeasured(state.dims, state.setup) ? measureSummary(state.setup, dimsFtNums(), isMetric()) + ' (estimated from your photos)'
+      : measureSummary(state.setup, dimsFtNums(), isMetric()), 'measure'],
     /* Two adults is the wizard's starting count, not something anyone said,
        and this row presented it as heard. Same treatment as Effort below. */
     ['Who uses it', householdAnswered() ? people : dflt(people), 'household'],

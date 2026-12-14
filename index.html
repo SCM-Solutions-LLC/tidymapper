@@ -416,32 +416,10 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
   <div class="space-cards" id="space-cards"></div>
 </section>
 
-<!-- ============================================================ STEP 3 — SETUP -->
-<section class="screen wizard" id="screen-setup">
-  <header class="app-band">
-    <div class="step-head"><span class="step-num">Step 2 of 11</span></div>
-    <h1>Which one looks like your pantry?</h1>
-    <p class="wz-sub">Go by the picture. This shapes your 3D layout and where each zone lands.</p>
-  </header>
-  <div class="wz-setups" id="setup-cards"></div>
-</section>
-
-<!-- ============================================================ STEP 4 — MEASUREMENTS -->
-<section class="screen wizard" id="screen-measure">
-  <header class="app-band">
-    <div class="step-head"><span class="step-num">Step 3 of 11</span></div>
-    <h1>How big is your pantry?</h1>
-    <p class="wz-sub">Close is plenty: drag the slider or type it in. This sizes your plan and the 3D preview.</p>
-  </header>
-  <div class="wz-units" id="measure-units" role="group" aria-label="Measurement units"></div>
-  <div class="wz-measures" id="measure-fields"></div>
-  <p class="wz-measure-sum" id="measure-summary"></p>
-</section>
-
-<!-- ============================================================ STEP 5 — PHOTOS -->
+<!-- ============================================================ STEP 2 — PHOTOS -->
 <section class="screen wizard" id="screen-capture">
   <header class="app-band">
-    <div class="step-head"><span class="step-num">Step 4 of 11</span></div>
+    <div class="step-head"><span class="step-num">Step 2 of 11</span></div>
     <h1>Add a few honest photos</h1>
     <!-- The landing page promises plans built from photos, so a visitor with none
          to hand reasonably expects to be blocked here. Continue simply moved on
@@ -466,10 +444,33 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     <p class="wd-sub">We'll pre-fill your answers with these. You can fix anything on the next steps.</p>
     <div class="wd-chips" id="photo-detected-chips"></div>
   </div>
+  <p class="small hide" id="photo-scan-note" role="status"></p>
   <p class="wz-privacy">
     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
     Photos are used only to build your plan. Without an account, they aren't stored afterward.
   </p>
+</section>
+
+<!-- ============================================================ STEP 3 — SETUP -->
+<section class="screen wizard" id="screen-setup">
+  <header class="app-band">
+    <div class="step-head"><span class="step-num">Step 3 of 11</span></div>
+    <h1>Which one looks like your pantry?</h1>
+    <p class="wz-sub">Go by the picture. This shapes your 3D layout and where each zone lands.</p>
+  </header>
+  <div class="wz-setups" id="setup-cards"></div>
+</section>
+
+<!-- ============================================================ STEP 4 — MEASUREMENTS -->
+<section class="screen wizard" id="screen-measure">
+  <header class="app-band">
+    <div class="step-head"><span class="step-num">Step 4 of 11</span></div>
+    <h1>How big is your pantry?</h1>
+    <p class="wz-sub">Close is plenty: drag the slider or type it in. This sizes your plan and the 3D preview.</p>
+  </header>
+  <div class="wz-units" id="measure-units" role="group" aria-label="Measurement units"></div>
+  <div class="wz-measures" id="measure-fields"></div>
+  <p class="wz-measure-sum" id="measure-summary"></p>
 </section>
 
 <!-- ============================================================ STEP 6 — HOUSEHOLD -->
@@ -526,6 +527,16 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     Pre-filled from your photos. Tap to fix anything
   </p>
   <div class="chips wz-chips" id="contents-chips"></div>
+  <!-- Filled from the quick photo read (js/photoScan.js). Hidden without one. -->
+  <div class="wz-seen hide" id="contents-seen">
+    <p class="wk-h">Seen in your photos</p>
+    <p class="wz-sub small">Your plan works these into the shelves it gives you.</p>
+    <div class="wd-chips" id="contents-seen-chips"></div>
+  </div>
+  <div class="wz-seen hide" id="contents-owned">
+    <p class="wk-h">Organizers already in there <span class="muted">(tap any we got wrong)</span></p>
+    <div class="chips" id="contents-owned-chips"></div>
+  </div>
 </section>
 
 <!-- ============================================================ STEP 8 — GOALS -->

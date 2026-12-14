@@ -1,4 +1,4 @@
-import { test, expect } from 'playwright/test';
+import { test, expect } from './fixtures.mjs';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -24,16 +24,16 @@ async function build(page, { typeDims, photo = 'messy' }) {
   await page.goto('/index.html');
   await page.locator('#screen-landing .btn-primary').first().click();
   await page.locator('#space-cards .room-card', { hasText: 'Pantry' }).first().click();
-  await page.locator('#flow-next').click();
-  await page.locator('#flow-next').click();          // setup, left on the preselected card
+  await page.locator('#flow-next').click();          // space → photos
+  await page.setInputFiles('#photo-input', FIX(`${photo}.jpg`));
+  await page.locator('#photo-tiles .wz-photo').first().waitFor();
+  await page.locator('#flow-next').click();          // photos → setup, left on the preselected card
+  await page.locator('#flow-next').click();          // setup → measure
   if (typeDims) {
     await page.fill('#m-num-w', '4');
     await page.fill('#m-num-h', '7');
     await page.fill('#m-num-d', '1.5');
   }
-  await page.locator('#flow-next').click();          // measure → photos
-  await page.setInputFiles('#photo-input', FIX(`${photo}.jpg`));
-  await page.locator('#photo-tiles .wz-photo').first().waitFor();
   for (let i = 0; i < 8 && !(await page.locator('#screen-review.active').count()); i++) {
     await page.locator('#flow-next').click();
   }

@@ -223,11 +223,12 @@ test('Start over un-ticks the space and closes the gate again', async ({ page })
 
 test('a space picked from the landing gallery counts as chosen', async ({ page }) => {
   /* The gallery cards and the Product Library's "Plan this space" enter the
-     wizard at the setup step with the space already set. That IS the pick, so
-     Back onto the space step must show it ticked and let Continue through. */
+     wizard at the step after the space (the photos, since 2026-12-12) with the
+     space already set. That IS the pick, so Back onto the space step must show
+     it ticked and let Continue through. */
   await page.goto('/index.html');
   await page.locator('#space-groups .room-card', { hasText: 'Workbench' }).first().click();
-  await expect(page.locator('#screen-setup')).toHaveClass(/active/);
+  await expect(page.locator('#screen-capture')).toHaveClass(/active/);
   await page.locator('#flow-back').click();
   await expect(page.locator('#screen-space')).toHaveClass(/active/);
   await expect(page.locator('#space-cards .room-card.sel')).toContainText(/workbench/i);
@@ -274,19 +275,19 @@ test('categories the reader ticked are not read back as photo findings', async (
   await page.goto('/index.html');
   await page.locator('#screen-landing .btn-primary').first().click();
   await page.locator('#space-cards .room-card', { hasText: 'Pantry' }).first().click();
-  await page.locator('#flow-next').click();
-  await page.locator('#flow-next').click();
-  await page.fill('#m-num-w', '3');
-  await page.fill('#m-num-h', '6');
-  await page.fill('#m-num-d', '1.33');
-  await page.locator('#flow-next').click();                 // measure -> photos
+  await page.locator('#flow-next').click();                 // space -> photos
   /* A photo is the whole point: without one the plan comes back observed:false
      and the old wording was already correct, so this test passed against the
      unfixed code on the first attempt. The bug only exists when a photo WAS
      read and the category list is still the reader's. */
   await page.setInputFiles('#photo-input', PHOTO);
   await expect(page.locator('#photo-tiles .wz-photo')).toHaveCount(1);
-  await page.locator('#flow-next').click();                 // photos -> household
+  await page.locator('#flow-next').click();                 // photos -> setup
+  await page.locator('#flow-next').click();                 // setup -> measure
+  await page.fill('#m-num-w', '3');
+  await page.fill('#m-num-h', '6');
+  await page.fill('#m-num-d', '1.33');
+  await page.locator('#flow-next').click();                 // measure -> household
   await page.locator('#flow-next').click();                 // household
   // Contents: tick two chips, which is what makes the list theirs.
   const chips = page.locator('#contents-chips > *');
@@ -352,13 +353,13 @@ test('a wizard plan still says it was built from the answers given', async ({ pa
   await page.goto('/index.html');
   await page.locator('#screen-landing .btn-primary').first().click();
   await page.locator('#space-cards .room-card', { hasText: 'Pantry' }).first().click();
-  await page.locator('#flow-next').click();
-  await page.locator('#flow-next').click();
+  await page.locator('#flow-next').click();   // space → photos
+  await page.locator('#flow-next').click();   // photos → setup
+  await page.locator('#flow-next').click();   // setup → measure
   await page.fill('#m-num-w', '3');
   await page.fill('#m-num-h', '6');
   await page.fill('#m-num-d', '1.33');
-  await page.locator('#flow-next').click();
-  await page.locator('#flow-next').click();
+  await page.locator('#flow-next').click();   // measure → household
   await page.locator('#flow-next').click();
   const chips = page.locator('#contents-chips > *');
   await chips.nth(0).click();

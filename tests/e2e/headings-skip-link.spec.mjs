@@ -19,7 +19,7 @@ test('Tab reaches the skip link first, and it lands focus on the content', async
    and the 3D view are opened the way a visitor opens them, below. The
    dashboard needs a session, so its h1 is pinned by the static test in
    tests/site-hygiene.test.mjs instead. */
-const SCREENS = ['space', 'setup', 'measure', 'capture', 'household', 'contents', 'goals', 'style',
+const SCREENS = ['space', 'capture', 'setup', 'measure', 'household', 'contents', 'goals', 'style',
   'effort', 'shopping', 'review', 'loading', 'customize', 'save', 'feedback', 'done', 'products'];
 
 const visibleH1s = (page) => page.$$eval('h1', (els) => els

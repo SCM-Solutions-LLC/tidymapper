@@ -1011,6 +1011,13 @@ body[data-flow="1"] .site-footer{display:none}
   color:var(--ink);background:var(--stock);border:var(--rule);border-radius:var(--radius-btn);padding:7px 15px;margin:0 0 24px;
 }
 
+/* what the quick photo read saw, on the contents step */
+.wz-seen{margin-top:26px}
+.wz-seen .wk-h{font-size:var(--fs-ui);font-weight:600;color:var(--ink-2);margin:0 0 6px}
+.wz-seen .wz-sub.small{margin:0 0 12px}
+.wz-seen .wd-chips{display:flex;flex-wrap:wrap;gap:8px}
+.wz-detected-chip.muted{color:var(--ink-3)}
+
 /* goal checkbox rows */
 .wz-goals{display:flex;flex-direction:column;gap:12px}
 .wz-goal{

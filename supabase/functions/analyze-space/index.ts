@@ -159,6 +159,7 @@ Product rules:
 - productNeeds.maxDims must fit the available space: depth at most the shelf depth minus 0.5 in clearance. If dimensions are unknown, set maxDims to null.
 - Only suggest products that solve a problem you can actually see. Prefer fewer, higher-impact needs.
 - drawer-organizer is a divider tray for a kitchen or dresser drawer. A tray or bin that holds food in a fridge or freezer is clear-bin.
+- Organizers the user_context says they already have come first: plan around them before suggesting anything new, and list one in productNeeds only when they need more of it. A step that reuses one says so in its task with the word "existing" ("Put spices on the existing turntable"), so it is not read as a purchase.
 Writing style for ALL user-facing text (summary, whys, steps, problems, everything): plain, friendly, everyday words. Short sentences. Write like a helpful friend, not a designer. NEVER use an em dash (—) anywhere; use a period, comma, or colon instead.
 
 BREVITY IS A HARD REQUIREMENT. This plan is read on a phone by someone standing in the room they are about to reorganize, holding things in their hands. A wall of text is the same as no plan at all.

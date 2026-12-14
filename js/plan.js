@@ -439,6 +439,11 @@ export function buildAnalysisContext(){
     shopping: state.shoppingPref || null,
     shoppingTouched: !!state.shoppingTouched,
     detected: (state.detected||[]).slice(),
+    /* The quick photo read (js/photoScan.js): the things it named with the
+       shelf each sits on now, and the organizers the user confirmed they
+       already have. Both are description, rendered in the untrusted block. */
+    scan: state.scan ? { items: (state.scan.items||[]).slice(), containers: [] } : null,
+    owned: (state.owned||[]).map(o=>({ type:o.type, count:o.count })),
     /* Only the user's own list travels. buildResults copies the plan's
        categories into state.cats whenever the contents step was left alone,
        so a re-run sent the model its previous guesses back under "This is

@@ -12,17 +12,17 @@ import { roomFor } from './wizard-data.js';
 
 /* ============================================================
    Flow / routing — the design-contract 11-step wizard:
-   space → setup → measurements → photos → household →
+   space → photos → setup → measurements → household →
    contents → goals → style → effort → shopping → review → plan
    ============================================================ */
-export const FLOW = ['landing','space','setup','measure','capture','household','contents','goals','style','effort','shopping','review','loading','results','customize','save','feedback','done'];
+export const FLOW = ['landing','space','capture','setup','measure','household','contents','goals','style','effort','shopping','review','loading','results','customize','save','feedback','done'];
 // screens that show the sticky Back/Continue footer
 export const FLOW_SCREENS = {
-  space:{next:'setup',back:null,label:'Continue'},
-  setup:{next:'measure',back:'space',label:'Continue'},
-  measure:{next:'capture',back:'setup',label:'Continue'},
-  capture:{next:'household',back:'measure',label:'Continue'},
-  household:{next:'contents',back:'capture',label:'Continue'},
+  space:{next:'capture',back:null,label:'Continue'},
+  capture:{next:'setup',back:'space',label:'Continue'},
+  setup:{next:'measure',back:'capture',label:'Continue'},
+  measure:{next:'household',back:'setup',label:'Continue'},
+  household:{next:'contents',back:'measure',label:'Continue'},
   contents:{next:'goals',back:'household',label:'Continue'},
   goals:{next:'style',back:'contents',label:'Continue'},
   style:{next:'effort',back:'goals',label:'Continue'},

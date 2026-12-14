@@ -48,11 +48,12 @@ async function walkWizardTo3d(page, space, label) {
   await page.goto('/index.html');
   await page.locator('#screen-landing .btn-primary').first().click();
   await page.locator(`#space-cards .room-card[data-area="${space}"]`).first().click();
-  await page.locator('#flow-next').click();
+  await page.locator('#flow-next').click();   // space → photos
+  await page.locator('#flow-next').click();   // photos → setup
   await page.locator('#setup-cards .wz-setup').filter({ hasText: label }).first().click();
   await page.locator('#flow-next').click();
-  // measure, capture, household, contents, goals, style, effort, shopping, review
-  for (let i = 0; i < 9; i++) {
+  // measure, household, contents, goals, style, effort, shopping, review
+  for (let i = 0; i < 8; i++) {
     const next = page.locator('#flow-next');
     await next.waitFor();
     if (await next.isDisabled()) await page.locator('#goal-list .wz-goal').first().click();

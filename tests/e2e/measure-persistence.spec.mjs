@@ -13,12 +13,13 @@ async function next(page) {
   await page.locator('#flow-next').click();
 }
 
-// landing → Garage → Shelving & storage → Utility shelving → measure
+// landing → Shelving & storage → photos → Utility shelving → measure
 async function driveToMeasure(page) {
   await page.goto('/index.html');
   await page.locator('#screen-landing .btn-primary').first().click();
   await page.locator('#space-cards .room-card', { hasText: 'Shelving & storage' }).first().click();
-  await next(page);
+  await next(page); // photos
+  await next(page); // setup
   await page.locator('#setup-cards .wz-setup', { hasText: 'Utility shelving' }).first().click();
   await next(page);
   await expect(page.locator('#screen-measure')).toHaveClass(/active/);
@@ -48,7 +49,6 @@ test('a mid-wizard reload keeps measurements consistent from measure screen to p
   await driveToMeasure(page);
   await page.fill('#m-num-w', '12');
   await page.locator('#m-num-w').blur();
-  await next(page); // capture
   await next(page); // household — far enough that the draft has the answers
 
   // A reload resumes the step it was on (QA, 12-08), with the answers intact.

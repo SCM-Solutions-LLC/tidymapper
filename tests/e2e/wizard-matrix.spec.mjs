@@ -67,19 +67,19 @@ async function driveWizard(page, areaId, { kids = 'no', onContents = null, shopp
   await page.goto('/index.html');
   await page.locator('#screen-landing .btn-primary').first().click();
 
-  // 1 space → 2 setup (each preselects a valid default)
+  // 1 space → 2 photos: none — the plan builds from the demo scenario.
   await page.locator('#space-cards .room-card', { hasText: areaText }).first().click();
   await next(page);
+  await next(page);
+
+  // 3 setup (each preselects a valid default)
   await expect(page.locator('#setup-cards .wz-setup.sel')).toHaveCount(1);
   await next(page);
 
-  // 3 measurements: type feet; they must win everywhere downstream.
+  // 4 measurements: type feet; they must win everywhere downstream.
   await page.fill('#m-num-w', DIMS_FT.w);
   await page.fill('#m-num-h', DIMS_FT.h);
   await page.fill('#m-num-d', DIMS_FT.d);
-  await next(page);
-
-  // 4 photos: none — the plan builds from the demo scenario.
   await next(page);
 
   // 5 household: steppers (defaults 2 adults · 0 kids · 0 pets).
@@ -143,6 +143,7 @@ test('per-space question branching matches the design contract', async ({ page }
 
   // Bedroom → Closet asks about hangers and capsule wardrobes…
   await page.locator('#space-cards .room-card', { hasText: 'Closet' }).first().click();
+  await page.locator('#flow-next').click(); // → photos
   await page.locator('#flow-next').click(); // → setup
   await expect(page.locator('#setup-cards .wz-setup', { hasText: 'Walk-in' })).toBeVisible();
   await page.locator('body').evaluate(() => window.go('style'));

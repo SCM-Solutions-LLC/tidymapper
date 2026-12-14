@@ -40,14 +40,14 @@ async function firstTwoSteps(page, path) {
   await page.locator('#screen-landing .btn-primary').first().click();
   await page.locator('#space-cards .room-card', { hasText: 'Pantry' }).first().click();
   await page.locator('#flow-next').click();
-  await expect(page.locator('#screen-setup')).toBeVisible();
+  await expect(page.locator('#screen-capture')).toBeVisible();
   await flushTelemetry(page);
 }
 
 test('a tagged link tags every step, past the first pushed one', async ({ page }) => {
   const views = await screenViews(page);
   await firstTwoSteps(page, '/?ref=Reddit-Organization');
-  expect(views.map((v) => v.screen)).toEqual(['space', 'setup']);
+  expect(views.map((v) => v.screen)).toEqual(['space', 'capture']);
   for (const v of views) expect(v.ref, `screen ${v.screen}`).toBe('reddit-organization');
 });
 

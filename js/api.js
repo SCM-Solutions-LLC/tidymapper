@@ -21,6 +21,7 @@ const TIMEOUT_MS = {
   'analyze-space': 125000,     // the function budgets itself to 100s
   'render-after': 90000,
   'get-shared-space': 20000,
+  'scan-space': 50000,         // the function budgets itself to 40s
 };
 const DEFAULT_TIMEOUT_MS = 30000;
 
@@ -35,7 +36,7 @@ function requestSignal(name, signal){
 
 /* What a 429 names as the thing that ran out. Every function shares one
    limiter, so this used to say "Analysis limit" on the photo preview too. */
-const LIMIT_SUBJECT = { 'analyze-space':'Analysis', 'render-after':'Photo preview' };
+const LIMIT_SUBJECT = { 'analyze-space':'Analysis', 'render-after':'Photo preview', 'scan-space':'Photo read' };
 
 /* How long a rate-limited caller is told to wait. The limiter answers in
    fixed windows rather than an exact reset (1800 for the hourly cap, 21600
@@ -101,6 +102,13 @@ async function callFn(name, body, { signal }={}){
     throw new ApiError('Analysis failed on our side.', { code:(data && data.error) || 'http_'+res.status });
   }
   return data;
+}
+
+/* The quick read the photos step runs as soon as photos are added
+   (supabase/functions/scan-space). context: {spaceType, setups:[{id,label}],
+   categories:[string]}, the options the next steps offer. */
+export function scanSpace(images, context, opts={}){
+  return callFn('scan-space', { images, context }, opts);
 }
 
 // images: [{media_type, data(b64)}]; context: see supabase/functions/analyze-space

@@ -23,16 +23,16 @@ test('a walk-in AI plan reaches the 3D view through the button on the plan hero'
   await page.goto('/index.html');
   await page.locator('#screen-landing .btn-primary').first().click();
   await page.locator('#space-cards .room-card', { hasText: 'Pantry' }).first().click();
-  await page.locator('#flow-next').click();
+  await page.locator('#flow-next').click();          // space → photos
+  await page.setInputFiles('#photo-input', PHOTO);
+  await expect(page.locator('#photo-tiles .wz-photo')).toHaveCount(1);
+  await page.locator('#flow-next').click();          // photos → setup
   await page.locator('#setup-cards .wz-setup', { hasText: 'Walk-in' }).first().click();
-  await page.locator('#flow-next').click();
+  await page.locator('#flow-next').click();          // setup → measure
   await page.fill('#m-num-w', '6');
   await page.fill('#m-num-h', '8');
   await page.fill('#m-num-d', '6');
-  await page.locator('#flow-next').click();          // measure → photos
-  await page.setInputFiles('#photo-input', PHOTO);
-  await expect(page.locator('#photo-tiles .wz-photo')).toHaveCount(1);
-  await page.locator('#flow-next').click();          // photos → household
+  await page.locator('#flow-next').click();          // measure → household
   await page.locator('#flow-next').click();          // household
   await page.locator('#flow-next').click();          // contents
   await page.locator('#goal-list .wz-goal').first().click();

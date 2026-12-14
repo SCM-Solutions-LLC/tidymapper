@@ -1,4 +1,5 @@
 import { effortUntouched } from './planSchema.js';
+import { normalizeScan, scanContextLines, containerLabel, SCAN_CONTAINERS } from './scanSchema.js';
 
 // Builds the untrusted-context portion of the analyze-space prompt and hardens
 // it against prompt injection. Everything the user typed (space, goal, prefs,
@@ -75,9 +76,18 @@ export function buildContext(ctx = {}) {
       ? `The contents step offered ${offered.join(', ')}; they unticked every one of them, so none is confirmed as present.`
       : 'They unticked every chip the contents step offered, so none is confirmed as present.');
   }
-  if (Array.isArray(ctx.detected) && ctx.detected.length) {
+  /* The quick photo read's items carry the shelf each sits on now, so they
+     replace the bare name list when present. Cleaned again here: the client
+     sends them, so they are only as trustworthy as any other answer. */
+  const scanLines = ctx.scan && typeof ctx.scan === 'object' ? scanContextLines(normalizeScan(ctx.scan)) : [];
+  if (scanLines.length) parts.push(...scanLines);
+  else if (Array.isArray(ctx.detected) && ctx.detected.length) {
     parts.push(`Items detected on their photos: ${ctx.detected.join(', ')}.`);
   }
+  const owned = Array.isArray(ctx.owned)
+    ? ctx.owned.filter((o) => o && SCAN_CONTAINERS.includes(o.type)).map((o) => containerLabel(o.type, Math.round(Number(o.count)) || 1))
+    : [];
+  if (owned.length) parts.push(`Organizers they confirmed they already have: ${owned.join(', ')}.`);
   if (Array.isArray(ctx.styles) && ctx.styles.length) {
     parts.push(`How they like things kept: ${ctx.styles.join(', ')}.`);
   }
