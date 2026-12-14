@@ -1,0 +1,351 @@
+{
+ "source": "model-benchmark run1 C03 claude-sonnet-5-5 (PR 288 harness, 2026-12-14)",
+ "servedModel": "claude-sonnet-5-5",
+ "context": {
+  "spaceType": "pantry",
+  "room": "kitchen",
+  "setup": {
+   "id": "reachin",
+   "label": "Reach-in",
+   "archetype": "shelves",
+   "touched": true
+  },
+  "goal": null,
+  "goals": [],
+  "styles": [],
+  "shopping": "Use what I have",
+  "shoppingTouched": false,
+  "detected": [],
+  "categories": [],
+  "categoriesTouched": false,
+  "categoriesOffered": [
+   "Dry goods & grains",
+   "Canned goods",
+   "Snacks",
+   "Breakfast",
+   "Baking",
+   "Drinks",
+   "Spices & oils",
+   "Appliances",
+   "Bulk & overflow"
+  ],
+  "prefs": [],
+  "budget": null,
+  "effort": "Weekend reset",
+  "effortTouched": false,
+  "toggles": {},
+  "dims": null,
+  "dimsMeasured": false,
+  "metric": false,
+  "household": {
+   "adults": 2,
+   "kids": {
+    "present": false,
+    "count": 0,
+    "ages": [],
+    "ageYears": null
+   },
+   "pets": {
+    "present": false,
+    "count": 0,
+    "types": []
+   },
+   "mobility": [],
+   "notes": ""
+  }
+ },
+ "validation": {
+  "ok": true
+ },
+ "rawPlan": {
+  "spaceType": "Pantry",
+  "summary": "A small reach-in pantry with mixed containers, loose produce bags and bottles crowding the shelf and floor.",
+  "categories": [
+   "Dry goods & grains",
+   "Snacks",
+   "Breakfast",
+   "Drinks",
+   "Produce",
+   "Food storage containers",
+   "Kitchen tools"
+  ],
+  "problems": [
+   "Stacked containers with mismatched lids",
+   "Loose produce bags spread across the floor",
+   "Bulk rice bag slumping on the floor",
+   "Lids and tools piled on shelf"
+  ],
+  "opportunities": [
+   "Nest containers, pair each with its lid",
+   "Give produce its own floor zone",
+   "Corral bottles in a single box",
+   "Decant rice and cereal into clear containers"
+  ],
+  "map": [
+   {
+    "level": "Top shelf",
+    "icon": "up",
+    "zone": "Backup snacks \u00b7 Pasta and bagged goods",
+    "why": "Light, rarely used bags are fine up high.",
+    "eye": false,
+    "shelfIndex": 0,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Bagged snacks and pasta",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Bottles and jars",
+      "size": "s",
+      "flags": [
+       "fragile"
+      ]
+     },
+     {
+      "name": "Canned goods",
+      "size": "s",
+      "flags": []
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "shelf"
+   },
+   {
+    "level": "Middle shelf",
+    "icon": "eye",
+    "zone": "Daily dry goods \u00b7 Cereal \u00b7 Containers with lids",
+    "why": "Eye level suits the things you grab every day.",
+    "eye": true,
+    "shelfIndex": 1,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Cereal and oats in clear containers",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Nested food containers and lids",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Colander",
+      "size": "m",
+      "flags": []
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "shelf"
+   },
+   {
+    "level": "Floor level",
+    "icon": "down",
+    "zone": "Produce \u00b7 Rice \u00b7 Drinks",
+    "why": "Heavy bags and bottle box stay low and stable.",
+    "eye": false,
+    "shelfIndex": 2,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Bag of rice",
+      "size": "l",
+      "flags": [
+       "heavy"
+      ]
+     },
+     {
+      "name": "Potatoes",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Onions and apples",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Oranges and bananas",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Sparkling water bottles in box",
+      "size": "m",
+      "flags": [
+       "heavy",
+       "fragile"
+      ]
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "floor"
+   }
+  ],
+  "layout": {
+   "type": "shelves",
+   "sections": [
+    {
+     "id": "main",
+     "label": "Pantry shelves and floor",
+     "place": "front",
+     "rows": [
+      0,
+      1,
+      2
+     ]
+    }
+   ]
+  },
+  "geometry": {
+   "unit": "in",
+   "width": 36,
+   "height": 72,
+   "depth": 16,
+   "shelfCount": 3,
+   "shelfYFracs": [
+    0.05,
+    0.42,
+    0.83
+   ],
+   "estimated": true
+  },
+  "safetyNotes": [
+   "Keep heavy bags and the bottle box on the floor, not overhead.",
+   "Glass bottles stay in their box so they cannot tip or roll."
+  ],
+  "productNeeds": [
+   {
+    "type": "airtight-container",
+    "qty": 2,
+    "purpose": "Decant rice and loose grains from slumping bags",
+    "targetZone": "Floor level",
+    "maxDims": null,
+    "priority": "nice"
+   },
+   {
+    "type": "basket",
+    "qty": 1,
+    "purpose": "Hold onions, apples and potatoes together",
+    "targetZone": "Floor level",
+    "maxDims": null,
+    "priority": "nice"
+   },
+   {
+    "type": "label-set",
+    "qty": 1,
+    "purpose": "Mark container contents and zones",
+    "targetZone": "Middle shelf",
+    "maxDims": null,
+    "priority": "nice"
+   }
+  ],
+  "existingLede": "You already own most of what this pantry needs.",
+  "existing": [
+   {
+    "icon": "box",
+    "title": "Food containers",
+    "detail": "Nest them and match each one to its lid."
+   },
+   {
+    "icon": "basket",
+    "title": "Brown paper bag and mesh bag",
+    "detail": "Fine for onions and oranges if kept together in one spot."
+   },
+   {
+    "icon": "box",
+    "title": "Cardboard box",
+    "detail": "Already works as a bottle caddy."
+   }
+  ],
+  "dontBuy": "Skip new shelving or large bins. Reuse the containers and boxes you have.",
+  "steps": [
+   {
+    "task": "Pull everything off the shelves and floor",
+    "time": "10 min",
+    "why": "A clear view shows what you really have.",
+    "rows": [
+     0,
+     1,
+     2
+    ],
+    "goal": null
+   },
+   {
+    "task": "Pair each container with its lid, toss strays",
+    "time": "15 min",
+    "why": "Mismatched lids waste space and cause frustration.",
+    "rows": [
+     1
+    ],
+    "goal": null
+   },
+   {
+    "task": "Nest empty containers and stack the full ones",
+    "time": "10 min",
+    "why": "Nesting frees up shelf room.",
+    "rows": [
+     1
+    ],
+    "goal": null
+   },
+   {
+    "task": "Decant rice and loose grains into clear containers",
+    "time": "15 min",
+    "why": "Sealed containers stand up and stay fresh.",
+    "rows": [
+     1,
+     2
+    ],
+    "goal": null
+   },
+   {
+    "task": "Group potatoes, onions, apples and oranges in one floor zone",
+    "time": "10 min",
+    "why": "One produce spot makes checking for spoilage easy.",
+    "rows": [
+     2
+    ],
+    "goal": null
+   },
+   {
+    "task": "Move bagged snacks and pasta to the top shelf",
+    "time": "10 min",
+    "why": "Backup stock stays up high until needed.",
+    "rows": [
+     0
+    ],
+    "goal": null
+   },
+   {
+    "task": "Label containers and set the bottle box on the floor",
+    "time": "10 min",
+    "why": "Labels keep the zones from drifting back to clutter.",
+    "rows": [
+     1,
+     2
+    ],
+    "goal": null
+   }
+  ],
+  "seenLayout": "shelves",
+  "seenSetup": null,
+  "spotted": [],
+  "time": "60-90 min",
+  "cost": "$0 / $15-30"
+ }
+}

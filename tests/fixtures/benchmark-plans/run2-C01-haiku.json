@@ -1,0 +1,369 @@
+{
+ "source": "model-benchmark run2 C01 claude-haiku-5-5 (PR 288 harness, 2026-12-14)",
+ "servedModel": "claude-haiku-5-5",
+ "context": {
+  "spaceType": "pantry",
+  "room": "kitchen",
+  "setup": {
+   "id": "reachin",
+   "label": "Reach-in",
+   "archetype": "shelves",
+   "touched": true
+  },
+  "goal": null,
+  "goals": [],
+  "styles": [],
+  "shopping": "Use what I have",
+  "shoppingTouched": false,
+  "detected": [],
+  "categories": [],
+  "categoriesTouched": false,
+  "categoriesOffered": [
+   "Dry goods & grains",
+   "Canned goods",
+   "Snacks",
+   "Breakfast",
+   "Baking",
+   "Drinks",
+   "Spices & oils",
+   "Appliances",
+   "Bulk & overflow"
+  ],
+  "prefs": [],
+  "budget": null,
+  "effort": "Weekend reset",
+  "effortTouched": false,
+  "toggles": {},
+  "dims": null,
+  "dimsMeasured": false,
+  "metric": false,
+  "household": {
+   "adults": 2,
+   "kids": {
+    "present": false,
+    "count": 0,
+    "ages": [],
+    "ageYears": null
+   },
+   "pets": {
+    "present": false,
+    "count": 0,
+    "types": []
+   },
+   "mobility": [],
+   "notes": ""
+  }
+ },
+ "validation": {
+  "ok": true
+ },
+ "rawPlan": {
+  "spaceType": "Pantry",
+  "summary": "A tall kitchen pantry with food, paper goods and bulk items mixed together on every shelf.",
+  "categories": [
+   "Dry goods & grains",
+   "Canned goods",
+   "Snacks",
+   "Breakfast",
+   "Baking",
+   "Drinks",
+   "Spices & oils",
+   "Appliances",
+   "Bulk & overflow"
+  ],
+  "problems": [
+   "Paper goods mixed in with food",
+   "Snacks spread across several shelves",
+   "Loose bags and boxes tip over easily",
+   "Spices and oils hard to see"
+  ],
+  "opportunities": [
+   "Group paper goods on one shelf",
+   "Corral snacks into bins by type",
+   "Store canned goods in rows"
+  ],
+  "map": [
+   {
+    "level": "Top shelf",
+    "icon": "up",
+    "zone": "Paper goods \u00b7 Bulk pasta",
+    "why": "Lightweight bulk items fit well up high.",
+    "eye": false,
+    "shelfIndex": 0,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Paper plates and cups",
+      "size": "l",
+      "flags": []
+     },
+     {
+      "name": "Bulk pasta bags",
+      "size": "m",
+      "flags": []
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "shelf"
+   },
+   {
+    "level": "Second shelf",
+    "icon": "eye",
+    "zone": "Paper towels \u00b7 Snack boxes",
+    "why": "Keep the rolls together and the boxes in front.",
+    "eye": true,
+    "shelfIndex": 1,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Paper towel rolls",
+      "size": "l",
+      "flags": []
+     },
+     {
+      "name": "Cereal and snack boxes",
+      "size": "m",
+      "flags": [
+       "fragile"
+      ]
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "shelf"
+   },
+   {
+    "level": "Third shelf",
+    "icon": "middle",
+    "zone": "Oils \u00b7 Canned goods \u00b7 Snacks",
+    "why": "Bottles and cans need stable, sorted rows.",
+    "eye": false,
+    "shelfIndex": 2,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Oil and vinegar bottles",
+      "size": "m",
+      "flags": [
+       "fragile"
+      ]
+     },
+     {
+      "name": "Canned goods",
+      "size": "m",
+      "flags": [
+       "heavy"
+      ]
+     },
+     {
+      "name": "Chip and snack bags",
+      "size": "m",
+      "flags": []
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "shelf"
+   },
+   {
+    "level": "Fourth shelf",
+    "icon": "down",
+    "zone": "Storage bins \u00b7 Baking",
+    "why": "Clear bins keep loose dry goods contained.",
+    "eye": false,
+    "shelfIndex": 3,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Clear food containers",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Flour and sugar bags",
+      "size": "m",
+      "flags": []
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "shelf"
+   },
+   {
+    "level": "Bottom shelf",
+    "icon": "down",
+    "zone": "Produce \u00b7 Bulk drinks \u00b7 Overflow",
+    "why": "Heavy and bulky items stay low and easy to reach.",
+    "eye": false,
+    "shelfIndex": 4,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Potatoes and onions",
+      "size": "l",
+      "flags": [
+       "heavy"
+      ]
+     },
+     {
+      "name": "Fruit bags",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Sparkling water bottles",
+      "size": "l",
+      "flags": [
+       "heavy",
+       "fragile"
+      ]
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "floor"
+   }
+  ],
+  "layout": {
+   "type": "shelves",
+   "sections": []
+  },
+  "geometry": {
+   "unit": "in",
+   "width": 36,
+   "height": 84,
+   "depth": 16,
+   "shelfCount": 5,
+   "shelfYFracs": [
+    0.05,
+    0.25,
+    0.45,
+    0.65,
+    0.85
+   ],
+   "estimated": true
+  },
+  "safetyNotes": [
+   "No children or pets listed, so no height restrictions apply.",
+   "Keep heavy bottles and bags on lower shelves for easy lifting."
+  ],
+  "productNeeds": [
+   {
+    "type": "clear-bin",
+    "qty": 4,
+    "purpose": "Corral loose snack packets",
+    "targetZone": "Third shelf",
+    "maxDims": {
+     "w_in": 10,
+     "h_in": 6,
+     "d_in": 15
+    },
+    "priority": "high"
+   },
+   {
+    "type": "airtight-container",
+    "qty": 3,
+    "purpose": "Hold flour, sugar and pasta",
+    "targetZone": "Fourth shelf",
+    "maxDims": null,
+    "priority": "nice"
+   }
+  ],
+  "existingLede": "Your pantry holds a lot, but paper goods, snacks and spices are mixed together.",
+  "existing": [
+   {
+    "icon": "up",
+    "title": "Paper goods up top",
+    "detail": "Keep paper plates and bulk pasta together on the top shelf."
+   },
+   {
+    "icon": "middle",
+    "title": "Snacks in one spot",
+    "detail": "Move loose snack bags into one bin on the middle shelves."
+   }
+  ],
+  "dontBuy": "Skip new shelving. Your current shelves have enough room once sorted.",
+  "steps": [
+   {
+    "task": "Move paper goods to the top shelf",
+    "time": "10 min",
+    "why": "Keeps non-food items away from your ingredients.",
+    "rows": [
+     0,
+     1
+    ],
+    "goal": null
+   },
+   {
+    "task": "Group canned goods in rows",
+    "time": "10 min",
+    "why": "Lets you see every can at a glance.",
+    "rows": [
+     2
+    ],
+    "goal": null
+   },
+   {
+    "task": "Corral snack bags into one bin",
+    "time": "15 min",
+    "why": "Stops loose bags from tipping and spreading out.",
+    "rows": [
+     2
+    ],
+    "goal": null
+   },
+   {
+    "task": "Place oils and spices together",
+    "time": "10 min",
+    "why": "Keeps bottles stable and easy to find.",
+    "rows": [
+     2
+    ],
+    "goal": null
+   },
+   {
+    "task": "Put heavy drinks and produce low",
+    "time": "10 min",
+    "why": "Makes lifting safer and bulky items easier to reach.",
+    "rows": [
+     4
+    ],
+    "goal": null
+   },
+   {
+    "task": "Label each shelf zone",
+    "time": "10 min",
+    "why": "Helps everyone put things back in the right place.",
+    "rows": [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    "goal": null
+   }
+  ],
+  "seenLayout": "shelves",
+  "seenSetup": null,
+  "spotted": [],
+  "time": "60-90 min",
+  "cost": "$0 / $20-40"
+ }
+}

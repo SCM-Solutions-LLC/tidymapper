@@ -1,0 +1,377 @@
+{
+ "source": "model-benchmark run1 C02 claude-sonnet-5-5 (PR 288 harness, 2026-12-14)",
+ "servedModel": "claude-sonnet-5-5",
+ "context": {
+  "spaceType": "pantry",
+  "room": "kitchen",
+  "setup": {
+   "id": "reachin",
+   "label": "Reach-in",
+   "archetype": "shelves",
+   "touched": true
+  },
+  "goal": null,
+  "goals": [],
+  "styles": [],
+  "shopping": "Use what I have",
+  "shoppingTouched": false,
+  "detected": [],
+  "categories": [],
+  "categoriesTouched": false,
+  "categoriesOffered": [
+   "Dry goods & grains",
+   "Canned goods",
+   "Snacks",
+   "Breakfast",
+   "Baking",
+   "Drinks",
+   "Spices & oils",
+   "Appliances",
+   "Bulk & overflow"
+  ],
+  "prefs": [],
+  "budget": null,
+  "effort": "Weekend reset",
+  "effortTouched": false,
+  "toggles": {},
+  "dims": null,
+  "dimsMeasured": false,
+  "metric": false,
+  "household": {
+   "adults": 2,
+   "kids": {
+    "present": false,
+    "count": 0,
+    "ages": [],
+    "ageYears": null
+   },
+   "pets": {
+    "present": false,
+    "count": 0,
+    "types": []
+   },
+   "mobility": [],
+   "notes": ""
+  }
+ },
+ "validation": {
+  "ok": true
+ },
+ "rawPlan": {
+  "spaceType": "Pantry",
+  "summary": "A tidy reach-in pantry with jars and baskets; paper goods, snacks and heavy items could be zoned better.",
+  "categories": [
+   "Dry goods & grains",
+   "Canned goods",
+   "Snacks",
+   "Breakfast",
+   "Drinks",
+   "Spices & oils",
+   "Produce",
+   "Paper goods",
+   "Bulk & overflow"
+  ],
+  "problems": [
+   "Paper towels take prime middle shelf",
+   "Heavy rice and bottles sit on floor",
+   "Baskets hide contents behind blank tags",
+   "Snack bin is easy to overstuff"
+  ],
+  "opportunities": [
+   "Label the basket tags",
+   "Move paper towels up top",
+   "Use jars as a dry goods zone",
+   "Keep daily items at eye level"
+  ],
+  "map": [
+   {
+    "level": "Top shelf: baskets",
+    "icon": "up",
+    "zone": "Bulk backups \u00b7 Pasta refills \u00b7 Packaged overflow",
+    "why": "Rarely used backups fit well out of everyday reach.",
+    "eye": false,
+    "shelfIndex": 0,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Lidded baskets with backup packages",
+      "size": "l",
+      "flags": []
+     },
+     {
+      "name": "Pasta bag",
+      "size": "m",
+      "flags": []
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "shelf"
+   },
+   {
+    "level": "Second shelf: paper and fruit",
+    "icon": "eye",
+    "zone": "Fruit bowl \u00b7 Boxed breakfast items \u00b7 Paper towels",
+    "why": "Fruit and boxes are grabbed often, so they sit at eye level.",
+    "eye": true,
+    "shelfIndex": 1,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Paper towel rolls",
+      "size": "l",
+      "flags": []
+     },
+     {
+      "name": "Fruit bowl",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Boxed goods",
+      "size": "m",
+      "flags": []
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "shelf"
+   },
+   {
+    "level": "Third shelf: jars and cans",
+    "icon": "middle",
+    "zone": "Lentils \u00b7 Peas \u00b7 Pasta \u00b7 Granola \u00b7 Canned goods",
+    "why": "Clear jars and a can rack make daily cooking items easy to see.",
+    "eye": false,
+    "shelfIndex": 2,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Glass jars of lentils, peas, pasta, nuts, granola, beans",
+      "size": "m",
+      "flags": [
+       "fragile"
+      ]
+     },
+     {
+      "name": "Canned goods on tiered rack",
+      "size": "m",
+      "flags": []
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "shelf"
+   },
+   {
+    "level": "Fourth shelf: oils and snacks",
+    "icon": "middle",
+    "zone": "Cooking oils \u00b7 Vinegars \u00b7 Snack packets",
+    "why": "Oils and snacks stay close to the cooking and grab zones.",
+    "eye": false,
+    "shelfIndex": 3,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Oil and vinegar bottles on turntable",
+      "size": "m",
+      "flags": [
+       "fragile"
+      ]
+     },
+     {
+      "name": "Snack packets in white bin",
+      "size": "m",
+      "flags": []
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "shelf"
+   },
+   {
+    "level": "Floor: heavy and produce",
+    "icon": "down",
+    "zone": "Rice \u00b7 Onions \u00b7 Potatoes \u00b7 Bottled drinks",
+    "why": "Heavy and bulky items are safest and easiest to lift from the floor.",
+    "eye": false,
+    "shelfIndex": 4,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Rice in airtight container",
+      "size": "l",
+      "flags": [
+       "heavy"
+      ]
+     },
+     {
+      "name": "Onions and potatoes in wire basket",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Green bottles in box",
+      "size": "m",
+      "flags": [
+       "heavy",
+       "fragile"
+      ]
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "floor"
+   }
+  ],
+  "layout": {
+   "type": "shelves",
+   "sections": [
+    {
+     "id": "main",
+     "label": "Main shelving",
+     "place": "back",
+     "rows": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ]
+    }
+   ]
+  },
+  "geometry": {
+   "unit": "in",
+   "width": 36,
+   "height": 84,
+   "depth": 16,
+   "shelfCount": 5,
+   "shelfYFracs": [
+    0.1,
+    0.34,
+    0.55,
+    0.74,
+    0.9
+   ],
+   "estimated": true
+  },
+  "safetyNotes": [
+   "Keep heavy rice and bottle crates on the floor, not overhead.",
+   "Glass jars and bottles sit on mid shelves where they are easy to grip."
+  ],
+  "productNeeds": [
+   {
+    "type": "label-set",
+    "qty": 1,
+    "purpose": "Label top baskets so contents are clear",
+    "targetZone": "Top shelf: baskets",
+    "maxDims": null,
+    "priority": "nice"
+   }
+  ],
+  "existingLede": "You already own most of what this pantry needs.",
+  "existing": [
+   {
+    "icon": "basket",
+    "title": "Woven baskets",
+    "detail": "Keep them for backup stock on the top shelf."
+   },
+   {
+    "icon": "jar",
+    "title": "Glass jars",
+    "detail": "Your dry goods zone is already working."
+   },
+   {
+    "icon": "turntable",
+    "title": "Oil turntable",
+    "detail": "Keeps bottles tidy and easy to spin."
+   },
+   {
+    "icon": "bin",
+    "title": "White snack bin",
+    "detail": "Contains packets in one grab zone."
+   }
+  ],
+  "dontBuy": "Skip new jars, bins and baskets. Your current ones cover every zone.",
+  "steps": [
+   {
+    "task": "Write on the basket tags",
+    "time": "10 min",
+    "why": "Blank tags save no time until they say what's inside.",
+    "rows": [
+     0
+    ],
+    "goal": null
+   },
+   {
+    "task": "Move paper towels to the top shelf",
+    "time": "5 min",
+    "why": "Frees eye-level space for food you reach for daily.",
+    "rows": [
+     0,
+     1
+    ],
+    "goal": null
+   },
+   {
+    "task": "Keep fruit and boxed breakfast at eye level",
+    "time": "5 min",
+    "why": "Daily items should be seen and grabbed fast.",
+    "rows": [
+     1
+    ],
+    "goal": null
+   },
+   {
+    "task": "Top up jars from backup packages",
+    "time": "15 min",
+    "why": "Full jars show what you have and what to restock.",
+    "rows": [
+     2
+    ],
+    "goal": null
+   },
+   {
+    "task": "Thin out the snack bin",
+    "time": "10 min",
+    "why": "A bin that isn't overfull is easier to dig through.",
+    "rows": [
+     3
+    ],
+    "goal": null
+   },
+   {
+    "task": "Check dates on cans and bottles",
+    "time": "10 min",
+    "why": "Spot expired items before restocking.",
+    "rows": [
+     2,
+     3,
+     4
+    ],
+    "goal": null
+   }
+  ],
+  "seenLayout": "shelves",
+  "seenSetup": null,
+  "spotted": [],
+  "time": "45-75 min",
+  "cost": "$0"
+ }
+}

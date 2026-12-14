@@ -1,0 +1,404 @@
+{
+ "source": "model-benchmark run2 C02 claude-sonnet-5-5 (PR 288 harness, 2026-12-14)",
+ "servedModel": "claude-sonnet-5-5",
+ "context": {
+  "spaceType": "pantry",
+  "room": "kitchen",
+  "setup": {
+   "id": "reachin",
+   "label": "Reach-in",
+   "archetype": "shelves",
+   "touched": true
+  },
+  "goal": null,
+  "goals": [],
+  "styles": [],
+  "shopping": "Use what I have",
+  "shoppingTouched": false,
+  "detected": [],
+  "categories": [],
+  "categoriesTouched": false,
+  "categoriesOffered": [
+   "Dry goods & grains",
+   "Canned goods",
+   "Snacks",
+   "Breakfast",
+   "Baking",
+   "Drinks",
+   "Spices & oils",
+   "Appliances",
+   "Bulk & overflow"
+  ],
+  "prefs": [],
+  "budget": null,
+  "effort": "Weekend reset",
+  "effortTouched": false,
+  "toggles": {},
+  "dims": null,
+  "dimsMeasured": false,
+  "metric": false,
+  "household": {
+   "adults": 2,
+   "kids": {
+    "present": false,
+    "count": 0,
+    "ages": [],
+    "ageYears": null
+   },
+   "pets": {
+    "present": false,
+    "count": 0,
+    "types": []
+   },
+   "mobility": [],
+   "notes": ""
+  }
+ },
+ "validation": {
+  "ok": false,
+  "errors": [
+   "a step tells the user to buy things that productNeeds does not list: \"Keep jars grouped, cans on the riser\" needs can-riser or shelf-riser. Add an entry to productNeeds for each, or rewrite the step to work with what is already in the space."
+  ]
+ },
+ "rawPlan": {
+  "spaceType": "Pantry",
+  "summary": "A tidy reach-in pantry with good jars and baskets, but mixed categories and unused floor and riser space.",
+  "categories": [
+   "Dry goods & grains",
+   "Canned goods",
+   "Snacks",
+   "Drinks",
+   "Spices & oils",
+   "Fresh produce",
+   "Paper goods",
+   "Boxed foods"
+  ],
+  "problems": [
+   "Paper towels share a shelf with food",
+   "Baskets hide their contents",
+   "Snack bags slump loosely in a bin",
+   "Potatoes and onions sit together"
+  ],
+  "opportunities": [
+   "Group dry goods in one jar zone",
+   "Keep daily items at eye level",
+   "Put snacks in a clear, labeled bin",
+   "Give oils and bottles their own tray"
+  ],
+  "map": [
+   {
+    "level": "Top shelf: baskets",
+    "icon": "up",
+    "zone": "Backup pasta \u00b7 Bulk packs \u00b7 Overflow",
+    "why": "Rarely used bulk items stay high and out of daily reach.",
+    "eye": false,
+    "shelfIndex": 0,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Lidded basket of backups",
+      "size": "l",
+      "flags": []
+     },
+     {
+      "name": "Basket of flatbreads and boxes",
+      "size": "l",
+      "flags": []
+     },
+     {
+      "name": "Basket of dried pasta",
+      "size": "l",
+      "flags": []
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "shelf"
+   },
+   {
+    "level": "Second shelf: eye level",
+    "icon": "eye",
+    "zone": "Fruit bowl \u00b7 Boxed cereal \u00b7 Paper towels",
+    "why": "Fresh fruit and boxes are seen and grabbed first at eye height.",
+    "eye": true,
+    "shelfIndex": 1,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Paper towel rolls",
+      "size": "l",
+      "flags": []
+     },
+     {
+      "name": "Fruit bowl",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Boxed foods",
+      "size": "m",
+      "flags": []
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "shelf"
+   },
+   {
+    "level": "Third shelf: jars and cans",
+    "icon": "middle",
+    "zone": "Lentils \u00b7 Peas \u00b7 Pasta \u00b7 Granola \u00b7 Canned goods",
+    "why": "Clear jars and a can riser make daily staples easy to scan.",
+    "eye": false,
+    "shelfIndex": 2,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Glass jars of lentils, peas, pasta, granola",
+      "size": "m",
+      "flags": [
+       "fragile"
+      ]
+     },
+     {
+      "name": "Canned goods on riser",
+      "size": "s",
+      "flags": []
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "shelf"
+   },
+   {
+    "level": "Fourth shelf: oils and snacks",
+    "icon": "middle",
+    "zone": "Cooking oils \u00b7 Vinegars \u00b7 Snack bags",
+    "why": "Oils on a turntable and snacks in a bin stay within easy reach.",
+    "eye": false,
+    "shelfIndex": 3,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Oil and vinegar bottles on tray",
+      "size": "m",
+      "flags": [
+       "fragile"
+      ]
+     },
+     {
+      "name": "Bin of snack bags",
+      "size": "l",
+      "flags": []
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "shelf"
+   },
+   {
+    "level": "Floor: heavy and bulk",
+    "icon": "down",
+    "zone": "Rice \u00b7 Potatoes \u00b7 Onions \u00b7 Bottled drinks",
+    "why": "Heavy bulk goods sit low where they are easy to slide out.",
+    "eye": false,
+    "shelfIndex": 4,
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "items": [
+     {
+      "name": "Rice in airtight bin",
+      "size": "l",
+      "flags": [
+       "heavy"
+      ]
+     },
+     {
+      "name": "Wire basket of onions and potatoes",
+      "size": "l",
+      "flags": []
+     },
+     {
+      "name": "Case of green bottles",
+      "size": "l",
+      "flags": [
+       "heavy",
+       "fragile"
+      ]
+     }
+    ],
+    "wall": null,
+    "tier": null,
+    "surface": "floor"
+   }
+  ],
+  "layout": {
+   "type": "shelves",
+   "sections": [
+    {
+     "id": "main",
+     "label": "Pantry shelves",
+     "place": "back",
+     "rows": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ]
+    }
+   ]
+  },
+  "geometry": {
+   "unit": "in",
+   "width": 30,
+   "height": 84,
+   "depth": 16,
+   "shelfCount": 5,
+   "shelfYFracs": [
+    0.05,
+    0.3,
+    0.5,
+    0.68,
+    0.88
+   ],
+   "estimated": true
+  },
+  "safetyNotes": [
+   "Keep glass jars and bottles off high shelves so they are easy to lift safely.",
+   "Store heavy bulk items like rice and bottle cases on the floor level."
+  ],
+  "productNeeds": [
+   {
+    "type": "label-set",
+    "qty": 1,
+    "purpose": "Label top baskets so contents are clear",
+    "targetZone": "Top shelf: baskets",
+    "maxDims": null,
+    "priority": "nice"
+   },
+   {
+    "type": "clear-bin",
+    "qty": 1,
+    "purpose": "Corral loose snack bags upright",
+    "targetZone": "Fourth shelf: oils and snacks",
+    "maxDims": {
+     "w_in": 14,
+     "h_in": 6,
+     "d_in": 15.5
+    },
+    "priority": "nice"
+   }
+  ],
+  "existingLede": "You already own most of what this pantry needs.",
+  "existing": [
+   {
+    "icon": "jar",
+    "title": "Glass jars",
+    "detail": "Keep dry goods grouped in the jar row."
+   },
+   {
+    "icon": "basket",
+    "title": "Woven baskets",
+    "detail": "Use them for backups and overflow up top."
+   },
+   {
+    "icon": "tray",
+    "title": "Wooden turntable",
+    "detail": "Keep oils and vinegars together here."
+   },
+   {
+    "icon": "bin",
+    "title": "White bin",
+    "detail": "Already works for snacks. Sort the bags inside."
+   }
+  ],
+  "dontBuy": "Skip new jars, baskets and risers. The ones you have already fit well.",
+  "steps": [
+   {
+    "task": "Empty one shelf at a time",
+    "time": "10 min",
+    "why": "Working shelf by shelf keeps the mess small.",
+    "rows": [
+     0,
+     1
+    ],
+    "goal": null
+   },
+   {
+    "task": "Check dates and toss expired food",
+    "time": "15 min",
+    "why": "Frees space and shows what you really have.",
+    "rows": [
+     2,
+     3
+    ],
+    "goal": null
+   },
+   {
+    "task": "Move paper towels out of the food zone",
+    "time": "5 min",
+    "why": "Keeps food shelves for food only.",
+    "rows": [
+     1
+    ],
+    "goal": null
+   },
+   {
+    "task": "Write labels for the top baskets",
+    "time": "10 min",
+    "why": "Hidden contents are easier to find with tags.",
+    "rows": [
+     0
+    ],
+    "goal": null
+   },
+   {
+    "task": "Sort snack bags by type in the bin",
+    "time": "10 min",
+    "why": "Stops slumping and shows what is left.",
+    "rows": [
+     3
+    ],
+    "goal": null
+   },
+   {
+    "task": "Keep jars grouped, cans on the riser",
+    "time": "10 min",
+    "why": "One staple zone speeds up cooking.",
+    "rows": [
+     2
+    ],
+    "goal": null
+   },
+   {
+    "task": "Keep rice, produce and drinks on the floor",
+    "time": "10 min",
+    "why": "Heavy items are safest and easiest low.",
+    "rows": [
+     4
+    ],
+    "goal": null
+   }
+  ],
+  "seenLayout": "shelves",
+  "seenSetup": null,
+  "spotted": [],
+  "time": "60-90 min",
+  "cost": "$0 / $10-20"
+ }
+}
