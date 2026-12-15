@@ -435,13 +435,12 @@ Also open, unnumbered (from the dated sections):
 Closed: 2-5, 9-12, 15-17 (#217), 18-21 (#218-#221), 24 (live 11-24);
 Spotted 4 (5.5) vs 8 (4.6): 4.6 padded; inputs differed, 5.5's recall untested (archive, 10-06).
 
-15. **Supabase Preview check fails on every PR (since before PR 292):**
-    "Remote migration versions not found in local migrations directory".
-    Remote history holds 7 timestamped migrations (20260728231041 ...
-    20260915222117) that are not files here, and 0008-0012 were applied by
-    hand without being recorded. Needs an owner-approved
-    `supabase migration repair` (or the missing files pulled in); not a
-    code fault, and no infra was changed to work around it.
+15. **Supabase Preview / migration history (fixed 12-15, PR 294):** local
+    0008-0012 were renamed to the versions production recorded them under
+    (20260729185333 ... 20260915222117), and the two remote-only
+    analysis_diagnostics migrations were added from production's own history.
+    Local and remote now list the same 14 versions; no database change was
+    made. New migrations: use a timestamp version (`supabase migration new`).
 16. **Owed reviews:** a human second review of the round-2 scan judgments,
     with a verdict for each unjudged claim; real-photo acceptance cases in
     `docs/acceptance-scenarios.md` are planned, not run (each needs approval).

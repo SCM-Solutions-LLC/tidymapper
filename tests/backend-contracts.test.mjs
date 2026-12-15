@@ -8,8 +8,8 @@ const migrations = [1, 2, 3, 4, 5, 6, 7]
     try { return readFileSync(new URL(`../supabase/migrations/000${n}_atomic_usage_and_storage.sql`, import.meta.url), 'utf8'); }
     catch { return ''; }
   }).join('\n');
-const retention = readFileSync(new URL('../supabase/migrations/0011_event_retention.sql', import.meta.url), 'utf8');
-const advisorFixes = readFileSync(new URL('../supabase/migrations/0012_advisor_rls_and_indexes.sql', import.meta.url), 'utf8');
+const retention = readFileSync(new URL('../supabase/migrations/20260915221236_event_retention.sql', import.meta.url), 'utf8');
+const advisorFixes = readFileSync(new URL('../supabase/migrations/20260915222117_advisor_rls_and_indexes.sql', import.meta.url), 'utf8');
 const renderAfter = readFileSync(new URL('../supabase/functions/render-after/index.ts', import.meta.url), 'utf8');
 const getSharedSpace = readFileSync(new URL('../supabase/functions/get-shared-space/index.ts', import.meta.url), 'utf8');
 const auth = readFileSync(new URL('../supabase/functions/_shared/auth.ts', import.meta.url), 'utf8');
@@ -205,7 +205,7 @@ test('form submissions go through the rate-limited function, not straight to the
   assert.match(submitForm, /23505/);
 
   const dropPolicies = readFileSync(
-    new URL('../supabase/migrations/0008_form_submissions_via_function.sql', import.meta.url), 'utf8');
+    new URL('../supabase/migrations/20260729185333_form_submissions_via_function.sql', import.meta.url), 'utf8');
   assert.match(dropPolicies, /drop policy if exists "anyone can submit" on public\.feedback/);
   assert.match(dropPolicies, /drop policy if exists "anyone can request an invite" on public\.invite_requests/);
 });
