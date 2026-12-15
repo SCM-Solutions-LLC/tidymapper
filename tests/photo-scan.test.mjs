@@ -232,9 +232,14 @@ test('cleaning products and medicine the model only "spotted" are moved up and f
   const v = validatePlan(toddlerPlan(), toddlerHome);
   assert.equal(v.ok, true, v.errors.join('\n'));
   const top = v.value.map.find((r) => r.shelfIndex === 0);
-  assert.deepEqual(top.items.filter((i) => i.flags.includes('chemical')).map((i) => i.name),
+  assert.deepEqual(top.items.filter((i) => i.flags.includes('chemical') || i.flags.includes('sharp')).map((i) => i.name),
     ['Cleaning and medicine bottles', 'Pet medication syringes']);
-  assert.equal(top.safety.flag, 'keep-high');
+  assert.equal(top.items.find((i) => i.name === 'Pet medication syringes').flags.includes('sharp'), true, 'a syringe is a needle');
+  /* The household has a pet of no named type, which counts as a climber
+     (hazards.js householdRisk): height is not a barrier, so the row asks
+     for a latch rather than claiming "keep high" is enough. */
+  assert.equal(top.safety.flag, 'lock-or-latch');
+  assert.match(top.safety.why, /add a latch/i, 'the why recommends a latch; it does not say one exists');
   assert.ok(top.safety.why);
   // Not left on the kids' shelf, and no longer offered as a chip.
   assert.equal(v.value.map.find((r) => r.shelfIndex === 3).items.some((i) => i.flags.includes('chemical')), false);

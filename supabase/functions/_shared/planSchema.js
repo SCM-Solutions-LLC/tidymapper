@@ -4,6 +4,9 @@
 // test suite (via the "zod" npm package in package.json) so the exact same
 // rules run in both places.
 import { z } from 'zod';
+import { hazardFlagFor, overheadKind, dogToxicFood, householdRisk, YOUNG_KID_MAX_AGE as HOUSEHOLD_YOUNG_KID_MAX_AGE } from './hazards.js';
+
+export { hazardFlagFor, overheadKind } from './hazards.js';
 
 export const PRODUCT_TYPES = ['clear-bin', 'basket', 'turntable', 'can-riser', 'shelf-riser', 'door-rack', 'airtight-container', 'drawer-organizer', 'hook-rack', 'label-set', 'safety-latch'];
 export const SAFETY_FLAGS = ['kid-safe', 'keep-high', 'lock-or-latch'];
@@ -240,7 +243,7 @@ function issuesToStrings(zodError) {
    prompt describes differently is how three production plans were thrown away
    after the user had already waited out the analysis. */
 export const KID_REACH_IN = 48;      // "must NEVER be placed below 48 inches"
-export const YOUNG_KID_MAX_AGE = 9;  // "when kids ages 0-9 are present"
+export const YOUNG_KID_MAX_AGE = HOUSEHOLD_YOUNG_KID_MAX_AGE;  // "when kids ages 0-9 are present" (hazards.js)
 /* The flags where "within a small child's reach" IS the danger, and so the
    only two the height rule applies to.
 
@@ -665,16 +668,6 @@ function repairOptionalFields(plan, context) {
    repairOptionalFields, which drops "spotted" entirely when there is no
    confirmed list, so the hazard is placed either way. Narrow on purpose:
    cooking spray is food. */
-const HAZARD_NAME = /\b(?:bleach|cleaners?|cleaning|detergents?|disinfect\w*|sprays?|medicines?|medications?|meds|pills?|vitamins?|supplements?|syringes?|pesticides?|insecticides?|poisons?|chemicals?|solvents?|lighter fluid|antifreeze|knife|knives|blades?|razors?|scissors)\b/i;
-const NOT_HAZARD = /\bcooking spray\b|\boil spray\b/i;
-const SHARP_NAME = /\b(?:knife|knives|blades?|razors?|scissors)\b/i;
-
-export function hazardFlagFor(name) {
-  const n = String(name == null ? '' : name);
-  if (!HAZARD_NAME.test(n) || NOT_HAZARD.test(n)) return null;
-  return SHARP_NAME.test(n) ? 'sharp' : 'chemical';
-}
-
 export function placeSpottedHazards(plan, context = {}) {
   if (!Array.isArray(plan.spotted) || !plan.spotted.length || !plan.map.length) return;
   const household = (context && context.household) || {};
@@ -842,170 +835,75 @@ export function mergeFloorRows(plan) {
   }
 }
 
-/* Nothing heavy or breakable sits above the eye-level row, in any household.
+/* Row heights, two ways, because the plan's own number is not always the
+   room's. shelfYFracs is one list for the whole plan, and for a multi-wall
+   space the prompt has the model restart it on every wall, which
+   normalizeShelfYFracs then replaces with even spacing across ALL rows: the
+   top shelf of the third wall comes out near the floor. The 3D builder
+   draws each wall's rows over the same boards, top to bottom
+   (js/three/roomBoards.js roomPlanFor), so a wall-based estimate follows it.
 
-   The benchmark's cropped pantry photo (C03) came back from the production
-   model, in two runs out of two, with "Bottles and jars" flagged fragile on
-   the top shelf of a 72-inch pantry, over an eye-level row it had marked
-   itself. The prompt only said "heavy items go LOW" inside the rules that
-   apply when there are children, so a plan for two adults had nothing
-   telling it otherwise, and nothing here checked. A glass jar that slips
-   from over your head breaks on you, whoever lives in the house.
-
-   Repaired rather than rejected, so it holds whatever model wrote the plan
-   and never costs the user a retry: each such item moves down to a row the
-   plan itself says is at or below eye level, on the same wall. Heavy items,
-   and every item when young children live there, go to the lowest suitable
-   row; a breakable that is not heavy goes to the eye-level row, which keeps
-   it in easy reach. A note in safetyNotes says what moved where, so the plan
-   explains itself.
-
-   What counts: an item flagged heavy, an item flagged fragile whose name
-   says glass, a bottle, a jar or a jug, and an unflagged item named as glass
-   bottles or jars. A fragile cereal box is not a hazard overhead, and
-   drinking glasses are often kept high on purpose, so "glasses" alone is not
-   moved. Chemical or sharp items with a young child in the house are left
-   where they are: those are meant to be high, and moving one low would break
-   the rule checkInvariants enforces. Rods, doors, pegboards, hooks and
-   drawers never receive a moved item. */
-const BREAKABLE_NAME = /\b(?:bottles?|bottled|jars?|jugs?|carafes?|decanters?)\b|\bglass\b(?!es)/i;
-const GLASS_CONTAINER = /\bglass\b(?!es)/i;
-const CONTAINER_WORD = /\b(?:bottles?|bottled|jars?|jugs?)\b/i;
-const RECEIVING_SURFACES = new Set(['shelf', 'floor', 'worktop']);
-const WAIST_IN = 36;
-const STEP_FILLER = new Set(['and', 'the', 'for', 'with', 'all', 'box', 'bag', 'set']);
-
-export function overheadKind(item) {
-  const flags = (item && item.flags) || [];
-  const name = String((item && item.name) || '');
-  if (flags.includes('heavy')) return 'heavy';
-  if (flags.includes('fragile') && BREAKABLE_NAME.test(name)) return 'breakable';
-  if (GLASS_CONTAINER.test(name) && CONTAINER_WORD.test(name)) return 'breakable';
-  return null;
+   `low` is the smaller of the two estimates and `high` the larger. A rule
+   that needs a thing OUT of reach reads `low`, so it holds whichever reading
+   is right; a rule that asks whether a thing is OVERHEAD reads `high`. For a
+   single unit the two are the same number. */
+const FLOOR_LIKE = (r) => r.surface === 'floor' || r.wall === 'floor';
+function rowHeights(plan) {
+  const low = new Map();
+  const high = new Map();
+  const H = Number(plan.geometry && plan.geometry.height) || 0;
+  const multiWall = (plan.map || []).some((r) => r.wall != null && r.wall !== 'floor');
+  const wallEst = new Map();
+  if (multiWall && H > 0) {
+    const groups = new Map();
+    for (const r of plan.map) {
+      if (FLOOR_LIKE(r)) { wallEst.set(r, 0); continue; }
+      const k = r.wall == null ? '' : r.wall;
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(r);
+    }
+    const top = H * 0.9;
+    const bottom = Math.min(6, top);
+    for (const rows of groups.values()) {
+      rows.sort((a, b) => a.shelfIndex - b.shelfIndex);
+      const k = rows.length;
+      rows.forEach((r, t) => wallEst.set(r, k === 1 ? Math.min(60, top) : bottom + (top - bottom) * (1 - t / (k - 1))));
+    }
+  }
+  for (const r of plan.map || []) {
+    const byFrac = FLOOR_LIKE(r) ? 0 : rowHeightIn(plan, r);
+    const byWall = wallEst.has(r) ? wallEst.get(r) : null;
+    const known = [byFrac, byWall].filter((v) => v !== null && Number.isFinite(v));
+    low.set(r, known.length ? Math.min(...known) : null);
+    high.set(r, known.length ? Math.max(...known) : null);
+  }
+  return { low, high };
 }
 
-const lowerFirst = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s);
-
-/* A step that sends a moved item back up. The live run on a real pantry
-   (12-14) put the slow cooker on the top shelf; this repair moved it to the
-   lower shelf and said so in safetyNotes, and step 4 still read "Move the
-   slow cooker and small appliances to the top shelf", so the plan told the
-   user to do the one thing its own safety note had just undone.
-
-   Only a task that names the item and sends it "to", "onto", "on" or "up to"
-   the row it left, by that row's level name, or "the top shelf" / "up high"
-   when that row is the wall's top one, and names nothing that is still on
-   that row. The destination is rewritten to the
-   new row's level; nothing else in the task changes, so it stays inside the
-   word limit it already met. */
-const escapeRe = (t) => String(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-function retargetSteps(plan, notes) {
-  for (const n of notes) {
-    const key = thingKey(n.name);
-    const words = key.split(' ').filter((w) => w.length >= 3 && !STEP_FILLER.has(w));
-    const wallRows = (plan.map || []).filter((r) => (r.wall == null ? '' : r.wall) === (n.from.wall == null ? '' : n.from.wall));
-    const isTop = wallRows.every((r) => r.shelfIndex >= n.from.shelfIndex);
-    const places = [String(n.from.level || '').trim()].filter(Boolean).map(escapeRe);
-    if (isTop) places.push('top shelf', 'highest shelf');
-    if (!places.length) continue;
-    const dest = new RegExp(`\\b(to|onto|on|up to)\\s+(?:the\\s+)?(?:${places.join('|')})\\b`, 'i');
-    const high = isTop ? /\b(?:up high|up top|overhead)\b/i : null;
-    const toLevel = lowerFirst(String(n.to.level || 'lower shelf'));
-    for (const step of plan.steps || []) {
-      const task = String(step.task || '');
-      const t = thingKey(task);
-      const names = (w) => ` ${t} `.includes(` ${w} `);
-      if (!words.some(names)) continue;
-      /* A task that also sends something still on that row up there is
-         right about that thing; leave it rather than move both down. */
-      const stays = (n.from.items || []).some((it) => thingKey(it && it.name).split(' ')
-        .filter((w) => w.length >= 3 && !STEP_FILLER.has(w) && !words.includes(w)).some(names));
-      if (stays) continue;
-      let next = task.replace(dest, (_, prep) => `${/^up to$/i.test(prep) ? 'to' : prep} the ${toLevel}`);
-      if (next === task && high) next = task.replace(high, `on the ${toLevel}`);
-      if (next !== task) step.task = next;
-    }
+/* Move one item between rows and keep the titles honest: the source row's
+   zone loses a part that named only the moved thing (keeping at least one),
+   the receiving row's zone gains it. Shared by every repair that relocates
+   something, so a moved item cannot stay named on the shelf it left. */
+function moveItem(item, from, to) {
+  from.items = (from.items || []).filter((it) => it !== item);
+  if (!Array.isArray(to.items)) to.items = [];
+  to.items.push(item);
+  const key = thingKey(item.name);
+  const parts = String(from.zone || '').split(' · ');
+  const names = (p) => samePhrase(thingKey(p), key);
+  const stays = parts.filter((p) => !names(p));
+  if (stays.length && stays.length < parts.length) {
+    const has = String(to.zone || '').split(' · ').filter(Boolean);
+    for (const p of parts.filter(names)) if (!has.some((q) => q.toLowerCase() === p.toLowerCase())) has.push(p);
+    to.zone = has.join(' · ');
+    from.zone = stays.join(' · ');
   }
 }
 
-export function lowerHeavyOverhead(plan, context) {
-  const household = (context && context.household) || {};
-  const kids = household.kids || {};
-  const ageYears = kids.ageYears;
-  const youngKids = kids.present === true
-    && (!ageYears || !Number.isFinite(Number(ageYears.min)) || Number(ageYears.min) <= YOUNG_KID_MAX_AGE);
-  const notes = [];
-
-  const groups = new Map();
-  for (const row of plan.map || []) {
-    const key = row.wall == null ? '' : row.wall;
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(row);
-  }
-  for (const rows of groups.values()) {
-    rows.sort((a, b) => a.shelfIndex - b.shelfIndex);
-    const eye = rows.find((r) => r.eye === true);
-    if (!eye) continue;
-    const high = rows.filter((r) => r.shelfIndex < eye.shelfIndex);
-    const receivers = rows.filter((r) => r.shelfIndex >= eye.shelfIndex
-      && (r.surface == null || RECEIVING_SURFACES.has(r.surface)));
-    if (!high.length || !receivers.length) continue;
-
-    for (const row of high) {
-      if (!Array.isArray(row.items)) continue;
-      const kept = [];
-      for (const item of row.items) {
-        const kind = overheadKind(item);
-        const hazard = (item.flags || []).some((f) => HAZARD_ITEM_FLAGS.includes(f));
-        if (!kind || (hazard && youngKids)) { kept.push(item); continue; }
-        /* With a child in the house a row marked kid-safe never takes glass
-           (the prompt says so), so it is passed over when there is another. */
-        const allowed = youngKids
-          ? (receivers.filter((r) => !(r.safety && r.safety.flag === 'kid-safe')).length
-            ? receivers.filter((r) => !(r.safety && r.safety.flag === 'kid-safe'))
-            : receivers)
-          : receivers;
-        let target;
-        if (kind === 'heavy' || youngKids) {
-          target = allowed[allowed.length - 1];
-          if (youngKids) {
-            const atWaist = allowed.filter((r) => {
-              const h = rowHeightIn(plan, r);
-              return h !== null && h <= WAIST_IN;
-            });
-            if (atWaist.length) target = atWaist[atWaist.length - 1];
-          }
-        } else {
-          target = allowed[0];
-        }
-        if (!Array.isArray(target.items)) target.items = [];
-        target.items.push(item);
-        notes.push({ name: item.name, from: row, to: target });
-      }
-      if (kept.length === row.items.length) continue;
-      row.items = kept;
-
-      /* The source row's zone loses the parts that named what left, as in
-         dropItemsMovedOff, keeping at least one; the receiving row's zone
-         gains them, since every zone part names something on its row. */
-      const movedHere = notes.filter((n) => n.from === row);
-      const zoneParts = String(row.zone || '').split(' · ');
-      const movesPart = (p) => movedHere.some((n) => samePhrase(thingKey(p), thingKey(n.name)));
-      const stays = zoneParts.filter((p) => !movesPart(p));
-      if (stays.length && stays.length < zoneParts.length) {
-        for (const p of zoneParts.filter(movesPart)) {
-          const to = movedHere.find((n) => samePhrase(thingKey(p), thingKey(n.name))).to;
-          const has = String(to.zone || '').split(' · ');
-          if (!has.some((q) => q.toLowerCase() === p.toLowerCase())) to.zone = [...has.filter(Boolean), p].join(' · ');
-        }
-        row.zone = stays.join(' · ');
-      }
-    }
-  }
-  if (!notes.length) return;
-
-  /* A step that worked on the item's old row now also names its new one, so
-     the report prints both places under it. */
+/* After a move: every step that worked on the old row and names the thing
+   also names the new row, and a step that sends it back to the old row by
+   name is rewritten (retargetSteps). */
+function followMoves(plan, notes) {
   for (const n of notes) {
     const key = thingKey(n.name);
     for (const step of plan.steps || []) {
@@ -1016,19 +914,326 @@ export function lowerHeavyOverhead(plan, context) {
     }
   }
   retargetSteps(plan, notes);
+}
+
+function addSafetyNotes(plan, lines) {
+  const have = Array.isArray(plan.safetyNotes) ? plan.safetyNotes : [];
+  const fresh = lines.filter((l) => !have.includes(l));
+  if (fresh.length) plan.safetyNotes = [...fresh, ...have];
+}
+
+const listOfNames = (names) => (names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+
+/* Nothing heavy or breakable sits overhead, in any household.
+
+   The benchmark's cropped pantry photo (C03) came back from the production
+   model, in two runs out of two, with "Bottles and jars" flagged fragile on
+   the top shelf of a 72-inch pantry, over an eye-level row it had marked
+   itself. A glass jar that slips from over your head breaks on you, whoever
+   lives in the house.
+
+   Overhead is decided two ways, so the repair does not depend on the model
+   marking an eye-level row: a row above the wall's eye row, or a row whose
+   height is over OVERHEAD_IN. A wall with no eye row takes the highest row
+   at or under EYE_IN as its eye row; this used to skip the wall entirely, so
+   a plan that forgot the marker kept its cans on the top shelf. Heavy by
+   name counts as well as by flag (hazards.js heavyByName).
+
+   Repaired rather than rejected: each such item moves down to a row at or
+   below eye level on the same wall. Heavy items, and every item when young
+   children live there, go to the lowest suitable row; a breakable that is
+   not heavy goes to the eye-level row. A chemical or sharp thing in a home
+   with a child or a pet (or a home nobody described) moves only to a row
+   still well out of reach (HAZARD_MOVE_MIN_IN), and otherwise stays high:
+   lowering it would trade one danger for another. Rods, doors, pegboards,
+   hooks and drawers never receive a moved item. */
+const RECEIVING_SURFACES = new Set(['shelf', 'floor', 'worktop']);
+const WAIST_IN = 36;
+export const EYE_IN = 60;
+export const OVERHEAD_IN = 66;
+export const HAZARD_MOVE_MIN_IN = 54;
+const STEP_FILLER = new Set(['and', 'the', 'for', 'with', 'all', 'box', 'bag', 'set']);
+
+const lowerFirst = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s);
+
+/* A step that sends a moved item back where it came from. The live run on a
+   real pantry (12-14) put the slow cooker on the top shelf; the overhead
+   repair moved it down and said so in safetyNotes, and step 4 still read
+   "Move the slow cooker and small appliances to the top shelf", so the plan
+   told the user to do the one thing its own safety note had just undone.
+
+   Per step, not per item, so one instruction naming several moved things is
+   rewritten once and agrees with all of them: a task that names a moved
+   item and sends it "to", "onto", "on" or "up to" the row it left, by that
+   row's level name ("the top shelf" / "up high" for a wall's top row, "the
+   floor" for a floor row), gets the new row's level, or "the lower shelves"
+   / "the upper shelves" when the things it names went to different rows. A
+   task that also names something still on the old row is right about that
+   thing and is left alone; nothing else in the task changes, so it stays
+   inside the word limit it already met. */
+const escapeRe = (t) => String(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function retargetSteps(plan, notes) {
+  const placesOf = (n) => {
+    const wallRows = (plan.map || []).filter((r) => (r.wall == null ? '' : r.wall) === (n.from.wall == null ? '' : n.from.wall));
+    const isTop = wallRows.every((r) => r.shelfIndex >= n.from.shelfIndex);
+    const places = [String(n.from.level || '').trim()].filter(Boolean).map(escapeRe);
+    if (isTop) places.push('top shelf', 'highest shelf');
+    if (n.from.surface === 'floor') places.push('floor');
+    return { places, isTop };
+  };
+  for (const step of plan.steps || []) {
+    const task = String(step.task || '');
+    const t = thingKey(task);
+    const names = (w) => ` ${t} `.includes(` ${w} `);
+    const hits = [];
+    for (const n of notes) {
+      const words = thingKey(n.name).split(' ').filter((w) => w.length >= 3 && !STEP_FILLER.has(w));
+      if (!words.some(names)) continue;
+      const { places, isTop } = placesOf(n);
+      if (!places.length) continue;
+      const dest = new RegExp(`\\b(to|onto|on|up to)\\s+(?:the\\s+)?(?:${places.join('|')})\\b`, 'i');
+      const high = isTop ? /\b(?:up high|up top|overhead)\b/i : null;
+      if (!dest.test(task) && !(high && high.test(task))) continue;
+      /* A task that also sends something still on that row up there is
+         right about that thing; leave it rather than move both. */
+      const stays = (n.from.items || []).some((it) => thingKey(it && it.name).split(' ')
+        .filter((w) => w.length >= 3 && !STEP_FILLER.has(w) && !words.includes(w)).some(names));
+      if (stays) { hits.length = 0; hits.push(null); break; }
+      hits.push({ n, dest, high });
+    }
+    if (!hits.length || hits[0] === null) continue;
+    const levels = [...new Set(hits.map((h) => lowerFirst(String(h.n.to.level || 'lower shelf'))))];
+    const up = hits.every((h) => h.n.to.shelfIndex < h.n.from.shelfIndex);
+    const toLevel = levels.length === 1 ? levels[0] : (up ? 'upper shelves' : 'lower shelves');
+    let next = task;
+    for (const h of hits) {
+      next = next.replace(h.dest, (_, prep) => `${/^up to$/i.test(prep) ? 'to' : prep} the ${toLevel}`);
+      if (h.high) next = next.replace(h.high, `on the ${toLevel}`);
+    }
+    if (next !== task) step.task = next;
+  }
+}
+
+export function lowerHeavyOverhead(plan, context) {
+  const risk = householdRisk(context && context.household);
+  const youngKids = risk.youngKids;
+  const guardHazards = risk.youngKids || risk.dog || risk.cat || risk.kidsPresent || risk.unknown;
+  const { low, high } = rowHeights(plan);
+  const notes = [];
+
+  const groups = new Map();
+  for (const row of plan.map || []) {
+    const key = row.wall == null ? '' : row.wall;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(row);
+  }
+  for (const rows of groups.values()) {
+    rows.sort((a, b) => a.shelfIndex - b.shelfIndex);
+    const hi = (r) => high.get(r);
+    let eye = rows.find((r) => r.eye === true);
+    if (!eye) eye = rows.find((r) => hi(r) !== null && hi(r) <= EYE_IN) || null;
+    if (!eye) continue;
+    const isHigh = (r) => r.shelfIndex < eye.shelfIndex || (hi(r) !== null && hi(r) > OVERHEAD_IN);
+    const high2 = rows.filter(isHigh);
+    const receivers = rows.filter((r) => !isHigh(r) && r.shelfIndex >= eye.shelfIndex
+      && (r.surface == null || RECEIVING_SURFACES.has(r.surface)));
+    if (!high2.length || !receivers.length) continue;
+
+    for (const row of high2) {
+      if (!Array.isArray(row.items)) continue;
+      for (const item of [...row.items]) {
+        const kind = overheadKind(item);
+        if (!kind) continue;
+        const hazard = (item.flags || []).some((f) => HAZARD_ITEM_FLAGS.includes(f)) || !!hazardFlagFor(item.name);
+        /* With a child in the house a row marked kid-safe never takes glass
+           (the prompt says so), so it is passed over when there is another. */
+        let allowed = youngKids
+          ? (receivers.filter((r) => !(r.safety && r.safety.flag === 'kid-safe')).length
+            ? receivers.filter((r) => !(r.safety && r.safety.flag === 'kid-safe'))
+            : receivers)
+          : receivers;
+        if (hazard && guardHazards) {
+          allowed = allowed.filter((r) => low.get(r) !== null && low.get(r) >= HAZARD_MOVE_MIN_IN
+            && !kidItemsOn(r).length && r.surface !== 'floor');
+        }
+        if (!allowed.length) continue;
+        let target;
+        if (kind === 'heavy' || youngKids) {
+          target = allowed[allowed.length - 1];
+          if (youngKids && !hazard) {
+            const atWaist = allowed.filter((r) => {
+              const h = high.get(r);
+              return h !== null && h <= WAIST_IN;
+            });
+            if (atWaist.length) target = atWaist[atWaist.length - 1];
+          }
+        } else {
+          target = allowed[0];
+        }
+        moveItem(item, row, target);
+        notes.push({ name: item.name, from: row, to: target });
+      }
+    }
+  }
+  if (!notes.length) return;
+  followMoves(plan, notes);
 
   const byTarget = new Map();
   for (const n of notes) {
     if (!byTarget.has(n.to)) byTarget.set(n.to, []);
     byTarget.get(n.to).push(n.name);
   }
-  const lines = [...byTarget].map(([to, names]) => {
-    const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-    return `${list} moved down to the ${lowerFirst(String(to.level || 'lower shelf'))}, so nothing heavy or breakable sits overhead.`;
-  });
   /* First, because the client shows at most six notes and this one says the
      plan was changed. */
-  plan.safetyNotes = [...lines, ...(Array.isArray(plan.safetyNotes) ? plan.safetyNotes : [])];
+  addSafetyNotes(plan, [...byTarget].map(([to, names]) =>
+    `${listOfNames(names)} moved down to the ${lowerFirst(String(to.level || 'lower shelf'))}, so nothing heavy or breakable sits overhead.`));
+}
+
+/* Chemicals, medicine, sharp things and, with a dog, the foods that poison
+   one: where they may sit, decided from the household and the row heights,
+   not left to the prompt.
+
+   - A young child, a dog, or a household nobody described: out of reach,
+     meaning a row at least KID_REACH_IN up by the LOWER height estimate,
+     with nothing a child uses daily on it. Otherwise the thing moves to the
+     highest such row (a heavy one to the lowest, so it does not go
+     overhead).
+   - A cat, or a pet nobody named: height is no barrier, a cat reaches any
+     shelf. The row is flagged lock-or-latch and its why says what to ADD,
+     a latched cabinet or a locking bin, because a badge is not a door and
+     the plan must not read as if one were already there.
+   - Nowhere out of reach at all: the row is flagged lock-or-latch with the
+     same "add a latch" wording, and a safety note says to store the thing
+     somewhere that latches, here or elsewhere in the home.
+
+   An unknown household gets the moves and the notes but no badge, since
+   the validator rejects a badge in a home with no kids and no pets.
+   Runs after lowerHeavyOverhead, on final positions, and before
+   checkInvariants, so a plan it leaves alone is still checked. */
+export const PET_TOXIC_FLAG = 'pet-toxic';
+const LATCH_WHY_CAT = (names) => `Cats can climb to any shelf, so height alone will not stop them. Keep ${names} in a latched cabinet or a locking bin, and add a latch if this spot has none.`;
+const LATCH_WHY_REACH = (names) => `No shelf here is out of reach, so keep ${names} in a latched cabinet or a locking bin. Add a child-safety latch if this spot has none.`;
+export function secureHazards(plan, context) {
+  const risk = householdRisk(context && context.household);
+  const needReach = risk.youngKids || risk.dog || risk.unknown;
+  if (!needReach && !risk.cat && !risk.kidsPresent) return;
+  const canFlag = risk.kidsPresent || risk.petsPresent;
+  const { low, high } = rowHeights(plan);
+  const moves = [];
+  const lines = [];
+  const homeless = [];
+
+  const isHazard = (item) => {
+    const named = hazardFlagFor(item && item.name);
+    const flags = Array.isArray(item.flags) ? item.flags : (item.flags = []);
+    if (named && !flags.some((f) => HAZARD_ITEM_FLAGS.includes(f))) flags.push(named);
+    if (risk.dog && dogToxicFood(item.name) && !flags.includes(PET_TOXIC_FLAG)) flags.push(PET_TOXIC_FLAG);
+    return flags.some((f) => HAZARD_ITEM_FLAGS.includes(f)) || (risk.dog && flags.includes(PET_TOXIC_FLAG));
+  };
+  const reachable = (row) => { const h = low.get(row); return h === null || h < KID_REACH_IN; };
+  const receives = (r) => r.surface == null || r.surface === 'shelf' || r.surface === 'worktop';
+  const okFor = (row) => {
+    if (risk.kidsPresent && kidItemsOn(row).length) return false;
+    if (row.safety && row.safety.flag === 'kid-safe') return false;
+    if (needReach && reachable(row) && !(row.safety && row.safety.flag === 'lock-or-latch' && canFlag)) return false;
+    return true;
+  };
+
+  for (const row of [...(plan.map || [])]) {
+    for (const item of [...(row.items || [])]) {
+      if (!item || !isHazard(item) || okFor(row)) continue;
+      const candidates = plan.map.filter((r) => r !== row && receives(r) && !reachable(r)
+        && !kidItemsOn(r).length && !(r.safety && r.safety.flag === 'kid-safe'));
+      if (candidates.length) {
+        const byHeight = candidates.slice().sort((a, b) => (low.get(a) ?? 0) - (low.get(b) ?? 0));
+        const heavy = overheadKind(item) === 'heavy';
+        const target = heavy
+          ? (byHeight.find((r) => (high.get(r) ?? 0) <= OVERHEAD_IN) || byHeight[0])
+          : byHeight[byHeight.length - 1];
+        moveItem(item, row, target);
+        moves.push({ name: item.name, from: row, to: target });
+        continue;
+      }
+      homeless.push(item.name);
+      if (canFlag && !(row.safety && row.safety.flag === 'lock-or-latch') && !kidItemsOn(row).length) {
+        row.safety = { flag: 'lock-or-latch', why: LATCH_WHY_REACH(lowerFirst(item.name)) };
+      }
+    }
+  }
+
+  /* Cats: every row that ends up holding a hazard needs a barrier. */
+  if (risk.cat) {
+    for (const row of plan.map || []) {
+      const names = (row.items || []).filter((it) => it && (it.flags || []).some((f) => HAZARD_ITEM_FLAGS.includes(f))).map((it) => it.name);
+      if (!names.length || kidItemsOn(row).length) continue;
+      if (!(row.safety && row.safety.flag === 'lock-or-latch')) {
+        row.safety = { flag: 'lock-or-latch', why: LATCH_WHY_CAT(lowerFirst(listOfNames(names))) };
+      }
+    }
+  }
+
+  if (moves.length) {
+    followMoves(plan, moves);
+    const byTarget = new Map();
+    for (const n of moves) {
+      if (!byTarget.has(n.to)) byTarget.set(n.to, []);
+      byTarget.get(n.to).push(n.name);
+    }
+    for (const [to, names] of byTarget) {
+      lines.push(`${listOfNames(names)} moved up to the ${lowerFirst(String(to.level || 'upper shelf'))}, out of reach.`);
+    }
+    /* Somewhere a flag says "keep-high" or nothing at all: with kids or
+       pets in the house a row that now holds a hazard says why it is there. */
+    for (const to of byTarget.keys()) {
+      if (canFlag && !(to.safety && to.safety.flag)) {
+        to.safety = { flag: 'keep-high', why: 'Cleaners, medicine and sharp things sit up here, out of reach.' };
+      }
+    }
+  }
+  if (homeless.length) {
+    lines.push(`Nothing in this space is out of reach for ${lowerFirst(listOfNames([...new Set(homeless)]))}. Store ${homeless.length === 1 ? 'it' : 'them'} in a cabinet that latches, here or elsewhere in your home.`);
+  }
+  if (lines.length) addSafetyNotes(plan, lines);
+}
+
+/* "Kid-frequent items go on the lowest safe shelf so children can reach
+   them without climbing." The validator only caught the half where the plan
+   contradicted itself (a kid-frequent item on a latched row) and threw the
+   analysis away for it; an after-school snack on a 70-inch shelf passed.
+   Repaired: such an item moves to the highest row a child reaches
+   (KID_REACH_IN by the HIGHER estimate, so it really is in reach) that
+   holds no hazard and carries no keep-high or latch flag. Nowhere suitable:
+   it stays, and checkInvariants still rejects the contradiction. */
+export function reachKidItems(plan, context) {
+  const risk = householdRisk(context && context.household);
+  if (!risk.kidsPresent) return;
+  const { high } = rowHeights(plan);
+  const restricted = (r) => r.safety && (r.safety.flag === 'keep-high' || r.safety.flag === 'lock-or-latch');
+  const fits = (r) => !restricted(r) && !hazardsOn(r).length
+    && (r.surface == null || RECEIVING_SURFACES.has(r.surface))
+    && high.get(r) !== null && high.get(r) <= KID_REACH_IN;
+  const moves = [];
+  for (const row of [...(plan.map || [])]) {
+    const outOfReach = restricted(row) || (high.get(row) !== null && high.get(row) > KID_REACH_IN);
+    if (!outOfReach) continue;
+    for (const item of [...(row.items || [])]) {
+      if (!item || !(item.flags || []).includes('kid-frequent')) continue;
+      const targets = plan.map.filter((r) => r !== row && fits(r))
+        .sort((a, b) => (high.get(b) ?? 0) - (high.get(a) ?? 0));
+      if (!targets.length) continue;
+      moveItem(item, row, targets[0]);
+      moves.push({ name: item.name, from: row, to: targets[0] });
+    }
+  }
+  if (!moves.length) return;
+  followMoves(plan, moves);
+  const byTarget = new Map();
+  for (const n of moves) {
+    if (!byTarget.has(n.to)) byTarget.set(n.to, []);
+    byTarget.get(n.to).push(n.name);
+  }
+  addSafetyNotes(plan, [...byTarget].map(([to, names]) =>
+    `${listOfNames(names)} moved to the ${lowerFirst(String(to.level || 'lower shelf'))}, where a child can reach without climbing.`));
 }
 
 /* One line of counts per accepted plan, for the function log: whether the
@@ -1133,6 +1338,8 @@ export function validatePlan(raw, context = {}) {
   repairOptionalFields(structural.data, context);
   dropItemsMovedOff(structural.data);
   lowerHeavyOverhead(structural.data, context);
+  secureHazards(structural.data, context);
+  reachKidItems(structural.data, context);
   trimClosetShelfNeeds(structural.data, context);
   const errors = checkInvariants(structural.data, context);
   if (errors.length) {

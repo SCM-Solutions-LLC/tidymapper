@@ -19,7 +19,7 @@ export const SPOTTED_MAX = 8;
 export const PRODUCT_TYPES = ['clear-bin','basket','turntable','can-riser','shelf-riser','door-rack','airtight-container','drawer-organizer','hook-rack','label-set','safety-latch'];
 const PRODUCT_TYPE_SET = new Set(PRODUCT_TYPES);
 const SAFETY_FLAGS = new Set(['kid-safe','keep-high','lock-or-latch']);
-const ITEM_FLAGS = new Set(['heavy','chemical','sharp','fragile','kid-frequent']);
+const ITEM_FLAGS = new Set(['heavy','chemical','sharp','fragile','kid-frequent','pet-toxic']);
 const ITEM_SIZES = new Set(['s','m','l']);
 
 const s = v => (v==null?'':String(v));
@@ -406,8 +406,13 @@ export function buildAnalysisContext(){
        words, so the model was being asked to guess what a "Big kid" is before it
        could apply a rule that decides where the bleach goes. */
     kids:{present:h.kids.present==='yes', count:Math.max(0, Number(h.kidCount)||0),
-      ages:h.kids.ages.slice(), ageYears:kidAgeYears(h.kids.ages)},
-    pets:{present:h.pets.present==='yes', count:Math.max(0, Number(h.petCount)||0), types:h.pets.types.slice()},
+      ages:h.kids.ages.slice(), ageYears:kidAgeYears(h.kids.ages),
+      /* `answered` separates "no kids" from a question nobody answered. The
+         validator treats an unanswered household conservatively (hazards
+         still go out of reach; hazards.js householdRisk). */
+      answered:h.kids.present!==null},
+    pets:{present:h.pets.present==='yes', count:Math.max(0, Number(h.petCount)||0), types:h.pets.types.slice(),
+      answered:h.pets.present!==null},
     mobility:h.mobility.slice(),
     notes,
   } : null;
