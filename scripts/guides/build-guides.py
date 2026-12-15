@@ -391,7 +391,7 @@ for g in GUIDES:
         {"@type": "Article", "headline": g["h1"], "description": g["desc"],
          "url": SITE + path, "image": "https://tidymapper.com/assets/og.png",
          "author": {"@type": "Organization", "name": "TidyMapper", "url": SITE},
-         "publisher": {"@type": "Organization", "name": "SCM Solutions LLC", "url": "https://scmsolutions.org/"}},
+         "publisher": {"@type": "Organization", "name": "SCM Solutions LLC"}},
         {"@type": "BreadcrumbList", "itemListElement": [
           {"@type": "ListItem", "position": 1, "name": "Guides", "item": SITE + "guides.html"},
           {"@type": "ListItem", "position": 2, "name": g["nav"], "item": SITE + path}]},
