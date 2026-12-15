@@ -63,6 +63,12 @@ test('landing and every wizard step pass WCAG 2 A/AA', async ({ page }) => {
   await page.evaluate(() => { try { localStorage.clear(); sessionStorage.clear(); } catch (_) {} });
   await page.goto('/index.html');
 
+  /* The hero's zone labels fade in last (css/landing.css: delays up to 1.7s,
+     plus .45s), later than axeScan's fixed wait, so a fast load scanned the
+     third label half-faded and failed contrast about one run in three. These
+     animations are finite, so waiting on them settles. */
+  await page.evaluate(() => Promise.all([...document.querySelectorAll('.xf-zones li')]
+    .flatMap((el) => el.getAnimations().map((a) => a.finished))));
   expect(await axeScan(page), 'landing').toEqual([]);
 
   await page.locator('#screen-landing .btn-primary').first().click();
