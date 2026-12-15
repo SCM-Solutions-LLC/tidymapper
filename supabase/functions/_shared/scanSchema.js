@@ -135,7 +135,73 @@ export function normalizeScan(raw, allowed = {}) {
     if (items.length >= SCAN_ITEMS_MAX) break;
   }
 
+  /* A thing the read named says which chip it belongs to even when the
+     model did not tick that chip: a live run on a real pantry (12-14) listed
+     cereal boxes and left Breakfast unticked. Only options the step offers. */
+  if (cats) {
+    for (const hit of impliedCategories(items, cats)) if (!categories.includes(hit)) categories.push(hit);
+  }
+
   return { seenSetup, shelfCount, size, containers, categories, items };
+}
+
+/* Item words that settle a contents chip. Conservative on purpose: a ticked
+   chip the user never chose is a zone in their plan. Keyed by a pattern on
+   the start of the chip's label, so "Kids' snacks" is never ticked by a
+   bag of chips: only the household can say there are kids. */
+const CATEGORY_FROM_ITEMS = [
+  [/^breakfast\b/i, /\b(?:cereals?|oats?|oatmeal|granola|pancake|waffle)\b/i],
+  [/^canned\b/i, /\b(?:cans?|canned|tinned)\b/i],
+  [/^snacks?$/i, /\b(?:snacks?|chips|crackers|pretzels|popcorn|granola bars?)\b/i],
+  [/^baking$/i, /\b(?:flour|baking|sugar|sprinkles|cake mix|yeast)\b/i],
+  [/^drinks?$/i, /\b(?:drinks?|sodas?|juices?|bottled water|sparkling water|coffee|tea)\b/i],
+  [/^spices?\b/i, /\b(?:spices?|seasonings?|salt|pepper|oils?|vinegar|sauces?)\b/i],
+  [/^pet\b/i, /\b(?:pet|dog|cat|kibble|litter)\b/i],
+];
+
+export function impliedCategories(items, options) {
+  const out = [];
+  for (const opt of Array.isArray(options) ? options : []) {
+    const rule = CATEGORY_FROM_ITEMS.find(([re]) => re.test(opt));
+    if (rule && (items || []).some((i) => rule[1].test(String(i && i.name || '')))) out.push(opt);
+  }
+  return out;
+}
+
+/* Pets the read implies: a food bin, a litter box, treats. The household
+   step starts at no pets, and the 12-14 live run saw a pet food bin and
+   still planned for none, which matters because pet food and pet medicine
+   are placed by who can reach them. Returns the household step's own pet
+   types; a pet item that names no animal is 'Other'. */
+const PET_ITEM = /\b(?:pet|dog|puppy|cat|kitten|kibble|litter|treats?)\b/i;
+export function petsFromScan(scan) {
+  const names = (scan && Array.isArray(scan.items) ? scan.items : [])
+    .map((i) => String(i && i.name || '')).filter((n) => PET_ITEM.test(n));
+  if (!names.length) return [];
+  const types = [];
+  if (names.some((n) => /\b(?:dog|puppy)\b/i.test(n))) types.push('Dog');
+  if (names.some((n) => /\b(?:cat|kitten|litter)\b/i.test(n))) types.push('Cat');
+  return types.length ? types : ['Other'];
+}
+
+/* Styles the space already shows. Twelve jars on the shelves is someone who
+   decants; a row of baskets is someone who hides packaging. Matched on the
+   style step's own labels, so a space without such a card gets nothing. */
+const STYLE_RULES = [
+  [/\bclear containers\b/i, (n) => n.jar + n['airtight-container'] + n['clear-bin'] >= 6],
+  [/\bbaskets?\b/i, (n) => n.basket >= 3],
+];
+export function stylesFromScan(scan, labels) {
+  const n = Object.fromEntries(SCAN_CONTAINERS.map((t) => [t, 0]));
+  for (const c of (scan && Array.isArray(scan.containers) ? scan.containers : [])) {
+    if (c && c.type in n) n[c.type] += Number(c.count) || 0;
+  }
+  const out = [];
+  for (const label of Array.isArray(labels) ? labels : []) {
+    const rule = STYLE_RULES.find(([re]) => re.test(label));
+    if (rule && rule[1](n)) out.push(label);
+  }
+  return out;
 }
 
 /* True when the answer has anything worth showing. */

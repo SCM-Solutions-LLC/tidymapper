@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { normalizeScan, scanContextLines, containerLabel, SCAN_ITEMS_MAX } from '../supabase/functions/_shared/scanSchema.js';
+import { normalizeScan, scanContextLines, containerLabel, SCAN_ITEMS_MAX, impliedCategories, petsFromScan, stylesFromScan } from '../supabase/functions/_shared/scanSchema.js';
 import { buildContext } from '../supabase/functions/_shared/promptContext.js';
 import { validatePlan, placeSpottedHazards, hazardFlagFor } from '../supabase/functions/_shared/planSchema.js';
 import { state, resetWizardAnswers } from '../js/state.js';
@@ -126,6 +126,60 @@ test('answers the user gave stay theirs when a read lands', () => {
   assert.deepEqual(state.cats, ['Baking']);
   assert.deepEqual(state.owned, []);
   assert.equal(state.scan, SCAN, 'the read is still kept for the analysis');
+});
+
+/* ---------- the live run on Saawan's real pantry, 12-14 ---------- */
+
+test('a thing the read named ticks its chip, but never the kids\' one', () => {
+  const scan = normalizeScan({ categories: ['Snacks'], items: [{ name: 'Cereal boxes' }, { name: 'Iodized salt' }, { name: 'Bag of chips' }] }, PANTRY);
+  assert.deepEqual(scan.categories, ['Snacks', 'Breakfast']);
+  assert.deepEqual(impliedCategories([{ name: 'Bag of chips' }], ["Kids' snacks", 'Snacks']), ['Snacks']);
+  assert.deepEqual(impliedCategories([{ name: 'Water bottle' }], ['Drinks']), [], 'a reusable bottle is not a drink');
+});
+
+test('a pet food bin in the photos adds a pet until the household step is answered', () => {
+  assert.deepEqual(petsFromScan({ items: [{ name: 'Pet food bin' }] }), ['Other']);
+  assert.deepEqual(petsFromScan({ items: [{ name: 'Dog treats' }, { name: 'Cat litter' }] }), ['Dog', 'Cat']);
+  assert.deepEqual(petsFromScan({ items: [{ name: 'Hot dog buns' }] }), ['Dog'], 'conservative is fine: the user sees the note and the counter');
+
+  freshPantry();
+  applyScanAnswers(normalizeScan({ items: [{ name: 'Pet food bin' }] }, PANTRY));
+  assert.equal(state.household.petCount, 1);
+  assert.equal(state.household.pets.present, 'yes');
+  assert.deepEqual(state.household.pets.types, ['Other']);
+  assert.equal(state.petsFromScan, true);
+  assert.equal(buildAnalysisContext().household.pets.present, true);
+
+  freshPantry();
+  state.householdTouched = true;
+  applyScanAnswers(normalizeScan({ items: [{ name: 'Pet food bin' }] }, PANTRY));
+  assert.equal(state.household.petCount, 0, 'they said no pets');
+});
+
+test('jars and baskets on the shelves pick the matching style until one is chosen', () => {
+  const pantryStyles = ['Clear containers', 'Baskets & bins', 'Labeled everything', 'Keep it simple'];
+  assert.deepEqual(stylesFromScan({ containers: [{ type: 'jar', count: 12 }, { type: 'basket', count: 3 }] }, pantryStyles), ['Clear containers', 'Baskets & bins']);
+  assert.deepEqual(stylesFromScan({ containers: [{ type: 'jar', count: 2 }] }, pantryStyles), []);
+
+  freshPantry();
+  applyScanAnswers(normalizeScan({ containers: [{ type: 'jar', count: 12 }] }, PANTRY));
+  assert.deepEqual(state.styles, ['Clear containers']);
+
+  freshPantry();
+  state.styles = ['Keep it simple']; state.stylesTouched = true;
+  applyScanAnswers(normalizeScan({ containers: [{ type: 'jar', count: 12 }] }, PANTRY));
+  assert.deepEqual(state.styles, ['Keep it simple']);
+});
+
+test('a walk-in or L-shape is never sized from one shelf board\'s depth', () => {
+  freshPantry();
+  applyScanAnswers(normalizeScan({ seenSetup: 'lshape', size: { w_in: 72, h_in: 84, d_in: 15 } }, PANTRY));
+  assert.equal(state.setup, 'lshape');
+  assert.deepEqual(state.dimsFt, { w: 6, h: 7, d: 5 }, 'the card depth, not 1.25 ft');
+
+  freshPantry();
+  applyScanAnswers(normalizeScan({ seenSetup: 'reachin', size: { w_in: 60, h_in: 84, d_in: 15 } }, PANTRY));
+  assert.equal(state.dimsFt.d, 1.25, 'a reach-in really can be that shallow');
 });
 
 test('photos come second, before the questions the read answers', () => {
