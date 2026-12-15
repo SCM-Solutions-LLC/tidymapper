@@ -62,6 +62,8 @@ const clean = (s) => String(s == null ? '' : s).replace(/[\x00-\x1F\x7F]/g, ' ')
 const VAGUE = /^(?:(?:red|blue|green|yellow|white|black|brown|grey|gray|orange|pink|purple|small|large|big|misc(?:ellaneous)?|various|assorted|other|unknown)\s+)*(?:item|items|thing|things|object|objects|stuff|misc)$/i;
 
 function shelfOf(v, shelfCount) {
+  // Number(null) is 0, the top shelf: an unknown level must stay unknown.
+  if (v == null || v === '' || typeof v === 'boolean') return null;
   const n = Number(v);
   if (!Number.isInteger(n) || n < 0) return null;
   const cap = Number.isInteger(shelfCount) && shelfCount > 0 ? shelfCount : SCAN_SHELVES_MAX;
@@ -189,18 +191,23 @@ export function normalizeScan(raw, allowed = {}) {
        can name them two ways ("Black beans (cans)", "Canned black beans").
        Same thing: keep one entry, the larger count (photos overlap, so counts
        never add up), every flag either copy had, and the first known shelf. */
+    /* Two named levels that differ are two places, so two things: the
+       round-2 benchmark read "Cereal boxes" on one shelf and "Cereal" in
+       containers two shelves down, and merging them lost one. */
+    const shelf = shelfOf(it.shelf, shelfCount);
     const key = itemKey(name);
-    const dup = byKey.get(key);
+    const dup = (byKey.get(key) || []).find((d) => d.name.toLowerCase() === name.toLowerCase()
+      || d.shelf == null || shelf == null || d.shelf === shelf);
     if (dup) {
       if (count && (!dup.count || count > dup.count)) dup.count = count;
       for (const f of flags) if (!dup.flags.includes(f)) dup.flags.push(f);
-      if (dup.shelf == null) dup.shelf = shelfOf(it.shelf, shelfCount);
+      if (dup.shelf == null) dup.shelf = shelf;
       continue;
     }
     if (items.length >= SCAN_ITEMS_MAX) continue;
-    const entry = { name, shelf: shelfOf(it.shelf, shelfCount), count, flags };
+    const entry = { name, shelf, count, flags };
     items.push(entry);
-    byKey.set(key, entry);
+    byKey.set(key, [...(byKey.get(key) || []), entry]);
   }
 
   /* A thing the read named says which chip it belongs to even when the

@@ -294,6 +294,22 @@ test('the same thing seen in two photos is one item, never two', () => {
   assert.equal(s.items[1].shelf, 5);
 });
 
+/* Number(null) is 0, so an item the read placed on no shelf was put on the
+   top shelf, and the plan was told it sits there now. */
+test('an item with no shelf stays on no shelf, never the top one', () => {
+  const s = normalizeScan({ shelfCount: 5, items: [{ name: 'Onions', shelf: null, flags: [] }, { name: 'Rice', flags: [] }] }, PANTRY);
+  assert.deepEqual(s.items.map((i) => i.shelf), [null, null]);
+});
+
+test('the same name on two different shelves is two things, kept apart', () => {
+  // Round 2, C01: boxes of cereal on one shelf, cereal decanted two shelves down.
+  const s = normalizeScan({ shelfCount: 5, items: [
+    { name: 'Cereal boxes', count: 2, shelf: 1, flags: [] },
+    { name: 'Cereal', count: 1, shelf: 3, flags: [] },
+  ] }, PANTRY);
+  assert.deepEqual(s.items.map((i) => [i.name, i.shelf]), [['Cereal boxes', 1], ['Cereal', 3]]);
+});
+
 test('different things that share a word stay apart', () => {
   const s = normalizeScan({ items: [
     { name: 'Peanut butter', flags: [] }, { name: 'Almond butter', flags: [] },
@@ -325,4 +341,6 @@ test('the read is told the photos are one space and organizers are not items', (
   assert.match(fn, /same space from a different angle/);
   assert.match(fn, /never add counts up across photos/);
   assert.match(fn, /Organizers \(racks[^)]*\) go in "containers", never in "items"/);
+  // Round 2: both models typed a wire can rack on a shelf as a door rack.
+  assert.match(fn, /"door-rack" only for a rack that hangs on a door/);
 });

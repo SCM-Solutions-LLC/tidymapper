@@ -44,6 +44,7 @@ Rules for "items" (at most ${SCAN_ITEMS_MAX}):
 - "flags" from: chemical (cleaners, bleach, sprays, medicines, pest products), sharp (knives, blades, tools with edges), heavy, fragile (glass). Empty array if none.
 - Group identical things into one entry. Leave out anything you cannot name; never name a thing by its colour or position ("red item").
 - Every photo shows the same space from a different angle. List each thing once even when several photos show it, and give the count you can see in the clearest photo; never add counts up across photos. The same goes for containers and shelves.
+- Container types: "door-rack" only for a rack that hangs on a door; a tiered wire rack for cans standing on a shelf is "can-riser"; a woven, wicker or fabric bin is "basket"; "tray" only for a flat tray you can see. Leave out a type you are not sure of.
 - An item is what is stored. Organizers (racks, baskets, bins, jars, canisters, turntables, risers, drawers) go in "containers", never in "items"; a jar of lentils is the item "Lentils".
 - Only what is visible: no item you expect but cannot see, and no shelf, wall, drawer or organizer that is out of frame.
 - Medicine, cleaning products and anything sharp are always listed when you can see them.
