@@ -3,6 +3,7 @@ import { readJsonObject } from '../_shared/body.js';
 import { adminClient, getCaller } from '../_shared/auth.ts';
 import { checkAndLog, RateLimitError } from '../_shared/ratelimit.ts';
 import { refundUsage } from '../_shared/usageRefund.js';
+import { readModelReply } from '../_shared/modelReply.js';
 import { sanitizeUntrusted, INJECTION_GUARD } from '../_shared/promptContext.js';
 import { normalizeScan, SCAN_CONTAINERS, SCAN_ITEMS_MAX, SCAN_SHELVES_MAX, SCAN_WALLS } from '../_shared/scanSchema.js';
 
@@ -153,19 +154,17 @@ Deno.serve(async (req) => {
       return json(req, 502, { error: 'upstream' });
     }
     const data = await res.json() as { content?: { type: string; text?: string }[]; stop_reason?: string };
-    if (data.stop_reason === 'refusal') return json(req, 502, { error: 'refused' });
-    const txt = (data.content ?? []).filter((b) => b.type === 'text').map((b) => b.text ?? '').join('').trim();
-    const a = txt.indexOf('{');
-    const b = txt.lastIndexOf('}');
-    if (a < 0 || b < 0) {
-      await refundUsage(admin, 'scan-space', caller);
-      return json(req, 502, { error: 'no_json_in_response' });
+    /* A refusal is a billed answer the photos can steer, so it is not
+       refunded (the same rule as analyze-space). A cut-off or unreadable
+       answer is refunded: the caller got nothing usable, and the scan is a
+       prefill they can skip. */
+    const reply = readModelReply(data);
+    if (!reply.ok) {
+      console.error('scan-space unreadable', requestId, reply.error, reply.text.length);
+      if (reply.error !== 'refused') await refundUsage(admin, 'scan-space', caller);
+      return json(req, 502, { error: reply.error });
     }
-    let raw: unknown;
-    try { raw = JSON.parse(txt.slice(a, b + 1)); } catch {
-      await refundUsage(admin, 'scan-space', caller);
-      return json(req, 502, { error: 'unparseable_json' });
-    }
+    const raw = reply.json;
     const scan = normalizeScan(raw, { setups: setups.map((s) => s.id), categories });
     console.log('scan-space ok', requestId, Date.now() - startedAt, scan.items.length, scan.containers.length);
     return json(req, 200, { scan, model: MODEL, requestId });

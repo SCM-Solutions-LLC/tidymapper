@@ -3,6 +3,7 @@ import { readJsonObject } from '../_shared/body.js';
 import { adminClient, getCaller } from '../_shared/auth.ts';
 import { checkAndLog, RateLimitError } from '../_shared/ratelimit.ts';
 import { refundUsage, analyzeFailureRefundable } from '../_shared/usageRefund.js';
+import { readModelReply, retryTurns } from '../_shared/modelReply.js';
 import { validatePlan, stepRangeFor, effortUntouched, listConfirmed as hasConfirmedList, planQuality, SPOTTED_MAX, STEP_ROWS_MAX, WALLS, usableShelfDepth, ARCHETYPES, FRIDGE_SETUPS,
          KID_REACH_IN, YOUNG_KID_MAX_AGE, STEP_TASK_MAX_WORDS, STEP_WHY_MAX_WORDS,
          PLAN_TEXT_MAX_CHARS, PLAN_ICON_MAX_CHARS } from '../_shared/planSchema.js';
@@ -413,7 +414,7 @@ Deno.serve(async (req) => {
 
   type ModelResult =
     | { ok: true; rawText: string; plan: unknown }
-    | { ok: false; retryable: boolean; status: number; error: string; detail: string };
+    | { ok: false; retryable: boolean; status: number; error: string; detail: string; rawText?: string };
 
   async function callModelOnce(messages: unknown[], timeoutMs: number): Promise<ModelResult> {
     let res: Response;
@@ -460,28 +461,18 @@ Deno.serve(async (req) => {
       }
       return { ok: false, retryable: false, status: 502, error: 'upstream_unreachable', detail: String(e).slice(0, 300) };
     }
-    const txt = (data.content ?? [])
-      .filter((b) => b.type === 'text')
-      .map((b) => b.text ?? '').join('').trim();
     /* A safety decline is an HTTP 200 with no plan in it. Asking again with
        the same photos gets the same answer, so it is not worth the retry's
-       share of the budget. */
-    if (data.stop_reason === 'refusal') {
-      return { ok: false, retryable: false, status: 502, error: 'refused', detail: 'model declined the request' };
+       share of the budget. A cut-off answer is worth one retry, asked to be
+       shorter (retryTurns); reading it as bad JSON sent the wrong correction. */
+    const reply = readModelReply(data);
+    if (!reply.ok && reply.error === 'refused') {
+      return { ok: false, retryable: false, status: 502, error: 'refused', detail: reply.detail, rawText: reply.text };
     }
-    if (data.stop_reason === 'max_tokens') {
-      return { ok: false, retryable: true, status: 502, error: 'truncated', detail: 'model output hit the token limit' };
+    if (!reply.ok) {
+      return { ok: false, retryable: true, status: 502, error: reply.error, detail: reply.detail, rawText: reply.text };
     }
-    const a = txt.indexOf('{');
-    const b = txt.lastIndexOf('}');
-    if (a < 0 || b < 0) {
-      return { ok: false, retryable: true, status: 502, error: 'no_json_in_response', detail: txt.slice(0, 200) };
-    }
-    try {
-      return { ok: true, rawText: txt, plan: JSON.parse(txt.slice(a, b + 1)) };
-    } catch {
-      return { ok: false, retryable: true, status: 502, error: 'unparseable_json', detail: txt.slice(-200) };
-    }
+    return { ok: true, rawText: reply.text, plan: reply.json };
   }
 
   // Too little clock left to start a call: whatever we do next costs time we
@@ -516,11 +507,7 @@ Deno.serve(async (req) => {
           if (analyzeFailureRefundable(result.error, attempt)) await refundUsage(admin, 'analyze-space', caller);
           return json(req, result.status, { error: result.error });
         }
-        messages = [
-          ...messages,
-          { role: 'assistant', content: result.detail || '(empty response)' },
-          { role: 'user', content: 'That was not a single valid JSON object. Return ONLY the JSON object described above, with no markdown fences and no other text.' },
-        ];
+        messages = [...messages, ...retryTurns(result.error, result.rawText ?? '')];
         continue;
       }
 
