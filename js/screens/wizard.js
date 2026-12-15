@@ -32,7 +32,7 @@ import { escapeHtml } from '../ui.js';
 import { updateGate } from '../router.js';
 import { renderPhotoTiles } from './capture.js';
 import { planIsSample } from '../planProvenance.js';
-import { containerLabel } from '../../supabase/functions/_shared/scanSchema.js';
+import { containerLabel, petsFromScan, stylesFromScan } from '../../supabase/functions/_shared/scanSchema.js';
 
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-11"/></svg>';
 
@@ -70,6 +70,8 @@ export function setArea(roomId, spaceId, { chosen = true } = {}){
   state.goals = [];
   state.goal = null;
   state.styles = [];
+  state.stylesTouched = false;
+  state.petsFromScan = false;
   state.detected = [];
   state.scan = null;
   state.owned = [];
@@ -132,6 +134,9 @@ function applySetupDims(setupId){
    (setupTouched false), so the analysis is not pinned to our guess. The size
    stays unmeasured, so it travels as an estimate (analysisContextForPhotos). */
 const quarter = (ft) => Math.round(ft * 4) / 4;
+/* Shallowest walk-in or L-shape a photo estimate is believed for, in inches. */
+const ROOMY_MIN_DEPTH_IN = 30;
+
 export function applyScanAnswers(scan){
   if(!scan) return;
   state.scan = scan;
@@ -146,7 +151,14 @@ export function applyScanAnswers(scan){
   if(!dimsMeasured(state.dims, state.setup)){
     if(scan.size){
       const clamp = (k, v) => { const f = MEASURE_FIELDS.find(m => m.k === k); return Math.min(f.max, Math.max(f.min, quarter(v / 12))); };
-      state.dimsFt = { w: clamp('w', scan.size.w_in), h: clamp('h', scan.size.h_in), d: clamp('d', scan.size.d_in) };
+      /* A space you step into is not 15 inches deep. The live run on a real
+         L-shaped pantry (12-14) read the shelf boards' depth as the room's,
+         and the plan then sized a 1'3" room. Below a person's width the
+         card's own depth is the better guess. */
+      const roomy = ROOMY.includes(state.setup);
+      const dIn = roomy && scan.size.d_in < ROOMY_MIN_DEPTH_IN
+        ? (SETUP_DIMS[state.setup] || { d: 5 }).d * 12 : scan.size.d_in;
+      state.dimsFt = { w: clamp('w', scan.size.w_in), h: clamp('h', scan.size.h_in), d: clamp('d', dIn) };
       state.dimsFromScan = true;
     }
     syncDims(false);
@@ -155,6 +167,22 @@ export function applyScanAnswers(scan){
   if(!state.catsTouched && scan.categories.length) state.cats = scan.categories.slice();
   state.detected = scan.items.map(i => i.name);
   if(!state.ownedTouched) state.owned = scan.containers.map(c => ({ type: c.type, count: c.count }));
+  /* Pets and styles, each only while the user has not answered that step. */
+  const petTypes = petsFromScan(scan);
+  const h = state.household;
+  if(petTypes.length && !state.householdTouched && !(h.petCount > 0)){
+    h.petCount = 1;
+    h.pets.present = 'yes';
+    h.pets.types = petTypes.slice();
+    state.petsFromScan = true;
+  }
+  if(!state.stylesTouched){
+    const seen = stylesFromScan(scan, (STYLESETS[state.space] || STYLESETS.pantry).map(o => o.label));
+    if(seen.length){
+      state.styles = seen;
+      recomputePrefs();
+    }
+  }
 }
 
 /* dims are stored in inches (the plan/3D contract); dimsFt drives the UI. */
@@ -430,6 +458,39 @@ function renderSetupNote(){
 }
 const CHECK_SMALL = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-11"/></svg>';
 
+/* The pets and styles the photos filled in, while they are still ours. */
+function petsFromPhotos(){
+  return !!state.petsFromScan && !state.householdTouched && (state.household.petCount || 0) > 0;
+}
+function stylesFromPhotos(){
+  return !state.stylesTouched && state.styles.length > 0
+    && !!state.scan && stylesFromScan(state.scan, (STYLESETS[state.space] || STYLESETS.pantry).map(o => o.label)).length > 0;
+}
+
+/* A "we filled this in" line above a step's controls, like the setup card's. */
+function renderPrefillNote(id, anchor, text){
+  if(!anchor || !anchor.parentNode) return;
+  let note = document.getElementById(id);
+  if(!note){
+    note = document.createElement('p');
+    note.id = id;
+    note.className = 'wz-prefilled';
+    anchor.parentNode.insertBefore(note, anchor);
+  }
+  note.classList.toggle('hide', !text);
+  note.innerHTML = text ? `${CHECK_SMALL}${escapeHtml(text)}` : '';
+}
+function renderPetsNote(){
+  const seen = petsFromPhotos() && state.scan
+    ? state.scan.items.map(i => i.name).find(n => petsFromScan({ items: [{ name: n }] }).length) : null;
+  renderPrefillNote('pets-scan-note', document.getElementById('people-rows'),
+    seen ? `We saw ${seen.toLowerCase()} in your photos, so we added a pet. Change it if that's wrong.` : '');
+}
+function renderStyleNote(){
+  renderPrefillNote('style-scan-note', document.getElementById('style-cards'),
+    stylesFromPhotos() ? 'Picked from what is already on your shelves. Tap to change.' : '');
+}
+
 /* ---------- measurements ---------- */
 
 /* Bounds are the same physical space in both systems, converted and rounded to
@@ -614,8 +675,10 @@ function renderHousehold(){
       syncHouseholdPresence();
       renderKidAges();
       renderPetTypes();
+      renderPetsNote();
     };
   });
+  renderPetsNote();
   renderKidAges();
   renderPetTypes();
   renderMobility();
@@ -882,6 +945,8 @@ function renderStyle(){
       <span class="ws-ttl">${escapeHtml(o.label)}</span>
       <span class="ws-sub">${escapeHtml(o.desc)}</span>`;
     b.onclick = () => {
+      state.stylesTouched = true;
+      renderStyleNote();
       const i = state.styles.indexOf(o.label);
       i < 0 ? state.styles.push(o.label) : state.styles.splice(i, 1);
       b.classList.toggle('sel');
@@ -890,6 +955,7 @@ function renderStyle(){
     };
     wrap.appendChild(b);
   });
+  renderStyleNote();
 }
 
 /* ---------- effort ---------- */
@@ -973,7 +1039,8 @@ function renderReviewSummary(){
       : measureSummary(state.setup, dimsFtNums(), isMetric()), 'measure'],
     /* Two adults is the wizard's starting count, not something anyone said,
        and this row presented it as heard. Same treatment as Effort below. */
-    ['Who uses it', householdAnswered() ? people : dflt(people), 'household'],
+    ['Who uses it', petsFromPhotos() ? `${people} (pets from your photos, tap Edit to change)`
+      : householdAnswered() ? people : dflt(people), 'household'],
     /* Mobility, pet types and the free-text note were all collected, all
        forwarded to the model, and none of them appeared here — on the one
        screen headed "Here's what we heard". Someone who had just told us they
@@ -992,7 +1059,8 @@ function renderReviewSummary(){
     ['What bugs you', state.goals.length ? state.goals.join(', ') : 'Nothing selected yet', 'goals'],
     /* "—" here and "Nothing selected yet" two rows up were the same state
        written two ways, on the screen headed "Here's what we heard". */
-    ['Style', state.styles.length ? state.styles.join(', ') : 'Nothing selected yet', 'style'],
+    ['Style', !state.styles.length ? 'Nothing selected yet'
+      : stylesFromPhotos() ? `${state.styles.join(', ')} (from your photos)` : state.styles.join(', '), 'style'],
     ['Effort', state.effortTouched ? state.effort : dflt(state.effort), 'effort'],
     /* Untouched, the engine does NOT apply "Use what I have" (see
        recomputePrefs): it may include optional product ideas, and the report

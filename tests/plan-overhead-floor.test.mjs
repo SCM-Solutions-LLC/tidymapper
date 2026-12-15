@@ -164,6 +164,37 @@ test('a step on the old row also names the new one when it names the item', () =
   assert.equal(p.map[1].zone, 'Cereal · Glass jars');
 });
 
+/* The live run on Saawan's real pantry (12-14): the slow cooker was moved
+   down, the safety note said so, and step 4 still sent it to the top shelf. */
+test('a step that sends a moved item up to its old row now sends it to the new one', () => {
+  const p = plan([
+    row(0, { level: 'Top shelf', items: [{ name: 'Water bottle' }, { name: 'Slow cooker or small appliance', flags: ['heavy'] }] }),
+    row(1, { level: 'Upper-middle shelf', eye: true }), row(2, { level: 'Lower shelf' }),
+  ], [0.1, 0.4, 0.7]);
+  p.steps = [
+    { task: 'Move the slow cooker and small appliances to the top shelf', time: '10 min', why: 'x', rows: [0] },
+    { task: 'Put the slow cooker up high', time: '5 min', why: 'x', rows: [0] },
+    { task: 'Put the water bottle and slow cooker on the top shelf', time: '5 min', why: 'x', rows: [0] },
+    { task: 'Wipe down the top shelf', time: '5 min', why: 'x', rows: [0] },
+  ];
+  lowerHeavyOverhead(p, adults);
+  assert.equal(p.steps[0].task, 'Move the slow cooker and small appliances to the lower shelf');
+  assert.equal(p.steps[1].task, 'Put the slow cooker on the lower shelf');
+  assert.equal(p.steps[2].task, 'Put the water bottle and slow cooker on the top shelf', 'the water bottle still belongs up there');
+  assert.equal(p.steps[3].task, 'Wipe down the top shelf', 'a step that does not name the item is left alone');
+  assert.match(p.safetyNotes[0], /moved down to the lower shelf/);
+});
+
+test('a step naming a moved item but a different destination is left alone', () => {
+  const p = plan([
+    row(0, { level: 'Top shelf', items: [{ name: 'Glass jars', flags: ['fragile'] }] }),
+    row(1, { level: 'Eye level', eye: true }), row(2, { level: 'Bottom shelf' }),
+  ], [0.1, 0.4, 0.7]);
+  p.steps = [{ task: 'Refill the glass jars and put them at eye level', time: '10 min', why: 'x', rows: [0] }];
+  lowerHeavyOverhead(p, adults);
+  assert.equal(p.steps[0].task, 'Refill the glass jars and put them at eye level');
+});
+
 test('floor rows on walls, or with different safety flags, are not merged', () => {
   const walled = plan([row(0, { wall: 'left', surface: 'floor' }), row(1, { wall: 'back', surface: 'floor' }), row(2, { wall: 'back' })], [0.2, 0.5, 0.8]);
   mergeFloorRows(walled);

@@ -886,6 +886,48 @@ export function overheadKind(item) {
 
 const lowerFirst = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 
+/* A step that sends a moved item back up. The live run on a real pantry
+   (12-14) put the slow cooker on the top shelf; this repair moved it to the
+   lower shelf and said so in safetyNotes, and step 4 still read "Move the
+   slow cooker and small appliances to the top shelf", so the plan told the
+   user to do the one thing its own safety note had just undone.
+
+   Only a task that names the item and sends it "to", "onto", "on" or "up to"
+   the row it left, by that row's level name, or "the top shelf" / "up high"
+   when that row is the wall's top one, and names nothing that is still on
+   that row. The destination is rewritten to the
+   new row's level; nothing else in the task changes, so it stays inside the
+   word limit it already met. */
+const escapeRe = (t) => String(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function retargetSteps(plan, notes) {
+  for (const n of notes) {
+    const key = thingKey(n.name);
+    const words = key.split(' ').filter((w) => w.length >= 3 && !STEP_FILLER.has(w));
+    const wallRows = (plan.map || []).filter((r) => (r.wall == null ? '' : r.wall) === (n.from.wall == null ? '' : n.from.wall));
+    const isTop = wallRows.every((r) => r.shelfIndex >= n.from.shelfIndex);
+    const places = [String(n.from.level || '').trim()].filter(Boolean).map(escapeRe);
+    if (isTop) places.push('top shelf', 'highest shelf');
+    if (!places.length) continue;
+    const dest = new RegExp(`\\b(to|onto|on|up to)\\s+(?:the\\s+)?(?:${places.join('|')})\\b`, 'i');
+    const high = isTop ? /\b(?:up high|up top|overhead)\b/i : null;
+    const toLevel = lowerFirst(String(n.to.level || 'lower shelf'));
+    for (const step of plan.steps || []) {
+      const task = String(step.task || '');
+      const t = thingKey(task);
+      const names = (w) => ` ${t} `.includes(` ${w} `);
+      if (!words.some(names)) continue;
+      /* A task that also sends something still on that row up there is
+         right about that thing; leave it rather than move both down. */
+      const stays = (n.from.items || []).some((it) => thingKey(it && it.name).split(' ')
+        .filter((w) => w.length >= 3 && !STEP_FILLER.has(w) && !words.includes(w)).some(names));
+      if (stays) continue;
+      let next = task.replace(dest, (_, prep) => `${/^up to$/i.test(prep) ? 'to' : prep} the ${toLevel}`);
+      if (next === task && high) next = task.replace(high, `on the ${toLevel}`);
+      if (next !== task) step.task = next;
+    }
+  }
+}
+
 export function lowerHeavyOverhead(plan, context) {
   const household = (context && context.household) || {};
   const kids = household.kids || {};
@@ -973,6 +1015,7 @@ export function lowerHeavyOverhead(plan, context) {
       if (key.split(' ').some((w) => w.length >= 3 && !STEP_FILLER.has(w) && ` ${task} `.includes(` ${w} `))) step.rows.push(n.to.shelfIndex);
     }
   }
+  retargetSteps(plan, notes);
 
   const byTarget = new Map();
   for (const n of notes) {

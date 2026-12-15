@@ -54,6 +54,8 @@ const FILLED = {
   owned: [{ type: 'jar', count: 4 }],
   ownedTouched: true,
   dimsFromScan: true,
+  petsFromScan: true,
+  stylesTouched: true,
   budget: '$100–250',
   effort: 'Full overhaul',
   effortTouched: true,

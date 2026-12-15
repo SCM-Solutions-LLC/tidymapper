@@ -62,6 +62,8 @@
  * @property {{type:string,count:number}[]} owned  containers already in the space, pre-filled from the scan
  * @property {boolean} ownedTouched             they edited that list; a later scan no longer refills it
  * @property {boolean} dimsFromScan             the measure step's numbers are the scan's estimate
+ * @property {boolean} petsFromScan             the household's pet came from the scan, not a counter
+ * @property {boolean} stylesTouched            they picked a style; a later scan no longer fills the step
  * @property {string|null} budget
  * @property {string|null} effort
  * @property {boolean} effortTouched
@@ -150,7 +152,7 @@ export const state = {
   detected:[],     // item labels surfaced on the photos step
   /* The quick photo read (scan-space). The steps after the photos pre-fill
      from it, each only while the user has not answered it themselves. */
-  scan:null, owned:[], ownedTouched:false, dimsFromScan:false,
+  scan:null, owned:[], ownedTouched:false, dimsFromScan:false, petsFromScan:false, stylesTouched:false,
   catsTouched:false, // user edited the contents step → their list is authoritative
   prefs:new Set(), budget:null, effort:'Weekend reset',
   /* Reader preference, not plan data — see getUnits() below. Seeded from
@@ -312,7 +314,7 @@ const ANSWER_DEFAULTS = {
   room:'kitchen', space:'pantry', spaceTouched:false, goal:null, capture:null,
   setup:'cabinet', setupLabel:'Cabinet', setupTouched:false,
   goals:[], styles:[], cats:[], catsTouched:false, detected:[],
-  scan:null, owned:[], ownedTouched:false, dimsFromScan:false,
+  scan:null, owned:[], ownedTouched:false, dimsFromScan:false, petsFromScan:false, stylesTouched:false,
   budget:null, effort:'Weekend reset', effortTouched:false,
   shoppingPref:'Use what I have', shoppingTouched:false,
   /* The household counters start at two adults, and kids/pets present at

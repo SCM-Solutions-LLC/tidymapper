@@ -127,12 +127,15 @@ BYOK is gone). An 11-step wizard over ten spaces and 37 setups (`js/router.js FL
 (Sonnet 5.5 since 10-06). Since 12-12 photos are step 2: adding one runs a
 quick read (`scan-space`, Sonnet 5.5 at effort low, ~15-30s, refunded on
 failure) that pre-fills the setup card, an estimated size and level count,
-the contents chips and the organizers already owned, all untouched-only
+the contents chips (plus chips its items imply, e.g. cereal ticks Breakfast),
+the organizers already owned, a pet when it sees pet food, and the style its
+containers show (12 jars: Clear containers), all untouched-only
 (`applyScanAnswers` in wizard.js) and all editable. Its item list (name,
 shelf now, count, flags) goes to `analyze-space` via `promptContext.js`.
 e2e specs never reach it: `tests/e2e/fixtures.mjs` stubs it with a 503.
 `placeSpottedHazards` (planSchema.js) puts any chemical or sharp thing the
-model left in spotted onto the highest kid-free row. The plan reads as a report (wall tabs for rooms,
+model left in spotted onto the highest kid-free row. `lowerHeavyOverhead` also
+rewrites a step that sent a moved item back to its old row (`retargetSteps`). The plan reads as a report (wall tabs for rooms,
 steps with where-lines, "Also in your photo", a shopping list from a
 31-product catalog) and a 3D viewer with a builder per layout. Also: a
 homepage, product library, dashboard, read-only share links, and an AI photo

@@ -31,7 +31,7 @@ Return ONLY a JSON object (no markdown, no prose) with exactly these keys:
 {
   "seenSetup": string|null,      // the id of the setup option below that best matches the photos, or null if you cannot tell
   "shelfCount": number|null,     // storage levels you can see (shelves, drawers, rods, the floor if things sit on it), at most ${SCAN_SHELVES_MAX}; null if you cannot tell
-  "size": {"w_in": number, "h_in": number, "d_in": number}|null,  // a rough estimate in inches from reference objects (a can is about 4.5in tall, a cereal box about 12in, pantry shelves 12-16in deep); null if the photos give no scale
+  "size": {"w_in": number, "h_in": number, "d_in": number}|null,  // the whole space, a rough estimate in inches from reference objects (a can is about 4.5in tall, a cereal box about 12in, a shelf board 12-16in deep); null if the photos give no scale. d_in is how deep the space is from its opening to the back wall: for a walk-in or an L-shape that is the floor you step into (usually 36-96in), never the depth of one shelf
   "containers": [{"type": ${SCAN_CONTAINERS.map((c) => `"${c}"`).join('|')}, "count": number}],  // organizers already in the space, one entry per type
   "categories": [string],        // the content options below that you can see in the space, copied exactly
   "items": [{"name": string, "shelf": number|null, "count": number|null, "flags": [string]}]
