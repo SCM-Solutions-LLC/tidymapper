@@ -34,7 +34,7 @@ never "guaranteed to fit".
 
 ## Operating Context
 
-- Free during early access. Built by SCM Solutions LLC, a small team.
+- Free during early access. Built by a small team.
 - Entry is the marketing homepage leading with ten spaces across four rooms;
   tapping one opens the planner there.
 - The wizard is an 11-step contract (`js/router.js FLOW`): landing, space,

@@ -1,0 +1,42 @@
+/* TidyMapper is its own customer-facing brand. SCM Solutions LLC is the legal
+   operator and stays named where the law or the reader needs it (terms,
+   privacy, the dated line on each policy page, the copyright line), but no
+   page links to the company site or credits it as the builder, and search
+   metadata names TidyMapper. The contact address is deliberately not covered
+   here: it changes only once a replacement inbox is known to work. */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+
+const root = new URL('../', import.meta.url);
+const pages = readdirSync(root).filter(f => f.endsWith('.html'));
+const read = f => readFileSync(new URL(f, root), 'utf8');
+
+test('no page links to the company site or credits it as the builder', () => {
+  assert.ok(pages.length >= 15, 'page list looks wrong');
+  for (const f of pages) {
+    const src = read(f);
+    assert.doesNotMatch(src, /https?:\/\/(www\.)?scmsolutions\.org/i, `${f}: links to scmsolutions.org`);
+    assert.doesNotMatch(src, /built by\s+(<a[^>]*>)?\s*SCM Solutions/i, `${f}: "built by SCM Solutions"`);
+  }
+});
+
+test('structured data never names the company as publisher', () => {
+  for (const f of pages) {
+    for (const m of read(f).matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
+      assert.doesNotMatch(m[1], /SCM Solutions/i, `${f}: JSON-LD names SCM Solutions`);
+    }
+  }
+});
+
+test('the legal operator is still disclosed where it must be', () => {
+  for (const f of ['terms.html', 'privacy.html']) {
+    assert.match(read(f), /SCM Solutions LLC/, `${f}: the legal operator is gone`);
+  }
+  assert.match(read('terms.html'), /agreement between you and SCM Solutions LLC/);
+  assert.match(read('index.html'), /&copy; <span data-year>\d{4}<\/span> SCM Solutions LLC/);
+});
+
+test('the sign-in email template does not promote the company', () => {
+  assert.doesNotMatch(read('supabase/templates/otp-email.html'), /built by/i);
+});

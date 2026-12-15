@@ -67,10 +67,10 @@ product links.
 ## Sign-in emails (custom SMTP)
 
 Sign-in codes are delivered through Resend using the verified
-`scmsolutions.org` domain (DNS records live at Porkbun). Current setup,
+`tidymapper.com` domain (DNS records live at Porkbun). Current setup,
 configured in the Supabase Dashboard -> Authentication:
 
-- Sender: `tidymap@scmsolutions.org` via `smtp.resend.com`
+- Sender: `noreply@tidymapper.com` via `smtp.resend.com`
 - Subject: "Your TidyMapper Sign-In Code" with an 8-digit code, 1-hour expiry
 - The email template is managed in the dashboard (Email Templates -> Magic
   Link). A branded alternative that matches the site's design is kept at
