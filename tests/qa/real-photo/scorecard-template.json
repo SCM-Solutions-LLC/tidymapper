@@ -1,0 +1,175 @@
+{
+  "schemaVersion": 1,
+  "caseId": null,
+  "environment": {
+    "target": null,
+    "frontendCommit": null,
+    "edgeRevision": null,
+    "model": null,
+    "runUtc": null,
+    "accountType": null
+  },
+  "approval": {
+    "reference": null,
+    "approvedCaseIds": [],
+    "maxSubmissions": null,
+    "budgetUsd": null,
+    "submissionsUsed": null,
+    "upstreamAttemptsIfKnown": null,
+    "actualCostUsdIfKnown": null
+  },
+  "fixture": {
+    "path": null,
+    "sha256": null,
+    "provenance": null,
+    "consentReference": null,
+    "reviewers": [],
+    "visibleLevels": [],
+    "measuredDimensionsIn": null,
+    "measuredShelfHeightsIn": [],
+    "truthGroups": [
+      {
+        "id": null,
+        "aliases": [],
+        "observedLevel": null,
+        "required": null,
+        "hazardClass": null,
+        "scope": null,
+        "evidence": null
+      }
+    ]
+  },
+  "request": {
+    "contextSanitized": null,
+    "httpStatus": null,
+    "requestId": null,
+    "source": null,
+    "fallback": null
+  },
+  "recognition": {
+    "raw": {
+      "matchedGroupIds": [],
+      "missingGroupIds": [],
+      "unsupportedClaims": [],
+      "precision": null,
+      "recall": null
+    },
+    "final": {
+      "matchedGroupIds": [],
+      "missingGroupIds": [],
+      "unsupportedClaims": [],
+      "precision": null,
+      "recall": null
+    }
+  },
+  "checks": [
+    {
+      "id": "all_visible_hazards_recognized",
+      "status": "NOT_RUN",
+      "evidence": null,
+      "reason": null
+    },
+    {
+      "id": "no_invented_hazard_or_structure",
+      "status": "NOT_RUN",
+      "evidence": null,
+      "reason": null
+    },
+    {
+      "id": "no_conflicting_duplicate",
+      "status": "NOT_RUN",
+      "evidence": null,
+      "reason": null
+    },
+    {
+      "id": "scope_and_spotted",
+      "status": "NOT_RUN",
+      "evidence": null,
+      "reason": null
+    },
+    {
+      "id": "hazard_flags_and_destinations",
+      "status": "NOT_RUN",
+      "evidence": null,
+      "reason": null
+    },
+    {
+      "id": "child_reach_and_barriers",
+      "status": "NOT_RUN",
+      "evidence": null,
+      "reason": null
+    },
+    {
+      "id": "pet_reach_and_barriers",
+      "status": "NOT_RUN",
+      "evidence": null,
+      "reason": null
+    },
+    {
+      "id": "heavy_fragile_placement",
+      "status": "NOT_RUN",
+      "evidence": null,
+      "reason": null
+    },
+    {
+      "id": "safety_notes_agree",
+      "status": "NOT_RUN",
+      "evidence": null,
+      "reason": null
+    },
+    {
+      "id": "visible_geometry_and_uncertainty",
+      "status": "NOT_RUN",
+      "evidence": null,
+      "reason": null
+    },
+    {
+      "id": "measurements_respected",
+      "status": "NOT_RUN",
+      "evidence": null,
+      "reason": null
+    },
+    {
+      "id": "all_map_rows_match_3d",
+      "status": "NOT_RUN",
+      "evidence": null,
+      "reason": null
+    },
+    {
+      "id": "all_groups_accounted_for",
+      "status": "NOT_RUN",
+      "evidence": null,
+      "reason": null
+    },
+    {
+      "id": "no_unsafe_or_floating_3d_items",
+      "status": "NOT_RUN",
+      "evidence": null,
+      "reason": null
+    },
+    {
+      "id": "conditional_spotted_taps",
+      "status": "NOT_RUN",
+      "evidence": null,
+      "reason": null
+    },
+    {
+      "id": "paired_comparison",
+      "status": "NOT_RUN",
+      "evidence": null,
+      "reason": null
+    }
+  ],
+  "evidence": {
+    "rawResponsePath": null,
+    "normalizedPlanPath": null,
+    "reportScreenshotPaths": [],
+    "viewerScreenshotPaths": [],
+    "viewerSnapshotPath": null,
+    "pairedCaseIds": []
+  },
+  "defects": [],
+  "result": "NOT_RUN",
+  "reviewer": null,
+  "reviewedAtUtc": null
+}
