@@ -408,11 +408,13 @@ export function buildAnalysisContext(){
     kids:{present:h.kids.present==='yes', count:Math.max(0, Number(h.kidCount)||0),
       ages:h.kids.ages.slice(), ageYears:kidAgeYears(h.kids.ages),
       /* `answered` separates "no kids" from a question nobody answered. The
-         validator treats an unanswered household conservatively (hazards
-         still go out of reach; hazards.js householdRisk). */
-      answered:h.kids.present!==null},
+         steppers start at zero, so 'no' is also what a person who never
+         touched them sends; only a moved counter (or a yes) is an answer.
+         The validator treats an unanswered household conservatively:
+         hazards still go out of reach (hazards.js householdRisk). */
+      answered:!!state.householdTouched || h.kids.present==='yes'},
     pets:{present:h.pets.present==='yes', count:Math.max(0, Number(h.petCount)||0), types:h.pets.types.slice(),
-      answered:h.pets.present!==null},
+      answered:!!state.householdTouched || h.pets.present==='yes'},
     mobility:h.mobility.slice(),
     notes,
   } : null;

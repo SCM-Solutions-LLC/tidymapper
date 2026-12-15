@@ -1,0 +1,269 @@
+{
+ "note": "Synthetic, written for the 2026-12-15 safety/3D review. Not a real photo or model response.",
+ "rawPlan": {
+  "spaceType": "Pantry",
+  "summary": "Synthetic multi-wall pantry for offline 3D replay.",
+  "map": [
+   {
+    "level": "Left top shelf",
+    "icon": "middle",
+    "zone": "Slow cooker · Canned goods",
+    "why": "Like with like.",
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "surface": "shelf",
+    "wall": "left",
+    "tier": 0,
+    "items": [
+     {
+      "name": "Slow cooker",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Canned goods",
+      "size": "m",
+      "flags": []
+     }
+    ],
+    "shelfIndex": 0
+   },
+   {
+    "level": "Left eye shelf",
+    "icon": "middle",
+    "zone": "Cereal · Pasta",
+    "why": "Like with like.",
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "surface": "shelf",
+    "wall": "left",
+    "tier": 1,
+    "items": [
+     {
+      "name": "Cereal",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Pasta",
+      "size": "m",
+      "flags": []
+     }
+    ],
+    "eye": true,
+    "shelfIndex": 1
+   },
+   {
+    "level": "Left low shelf",
+    "icon": "middle",
+    "zone": "Snacks",
+    "why": "Like with like.",
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "surface": "shelf",
+    "wall": "left",
+    "tier": 2,
+    "items": [
+     {
+      "name": "Snack packs",
+      "size": "m",
+      "flags": [
+       "kid-frequent"
+      ]
+     }
+    ],
+    "shelfIndex": 2
+   },
+   {
+    "level": "Back top shelf",
+    "icon": "middle",
+    "zone": "Glass jars",
+    "why": "Like with like.",
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "surface": "shelf",
+    "wall": "back",
+    "tier": 0,
+    "items": [
+     {
+      "name": "Glass jars of rice",
+      "size": "m",
+      "flags": [
+       "fragile"
+      ]
+     }
+    ],
+    "shelfIndex": 3
+   },
+   {
+    "level": "Back eye shelf",
+    "icon": "middle",
+    "zone": "Baking",
+    "why": "Like with like.",
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "surface": "shelf",
+    "wall": "back",
+    "tier": 1,
+    "items": [
+     {
+      "name": "Flour",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Sugar",
+      "size": "m",
+      "flags": []
+     }
+    ],
+    "eye": true,
+    "shelfIndex": 4
+   },
+   {
+    "level": "Back low shelf",
+    "icon": "middle",
+    "zone": "Cleaners · Paper towels",
+    "why": "Like with like.",
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "surface": "shelf",
+    "wall": "back",
+    "tier": 2,
+    "items": [
+     {
+      "name": "Spray cleaners",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Paper towels",
+      "size": "m",
+      "flags": []
+     }
+    ],
+    "shelfIndex": 5
+   },
+   {
+    "level": "Floor",
+    "icon": "middle",
+    "zone": "Dog food · Cleaners",
+    "why": "Like with like.",
+    "safety": {
+     "flag": null,
+     "why": null
+    },
+    "surface": "floor",
+    "wall": "floor",
+    "tier": 0,
+    "items": [
+     {
+      "name": "Dog food bin",
+      "size": "m",
+      "flags": []
+     },
+     {
+      "name": "Bleach",
+      "size": "m",
+      "flags": [
+       "chemical"
+      ]
+     }
+    ],
+    "shelfIndex": 6
+   }
+  ],
+  "geometry": {
+   "unit": "in",
+   "width": 60,
+   "height": 96,
+   "depth": 60,
+   "shelfCount": 7,
+   "shelfYFracs": [
+    0.1,
+    0.2142857142857143,
+    0.3285714285714286,
+    0.44285714285714295,
+    0.5571428571428572,
+    0.6714285714285714,
+    0.7857142857142858
+   ],
+   "estimated": true
+  },
+  "layout": {
+   "type": "l-run"
+  },
+  "steps": [
+   {
+    "task": "Move the slow cooker and canned goods to the top shelf",
+    "time": "10 min",
+    "why": "Frees up the middle.",
+    "rows": [
+     0
+    ]
+   },
+   {
+    "task": "Put cleaners on the floor",
+    "time": "5 min",
+    "why": "Out of the way.",
+    "rows": [
+     6
+    ]
+   },
+   {
+    "task": "Group snacks on the low shelf",
+    "time": "10 min",
+    "why": "Kids can reach."
+   },
+   {
+    "task": "Label the jars",
+    "time": "10 min",
+    "why": "Easy to find."
+   },
+   {
+    "task": "Sort baking supplies",
+    "time": "10 min",
+    "why": "Easy to find."
+   }
+  ],
+  "productNeeds": []
+ },
+ "context": {
+  "effort": "Quick refresh",
+  "setup": {
+   "id": "lshape",
+   "archetype": "l-run",
+   "touched": true
+  },
+  "spaceType": "pantry",
+  "household": {
+   "kids": {
+    "present": true,
+    "ageYears": {
+     "min": 2,
+     "max": 5
+    },
+    "answered": true
+   },
+   "pets": {
+    "present": true,
+    "types": [
+     "Dog"
+    ],
+    "answered": true
+   }
+  }
+ }
+}

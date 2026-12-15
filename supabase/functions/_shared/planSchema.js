@@ -471,6 +471,14 @@ function checkInvariants(plan, context) {
      already own, and demanding an entry for those would reject good plans. A
      step that names the thing as already present is not a purchase either. */
   const listedTypes = new Set((plan.productNeeds || []).map((n) => n.type));
+  /* An organizer the user confirmed they already own (the photo read's
+     containers, kept or edited on the organizers step) is not a purchase.
+     A step "Put spices on the turntable" in a home that has one used to
+     fail this check unless the model wrote "existing", and the retry's
+     easiest fix was to add a turntable to productNeeds: the validator
+     itself was buying the user a second one. */
+  const ownedTypes = new Set((Array.isArray(context && context.owned) ? context.owned : [])
+    .filter((o) => o && typeof o.type === 'string' && (Number(o.count) || 1) > 0).map((o) => o.type));
   if (!usesWhatTheyHave) {
     const named = [];
     for (const step of plan.steps) {
@@ -478,7 +486,7 @@ function checkInvariants(plan, context) {
       if (ALREADY_OWNED.test(text)) continue;
       for (const [re, label, types] of BUYABLE) {
         if (!re.test(text)) continue;
-        if (types.some((t) => listedTypes.has(t))) continue;
+        if (types.some((t) => listedTypes.has(t) || ownedTypes.has(t))) continue;
         if (!named.some((n) => n.label === label)) named.push({ label, task: step.task });
       }
     }
@@ -843,12 +851,16 @@ export function mergeFloorRows(plan) {
    draws each wall's rows over the same boards, top to bottom
    (js/three/roomBoards.js roomPlanFor), so a wall-based estimate follows it.
 
-   `low` is the smaller of the two estimates and `high` the larger. A rule
-   that needs a thing OUT of reach reads `low`, so it holds whichever reading
-   is right; a rule that asks whether a thing is OVERHEAD reads `high`. For a
-   single unit the two are the same number. */
+   `low` is the smaller of the two estimates, which a rule that needs a thing
+   OUT of reach reads, so it holds whichever reading is right (including the
+   validator's own, so a repair never lands a hazard where checkInvariants
+   would then reject it). `drawn` is the height the 3D view will show: the
+   wall estimate in a multi-wall space, the plan's own number in a unit.
+   Overhead and "can a child reach it" read `drawn`, since a wrong reading
+   there moves a snack off the shelf a child actually uses. For a single
+   unit all three are the same number. */
 const FLOOR_LIKE = (r) => r.surface === 'floor' || r.wall === 'floor';
-function rowHeights(plan) {
+export function rowHeights(plan) {
   const low = new Map();
   const high = new Map();
   const H = Number(plan.geometry && plan.geometry.height) || 0;
@@ -870,24 +882,31 @@ function rowHeights(plan) {
       rows.forEach((r, t) => wallEst.set(r, k === 1 ? Math.min(60, top) : bottom + (top - bottom) * (1 - t / (k - 1))));
     }
   }
+  const drawn = new Map();
   for (const r of plan.map || []) {
     const byFrac = FLOOR_LIKE(r) ? 0 : rowHeightIn(plan, r);
     const byWall = wallEst.has(r) ? wallEst.get(r) : null;
     const known = [byFrac, byWall].filter((v) => v !== null && Number.isFinite(v));
     low.set(r, known.length ? Math.min(...known) : null);
     high.set(r, known.length ? Math.max(...known) : null);
+    drawn.set(r, byWall !== null ? byWall : byFrac);
   }
-  return { low, high };
+  return { low, high, drawn };
 }
 
 /* Move one item between rows and keep the titles honest: the source row's
    zone loses a part that named only the moved thing (keeping at least one),
    the receiving row's zone gains it. Shared by every repair that relocates
    something, so a moved item cannot stay named on the shelf it left. */
+const moved = new WeakMap();   // row -> { out: names, in: names }, for retitleMovedRows
 function moveItem(item, from, to) {
   from.items = (from.items || []).filter((it) => it !== item);
   if (!Array.isArray(to.items)) to.items = [];
   to.items.push(item);
+  for (const [row, side] of [[from, 'out'], [to, 'in']]) {
+    if (!moved.has(row)) moved.set(row, { out: [], in: [] });
+    moved.get(row)[side].push(item.name);
+  }
   const key = thingKey(item.name);
   const parts = String(from.zone || '').split(' · ');
   const names = (p) => samePhrase(thingKey(p), key);
@@ -899,6 +918,38 @@ function moveItem(item, from, to) {
     from.zone = stays.join(' · ');
   }
 }
+
+/* After every repair has moved what it moves: a zone title names what is on
+   its row. moveItem keeps at least one part, so the LAST part naming a moved
+   thing used to stay: a real L-shaped replay left "Canned goods" over a top
+   shelf the cans had left, and "Cleaners" over a floor the bleach had left.
+   For each row a repair touched, a part is dropped when it named something
+   that moved out (or is a hazard word with no hazard left on the row) and
+   names nothing still there; an emptied title is rebuilt from what the row
+   holds, or "Flexible space". Rows no repair touched are left as the model
+   wrote them. */
+function retitleMovedRows(plan) {
+  for (const row of plan.map || []) {
+    const m = moved.get(row);
+    if (!m) continue;
+    moved.delete(row);
+    const present = (row.items || []).map((it) => thingKey(it && it.name));
+    const hazardLeft = (row.items || []).some((it) => it && ((it.flags || []).some((f) => HAZARD_ITEM_FLAGS.includes(f)) || hazardFlagFor(it.name)));
+    const namesPresent = (p) => present.some((k) => samePhrase(thingKey(p), k) || sharesWord(thingKey(p), k));
+    const namedOut = (p) => m.out.some((n) => samePhrase(thingKey(p), thingKey(n)) || sharesWord(thingKey(p), thingKey(n)))
+      || (!!hazardFlagFor(p) && !hazardLeft);
+    const parts = String(row.zone || '').split(' · ').map((p) => p.trim()).filter(Boolean);
+    const kept = parts.filter((p) => namesPresent(p) || !namedOut(p));
+    for (const n of m.in) if (!kept.some((p) => samePhrase(thingKey(p), thingKey(n)) || sharesWord(thingKey(p), thingKey(n)))) kept.push(n);
+    const fromItems = (row.items || []).slice(0, 3).map((it) => it.name);
+    row.zone = (kept.length ? kept : fromItems).join(' · ') || 'Flexible space';
+  }
+}
+const sharesWord = (a, b) => {
+  const words = (t) => String(t).split(' ').filter((w) => w.length >= 4 && !STEP_FILLER.has(w));
+  const bw = new Set(words(b));
+  return words(a).some((w) => bw.has(w));
+};
 
 /* After a move: every step that worked on the old row and names the thing
    also names the new row, and a step that sends it back to the old row by
@@ -988,7 +1039,11 @@ function retargetSteps(plan, notes) {
     const hits = [];
     for (const n of notes) {
       const words = thingKey(n.name).split(' ').filter((w) => w.length >= 3 && !STEP_FILLER.has(w));
-      if (!words.some(names)) continue;
+      /* "Put cleaners on the floor" is about the bleach that moved off the
+         floor, though it never names it: a hazard word in the task covers
+         every hazard that moved. */
+      const byCategory = !!hazardFlagFor(task) && !!hazardFlagFor(n.name);
+      if (!words.some(names) && !byCategory) continue;
       const { places, isTop } = placesOf(n);
       if (!places.length) continue;
       const dest = new RegExp(`\\b(to|onto|on|up to)\\s+(?:the\\s+)?(?:${places.join('|')})\\b`, 'i');
@@ -1018,7 +1073,7 @@ export function lowerHeavyOverhead(plan, context) {
   const risk = householdRisk(context && context.household);
   const youngKids = risk.youngKids;
   const guardHazards = risk.youngKids || risk.dog || risk.cat || risk.kidsPresent || risk.unknown;
-  const { low, high } = rowHeights(plan);
+  const { low, drawn: high } = rowHeights(plan);
   const notes = [];
 
   const groups = new Map();
@@ -1207,7 +1262,7 @@ export function secureHazards(plan, context) {
 export function reachKidItems(plan, context) {
   const risk = householdRisk(context && context.household);
   if (!risk.kidsPresent) return;
-  const { high } = rowHeights(plan);
+  const { drawn: high } = rowHeights(plan);
   const restricted = (r) => r.safety && (r.safety.flag === 'keep-high' || r.safety.flag === 'lock-or-latch');
   const fits = (r) => !restricted(r) && !hazardsOn(r).length
     && (r.surface == null || RECEIVING_SURFACES.has(r.surface))
@@ -1340,6 +1395,7 @@ export function validatePlan(raw, context = {}) {
   lowerHeavyOverhead(structural.data, context);
   secureHazards(structural.data, context);
   reachKidItems(structural.data, context);
+  retitleMovedRows(structural.data);
   trimClosetShelfNeeds(structural.data, context);
   const errors = checkInvariants(structural.data, context);
   if (errors.length) {

@@ -317,6 +317,6 @@ test('the prompt tells the model what the repair writes: a latch is recommended,
 test('the browser sends whether the household questions were answered', async () => {
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../js/plan.js', import.meta.url), 'utf8');
-  assert.match(src, /answered:h\.kids\.present!==null/);
-  assert.match(src, /answered:h\.pets\.present!==null/);
+  assert.match(src, /answered:!!state\.householdTouched \|\| h\.kids\.present==='yes'/);
+  assert.match(src, /answered:!!state\.householdTouched \|\| h\.pets\.present==='yes'/);
 });

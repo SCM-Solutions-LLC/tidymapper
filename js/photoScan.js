@@ -18,10 +18,22 @@ import { scanSpace } from './api.js';
 import { fileToScaledB64, MAX_PHOTOS } from './media.js';
 import { SPACE_CFG, SETUP_TYPES, optionsForHousehold } from './wizard-data.js';
 import { normalizeScan, scanHasContent, containerLabel } from '../supabase/functions/_shared/scanSchema.js';
-import { applyScanAnswers } from './screens/wizard.js';
+import { applyScanAnswers, retractScanAnswers } from './screens/wizard.js';
 
 let controller = null;
 let lastKey = '';
+/* Reads already paid for in this page, by photo set. Removing a photo and
+   putting it back, or going back a step and forward again, used to send the
+   same photos to the model again. Small and page-scoped: a reload reads
+   afresh, and only a successful read is kept. */
+const SCAN_CACHE_MAX = 4;
+const scanCache = new Map();
+export function cachedScan(key){ return scanCache.has(key) ? scanCache.get(key) : null; }
+function remember(key, scan){
+  scanCache.delete(key);
+  scanCache.set(key, scan);
+  while(scanCache.size > SCAN_CACHE_MAX) scanCache.delete(scanCache.keys().next().value);
+}
 
 /* A photo set's identity. File objects carry no id, so the name, size and
    time together stand in for one; re-adding the same files reads nothing. */
@@ -62,7 +74,8 @@ export function renderScanSummary(scan = state.scan){
   if(scan.shelfCount) parts.push(`${scan.shelfCount} ${scan.shelfCount === 1 ? 'level' : 'levels'}`);
   if(scan.size) parts.push(`About ${Math.round(scan.size.w_in / 12 * 2) / 2} ft wide (estimate)`);
   scan.containers.slice(0, 4).forEach(c => parts.push(containerLabel(c.type, c.count)));
-  scan.items.slice(0, 6).forEach(i => parts.push(i.name));
+  // A thing read through a shadow or a half-hidden label says so.
+  scan.items.slice(0, 6).forEach(i => parts.push(i.uncertain ? `${i.name} (not sure)` : i.name));
   if(scan.items.length > 6) parts.push(`+${scan.items.length - 6} more things`);
   chips.innerHTML = parts.map(p => `<span class="wz-detected-chip">${escapeHtml(p)}</span>`).join('');
   found.classList.remove('hide');
@@ -84,6 +97,8 @@ export async function runPhotoScan(){
   if(!files.length){
     if(controller) controller.abort();
     controller = null; lastKey = '';
+    // No photos, no photo answers: what the read filled goes back.
+    retractScanAnswers();
     if(spin) spin.classList.add('hide');
     if(found) found.classList.add('hide');
     setNote('');
@@ -92,6 +107,15 @@ export async function runPhotoScan(){
   if(key === lastKey) return;
   lastKey = key;
   if(controller) controller.abort();
+  const cached = cachedScan(key);
+  if(cached){
+    controller = null;
+    applyScanAnswers(cached);
+    if(spin) spin.classList.add('hide');
+    setNote('');
+    renderScanSummary(cached);
+    return;
+  }
   const mine = controller = new AbortController();
   if(spin) spin.classList.remove('hide');
   if(found) found.classList.add('hide');
@@ -105,13 +129,18 @@ export async function runPhotoScan(){
     const answer = await scanSpace(images, options, { signal: mine.signal });
     if(mine !== controller) return;   // superseded by a newer photo set
     const scan = normalizeScan(answer && answer.scan, { setups: options.setups.map(s => s.id), categories: options.categories });
-    if(scanHasContent(scan)) applyScanAnswers(scan);
+    if(scanHasContent(scan)){ applyScanAnswers(scan); remember(key, scan); }
+    else retractScanAnswers();
     controller = null;
     renderScanSummary(scan);
     if(!scanHasContent(scan)) setNote('We could not pick out much from these photos. A wider, brighter shot helps, or just answer the next questions.');
   }catch(e){
     if(mine !== controller || (e && e.code === 'aborted')) return;
     lastKey = '';   // let the same photos try again on the next change
+    /* The answers on screen came from a photo set that is no longer the
+       one in the step. Leaving them would plan from photos the user
+       removed; the user answers the questions themselves instead. */
+    retractScanAnswers();
     setNote(e && e.code === 'rate_limited'
       ? 'We will read your photos when we build the plan. For now, answer the next questions yourself.'
       : 'We could not read your photos just now. They still go into your plan, so carry on.');

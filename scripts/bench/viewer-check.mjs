@@ -2,6 +2,13 @@
    reconciles the plan with the 3D scene. No network beyond localhost.
 
      node scripts/bench/viewer-check.mjs <results-dir>
+     node scripts/bench/viewer-check.mjs --all <dir-of-plan-fixtures>
+
+   --all replays every *.json in the folder that holds a `rawPlan` (and,
+   optionally, its `context`), not only the benchmark's C0x files. A file
+   with no `validatedPlan` is put through today's validatePlan first, so the
+   replay shows what a user would see now. The setup drawn is the context's
+   own (setup.id, spaceType), so an L-shaped or walk-in plan is drawn as one.
 
    Per plan: every map row has a surface, every planned item has exactly one
    mesh on its own row, nothing floats above or sinks into its surface, and the
@@ -14,8 +21,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const dir = path.resolve(process.argv[2] || '');
-const files = fs.readdirSync(dir).filter((f) => /^C0\d-claude-.*\.json$/.test(f) && !f.includes('.viewer.'));
+const all = process.argv.includes('--all');
+const dir = path.resolve(process.argv.slice(2).find((a) => !a.startsWith('--')) || '');
+const files = fs.readdirSync(dir).filter((f) => (all ? /\.json$/ : /^C0\d-claude-.*\.json$/).test(f) && !f.includes('.viewer.'));
+const { validatePlan } = await import(new URL('../../supabase/functions/_shared/planSchema.js', import.meta.url).href);
 
 const server = spawn('python3', ['-m', 'http.server', '8123'], { cwd: root, stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 800));
@@ -23,7 +32,15 @@ const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePa
 try {
   for (const f of files) {
     const rec = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
-    const plan = rec.validatedPlan || rec.rawPlan;
+    let plan = rec.validatedPlan || null;
+    if (!plan && rec.rawPlan && all) {
+      const v = validatePlan(structuredClone(rec.rawPlan), rec.context || {});
+      if (!v.ok) { console.log(f, 'does not validate today:', v.errors.slice(0, 3).join(' | ')); continue; }
+      plan = v.value;
+    }
+    plan = plan || rec.rawPlan;
+    const setup = (rec.context && rec.context.setup && rec.context.setup.id) || 'reachin';
+    const space = (rec.context && rec.context.spaceType) || 'pantry';
     if (!plan) { console.log(f, 'no plan to replay'); continue; }
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });
     // Everything off-box is blocked: a replay must not reach Supabase or a CDN.
@@ -33,9 +50,9 @@ try {
     await page.goto('http://localhost:8123/index.html');
     await page.waitForFunction(() => typeof window.openViewer3d === 'function', null, { timeout: 15000 })
       .catch(() => { throw new Error('app did not boot; blocked: ' + blocked.slice(0, 5).join(', ')); });
-    const out = await page.evaluate(async ({ plan }) => {
+    const out = await page.evaluate(async ({ plan, setup, space }) => {
       const [{ state }, { normalizeAi }] = await Promise.all([import('/js/state.js'), import('/js/plan.js')]);
-      Object.assign(state, { space: 'pantry', setup: 'reachin', setupLabel: 'Reach-in', setupTouched: true, dims: null });
+      Object.assign(state, { space, setup, setupLabel: setup, setupTouched: true, dims: null });
       state.ai = normalizeAi(structuredClone(plan));
       window.__v3dView = null;
       await window.openViewer3d();
@@ -62,7 +79,7 @@ try {
       return { surfaces, items, rows, geometry: state.ai.geometry,
         unplacedOrganizers: view.scene.userData.unplacedOrganizerQty || 0,
         mountedElsewhere: (view.scene.userData.mountedElsewhere || []).length };
-    }, { plan });
+    }, { plan, setup, space });
     await page.screenshot({ path: path.join(dir, f.replace('.json', '.front.png')) });
 
     const problems = [];

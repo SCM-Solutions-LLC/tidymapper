@@ -687,6 +687,17 @@ test('the same plan passes once it says what to buy', () => {
   assert.equal(r.ok, true, r.errors.join(' | '));
 });
 
+test('an organizer the photo read found and the user kept is reused, not bought again (2026-12-15)', () => {
+  /* Without this the step below failed the purchase check, and the retry's
+     easiest fix was to add a turntable to productNeeds for a home that
+     already has one. */
+  const plan = coherencePlan(['Put spices on the turntable', 'Sort items by category', 'Label the shelf edges'], []);
+  const owns = validatePlan(structuredClone(plan), { ...OPEN_TO_BUYING, owned: [{ type: 'turntable', count: 1 }] });
+  assert.equal(owns.ok, true, owns.errors.join(' | '));
+  const doesNot = validatePlan(structuredClone(plan), { ...OPEN_TO_BUYING, owned: [{ type: 'basket', count: 3 }] });
+  assert.equal(doesNot.ok, false, 'owning baskets does not cover a turntable');
+});
+
 test('the rule never fires on things a household already owns', () => {
   /* This is the half that decides whether the rule is safe to ship: it rejects
      a plan and costs a retry, so a false positive is expensive. Bins, baskets

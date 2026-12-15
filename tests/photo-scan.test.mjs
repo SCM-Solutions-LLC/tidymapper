@@ -5,7 +5,7 @@ import { normalizeScan, scanContextLines, containerLabel, SCAN_ITEMS_MAX, implie
 import { buildContext } from '../supabase/functions/_shared/promptContext.js';
 import { validatePlan, placeSpottedHazards, hazardFlagFor } from '../supabase/functions/_shared/planSchema.js';
 import { state, resetWizardAnswers } from '../js/state.js';
-import { applyScanAnswers, WIZARD_STEPS } from '../js/screens/wizard.js';
+import { applyScanAnswers, retractScanAnswers, WIZARD_STEPS } from '../js/screens/wizard.js';
 import { FLOW, FLOW_SCREENS } from '../js/router.js';
 import { buildAnalysisContext } from '../js/plan.js';
 import { dimsMeasured } from '../js/wizard-data.js';
@@ -33,7 +33,7 @@ test('a scan keeps what the steps can use and drops what they cannot', () => {
       { name: 'Dog food bin', shelf: 5, count: 1, flags: ['heavy'] },
       { name: 'Red item', shelf: 2 },
       { name: 'Bleach', shelf: 5, flags: ['chemical', 'explosive'] },
-      { name: 'dog food bin', shelf: 1 },
+      { name: 'dog food bin', shelf: 5 },
       { name: 'Black beans (cans)', shelf: 9, count: 6 },
     ],
   }, PANTRY);
@@ -140,7 +140,12 @@ test('a thing the read named ticks its chip, but never the kids\' one', () => {
 test('a pet food bin in the photos adds a pet until the household step is answered', () => {
   assert.deepEqual(petsFromScan({ items: [{ name: 'Pet food bin' }] }), ['Other']);
   assert.deepEqual(petsFromScan({ items: [{ name: 'Dog treats' }, { name: 'Cat litter' }] }), ['Dog', 'Cat']);
-  assert.deepEqual(petsFromScan({ items: [{ name: 'Hot dog buns' }] }), ['Dog'], 'conservative is fine: the user sees the note and the counter');
+  /* A generic word is not a pet (2026-12-15): treats and litter are as often
+     the family's own snacks and rubbish, and hot dog buns are bread. A pet
+     changes where the bleach goes, so only a named animal adds one. */
+  for (const name of ['Treats', 'Litter', 'Hot dog buns', 'Cat tongue cookies']) {
+    assert.deepEqual(petsFromScan({ items: [{ name }] }), [], name);
+  }
 
   freshPantry();
   applyScanAnswers(normalizeScan({ items: [{ name: 'Pet food bin' }] }, PANTRY));
@@ -306,6 +311,38 @@ test('an item with no shelf stays on no shelf, never the top one', () => {
   assert.deepEqual(s.items.map((i) => i.shelf), [null, null]);
 });
 
+test('the very same name on two different shelves or walls is two things (2026-12-15)', () => {
+  /* The merge used to accept any copy with the same name wherever it sat,
+     so "Paper towels" on the top shelf and "Paper towels" on the floor
+     became one entry, and an L-shaped pantry's shelf 2 on each wall merged. */
+  const s = normalizeScan({ shelfCount: 5, items: [
+    { name: 'Paper towels', count: 2, shelf: 0, flags: [] },
+    { name: 'Paper towels', count: 6, shelf: 4, flags: [] },
+    { name: 'Rice', count: 1, shelf: 2, wall: 'left', flags: [] },
+    { name: 'Rice', count: 1, shelf: 2, wall: 'back', flags: [] },
+    { name: 'Rice', count: 2, shelf: 2, wall: 'back', flags: [] },
+  ] }, PANTRY);
+  assert.deepEqual(s.items.map((i) => [i.name, i.shelf, i.wall || null, i.count]),
+    [['Paper towels', 0, null, 2], ['Paper towels', 4, null, 6], ['Rice', 2, 'left', 1], ['Rice', 2, 'back', 2]]);
+});
+
+test('a reworded copy with no shelf is kept, not merged on a guess; a merge records the names it absorbed', () => {
+  const s = normalizeScan({ shelfCount: 5, items: [
+    { name: 'Black beans (cans)', count: 4, shelf: 3, flags: [] },
+    { name: 'Canned black beans', count: null, shelf: null, flags: [] },
+    { name: 'Canned black beans', count: 6, shelf: 3, flags: [] },
+  ] }, PANTRY);
+  assert.deepEqual(s.items.map((i) => [i.name, i.shelf]), [['Black beans (cans)', 3], ['Canned black beans', null]]);
+  assert.deepEqual(s.items[0].seenAs, ['Canned black beans'], 'lineage for the scorer');
+  assert.equal(s.items[0].count, 6, 'overlapping photos: the larger count, never the sum');
+});
+
+test('an item the model marks as partly seen stays marked, and the plan is told so', () => {
+  const s = normalizeScan({ shelfCount: 3, items: [{ name: 'Olive oil', shelf: 1, uncertain: true, flags: [] }] }, PANTRY);
+  assert.equal(s.items[0].uncertain, true);
+  assert.match(scanContextLines(s)[0], /Olive oil \(shelf 1\) \(partly seen, not sure\)/);
+});
+
 test('the same name on two different shelves is two things, kept apart', () => {
   // Round 2, C01: boxes of cereal on one shelf, cereal decanted two shelves down.
   const s = normalizeScan({ shelfCount: 5, items: [
@@ -348,4 +385,69 @@ test('the read is told the photos are one space and organizers are not items', (
   assert.match(fn, /Organizers \(racks[^)]*\) go in "containers", never in "items"/);
   // Round 2: both models typed a wire can rack on a shelf as a door rack.
   assert.match(fn, /"door-rack" only for a rack that hangs on a door/);
+});
+
+
+/* ---------- photo removal and replacement (2026-12-15) ---------- */
+
+test('removing the photos takes back what they filled in, and only that', () => {
+  freshPantry();
+  applyScanAnswers(normalizeScan({ seenSetup: 'walkin', shelfCount: 5, size: { w_in: 60, h_in: 96, d_in: 60 },
+    containers: [{ type: 'basket', count: 3 }], categories: ['Snacks'],
+    items: [{ name: 'Dog food bin', shelf: 4, flags: ['heavy'] }] }, PANTRY));
+  assert.equal(state.setup, 'walkin');
+  assert.equal(state.household.pets.present, 'yes');
+  assert.deepEqual(state.cats, ['Snacks']);
+  assert.equal(state.dimsFromScan, true);
+
+  retractScanAnswers();
+  assert.equal(state.scan, null);
+  assert.equal(state.setup, 'cabinet', 'the preselection comes back');
+  assert.equal(state.household.petCount, 0);
+  assert.equal(state.household.pets.present, 'no');
+  assert.deepEqual(state.cats, []);
+  assert.deepEqual(state.owned, []);
+  assert.deepEqual(state.detected, []);
+  assert.equal(state.dimsFromScan, false);
+  assert.equal(buildAnalysisContext().scan, null, 'the analysis is not told about photos that are gone');
+});
+
+test('a retraction never takes back an answer the user gave', () => {
+  freshPantry();
+  applyScanAnswers(normalizeScan({ seenSetup: 'walkin', categories: ['Snacks'],
+    items: [{ name: 'Dog food bin', shelf: 4, flags: [] }], containers: [{ type: 'basket', count: 3 }] }, PANTRY));
+  state.setup = 'reachin'; state.setupTouched = true;
+  state.cats = ['Snacks', 'Baking']; state.catsTouched = true;
+  state.owned = [{ type: 'basket', count: 2 }]; state.ownedTouched = true;
+  state.householdTouched = true;
+  retractScanAnswers();
+  assert.equal(state.setup, 'reachin');
+  assert.deepEqual(state.cats, ['Snacks', 'Baking']);
+  assert.deepEqual(state.owned, [{ type: 'basket', count: 2 }]);
+  assert.equal(state.household.pets.present, 'yes', 'they kept the pet on the household step');
+});
+
+test('a newer read replaces an older one: a pet from removed photos does not outlive them', () => {
+  freshPantry();
+  applyScanAnswers(normalizeScan({ items: [{ name: 'Cat food', shelf: 2, flags: [] }] }, PANTRY));
+  assert.equal(state.household.pets.present, 'yes');
+  applyScanAnswers(normalizeScan({ items: [{ name: 'Rice', shelf: 2, flags: [] }] }, PANTRY));
+  assert.equal(state.household.pets.present, 'no');
+  assert.deepEqual(state.detected, ['Rice']);
+});
+
+test('a reset wizard is not restored from an old read', () => {
+  freshPantry();
+  applyScanAnswers(normalizeScan({ categories: ['Snacks'], items: [{ name: 'Rice', shelf: 2, flags: [] }] }, PANTRY));
+  freshPantry();   // a new space: state.scan is cleared
+  state.cats = ['Baking'];
+  applyScanAnswers(normalizeScan({ items: [{ name: 'Flour', shelf: 2, flags: [] }] }, PANTRY));
+  assert.ok(!state.cats.includes('Snacks'), 'the old read\'s chips did not come back');
+});
+
+test('the photo step reuses a read for the same photos, retracts on removal and on a failed newer set', () => {
+  const src = fs.readFileSync(new URL('../js/photoScan.js', import.meta.url), 'utf8');
+  assert.match(src, /const cached = cachedScan\(key\)/);
+  assert.match(src, /remember\(key, scan\)/);
+  assert.equal((src.match(/retractScanAnswers\(\)/g) || []).length, 3, 'empty set, empty read, failed newer set');
 });

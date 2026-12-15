@@ -137,8 +137,24 @@ const quarter = (ft) => Math.round(ft * 4) / 4;
 /* Shallowest walk-in or L-shape a photo estimate is believed for, in inches. */
 const ROOMY_MIN_DEPTH_IN = 30;
 
+/* What the wizard held before a read filled anything, so the read can be
+   taken back when its photos go away (retractScanAnswers). Kept on the
+   module, not in state: it describes this page's history, not an answer,
+   and a reload starts a fresh one. */
+let scanPrior = null;
+
 export function applyScanAnswers(scan){
   if(!scan) return;
+  /* A newer read replaces an older one: whatever the older one filled and
+     the user has not touched goes back first, so a pet or a setup from
+     photos that were removed cannot outlive them. */
+  retractScanAnswers();
+  const h0 = state.household;
+  scanPrior = {
+    setup: state.setup, setupLabel: state.setupLabel,
+    cats: (state.cats || []).slice(), styles: (state.styles || []).slice(),
+    petCount: h0.petCount || 0, petsPresent: h0.pets.present, petTypes: (h0.pets.types || []).slice(),
+  };
   state.scan = scan;
   if(scan.seenSetup && !state.setupTouched && scan.seenSetup !== state.setup){
     const st = (SETUP_TYPES[state.space] || []).find(t => t.id === scan.seenSetup);
@@ -183,6 +199,48 @@ export function applyScanAnswers(scan){
       recomputePrefs();
     }
   }
+}
+
+/* Take back what a read filled in, answer by answer, wherever the user has
+   not since answered it themselves. Called when every photo is removed,
+   when a newer read replaces this one, and when a newer photo set cannot be
+   read (its answers would describe photos that are gone). Answers the user
+   gave are never touched: each one is guarded by the same flag that kept
+   the read from filling it. */
+export function retractScanAnswers(){
+  const scan = state.scan;
+  const prior = scanPrior;
+  scanPrior = null;
+  /* No read on record: the wizard was reset (a new space) since the prior
+     was taken, so it describes answers that are already gone. */
+  if(!scan) return;
+  if(prior){
+    if(!state.setupTouched && scan && scan.seenSetup && state.setup === scan.seenSetup && prior.setup && prior.setup !== state.setup){
+      state.setup = prior.setup;
+      state.setupLabel = prior.setupLabel;
+      if(!dimsMeasured(state.dims, state.setup)) applySetupDims(state.setup);
+    }
+    if(!state.catsTouched) state.cats = prior.cats.slice();
+    if(state.petsFromScan && !state.householdTouched){
+      const h = state.household;
+      h.petCount = prior.petCount;
+      h.pets.present = prior.petsPresent;
+      h.pets.types = prior.petTypes.slice();
+    }
+    if(!state.stylesTouched){
+      state.styles = prior.styles.slice();
+      recomputePrefs();
+    }
+  }
+  if(state.dimsFromScan && !dimsMeasured(state.dims, state.setup)){
+    applySetupDims(state.setup);
+    if(state.dims) state.dims.shelves = null;
+  }
+  state.dimsFromScan = false;
+  if(!state.householdTouched) state.petsFromScan = false;
+  if(!state.ownedTouched) state.owned = [];
+  state.detected = [];
+  state.scan = null;
 }
 
 /* dims are stored in inches (the plan/3D contract); dimsFt drives the UI. */
