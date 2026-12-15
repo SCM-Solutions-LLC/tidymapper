@@ -82,7 +82,7 @@ const PACKING = new Set(['can', 'canned', 'tin', 'tinned', 'jar', 'jarred', 'bag
 /* The name itself, case and plurals aside: "Onions" and "onion" are the same
    words, "Black beans (cans)" and "Canned black beans" are not (their
    itemKey is the same, which says they may be one thing, not that they are). */
-function nameKey(name) {
+export function nameKey(name) {
   return clean(name).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(' ').filter(Boolean)
     .map((w) => (w.length > 3 && w.endsWith('es') && /(?:ch|sh|x|ss|o)es$/.test(w) ? w.slice(0, -2)
       : w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w)).join(' ');
