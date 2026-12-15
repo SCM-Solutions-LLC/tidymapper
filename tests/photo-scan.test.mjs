@@ -271,3 +271,76 @@ test('every shared module the browser imports is copied into the deploy', () => 
   assert.ok(shared.has('scanSchema.js'), 'the browser imports the scan cleaner');
   for (const name of shared) assert.ok(build.includes(`_shared/${name}`), `${name} is imported by the browser but not copied by build-site.sh`);
 });
+
+/* ---------- round 2 (12-15): one space, several photos ---------- */
+
+/* Two photos of one walk-in show the same shelves. The read listed things
+   twice under two names and summed nothing in a way the user could see:
+   "Black beans (cans)" and "Canned black beans" are one thing, counted once
+   (photos overlap, so the larger count, never the sum), with every flag. */
+test('the same thing seen in two photos is one item, never two', () => {
+  const s = normalizeScan({ shelfCount: 6, items: [
+    { name: 'Black beans (cans)', count: 4, shelf: 3, flags: [] },
+    { name: 'Canned black beans', count: 6, shelf: 3, flags: ['heavy'] },
+    { name: 'Onions', count: null, shelf: 5, flags: [] },
+    { name: 'onion', count: 3, shelf: null, flags: [] },
+    { name: 'Peanut butter', count: 1, shelf: 1, flags: [] },
+    { name: 'Peanut butter jar', count: 1, shelf: 1, flags: [] },
+  ] }, PANTRY);
+  assert.deepEqual(s.items.map((i) => i.name), ['Black beans (cans)', 'Onions', 'Peanut butter']);
+  assert.equal(s.items[0].count, 6);
+  assert.deepEqual(s.items[0].flags, ['heavy']);
+  assert.equal(s.items[1].count, 3);
+  assert.equal(s.items[1].shelf, 5);
+});
+
+/* Number(null) is 0, so an item the read placed on no shelf was put on the
+   top shelf, and the plan was told it sits there now. */
+test('an item with no shelf stays on no shelf, never the top one', () => {
+  const s = normalizeScan({ shelfCount: 5, items: [{ name: 'Onions', shelf: null, flags: [] }, { name: 'Rice', flags: [] }] }, PANTRY);
+  assert.deepEqual(s.items.map((i) => i.shelf), [null, null]);
+});
+
+test('the same name on two different shelves is two things, kept apart', () => {
+  // Round 2, C01: boxes of cereal on one shelf, cereal decanted two shelves down.
+  const s = normalizeScan({ shelfCount: 5, items: [
+    { name: 'Cereal boxes', count: 2, shelf: 1, flags: [] },
+    { name: 'Cereal', count: 1, shelf: 3, flags: [] },
+  ] }, PANTRY);
+  assert.deepEqual(s.items.map((i) => [i.name, i.shelf]), [['Cereal boxes', 1], ['Cereal', 3]]);
+});
+
+test('different things that share a word stay apart', () => {
+  const s = normalizeScan({ items: [
+    { name: 'Peanut butter', flags: [] }, { name: 'Almond butter', flags: [] },
+    { name: 'Brown rice', flags: [] }, { name: 'White rice', flags: [] },
+  ] }, PANTRY);
+  assert.equal(s.items.length, 4);
+});
+
+/* 12-14 live test: the read listed "Spice rack" as a thing on a shelf, so the
+   plan shelved an organizer the user owns. Organizer-only names become the
+   containers they are; names that say what is inside stay items. */
+test('an organizer named as an item becomes a container the user owns', () => {
+  const s = normalizeScan({ shelfCount: 6, containers: [{ type: 'jar', count: 12 }], items: [
+    { name: 'Spice rack', count: 1, flags: [] },
+    { name: 'Glass jars', count: 15, flags: ['fragile'] },
+    { name: 'Can rack', count: 1, flags: [] },
+    { name: 'Woven baskets', count: 3, flags: [] },
+    { name: 'Jars of lentils', count: 4, flags: [] },
+    { name: 'Glass jars (dry goods)', count: 6, flags: [] },
+    { name: 'Dog food bin', count: 1, flags: [] },
+  ] }, PANTRY);
+  assert.deepEqual(s.items.map((i) => i.name), ['Jars of lentils', 'Glass jars (dry goods)', 'Dog food bin']);
+  const owned = Object.fromEntries(s.containers.map((c) => [c.type, c.count]));
+  assert.deepEqual(owned, { jar: 15, 'shelf-riser': 1, 'can-riser': 1, basket: 3 });
+});
+
+test('the read is told the photos are one space and organizers are not items', () => {
+  const fn = fs.readFileSync(new URL('../supabase/functions/scan-space/index.ts', import.meta.url), 'utf8');
+  assert.match(fn, /same space from a different angle/);
+  assert.match(fn, /never add counts up across photos/);
+  assert.match(fn, /Organizers \(racks[^)]*\) go in "containers", never in "items"/);
+  // Round 2: both models typed a wire can rack on a shelf as a door rack.
+  assert.match(fn, /"door-rack" only for a rack that hangs on a door/);
+});

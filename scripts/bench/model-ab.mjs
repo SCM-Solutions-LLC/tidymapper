@@ -3,7 +3,7 @@
    validator. Not part of CI and never run by default.
 
      node scripts/bench/model-ab.mjs                 # dry run: builds every request, sends nothing
-     node scripts/bench/model-ab.mjs --live          # needs ANTHROPIC_API_KEY; at most 6 calls, $1 cap
+     node scripts/bench/model-ab.mjs --live --approval-id=ID --out=DIR  # explicit approval; 6 calls, $1 cap
 
    Run control (owner's rules, 2026-12-14):
    - at most MAX_CALLS upstream submissions in total, one per case and model;
@@ -22,8 +22,13 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../..');
 const args = new Set(process.argv.slice(2));
 const LIVE = args.has('--live');
-const outDir = (process.argv.find((a) => a.startsWith('--out=')) || '').slice(6)
-  || path.join(root, 'bench-results', new Date().toISOString().replace(/[:.]/g, '-'));
+const approvalId = (process.argv.find((a) => a.startsWith('--approval-id=')) || '').slice(14);
+const requestedOut = (process.argv.find((a) => a.startsWith('--out=')) || '').slice(6);
+const outDir = path.resolve(requestedOut || path.join(root, 'bench-results', new Date().toISOString().replace(/[:.]/g, '-')));
+if (LIVE && (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$/.test(approvalId) || !requestedOut)) {
+  throw new Error('Live run requires a unique owner-approved --approval-id and explicit fresh --out directory');
+}
+if (LIVE && !process.env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY is not set');
 
 const MAX_CALLS = 6;
 const BUDGET_USD = 1.0;
@@ -60,7 +65,12 @@ globalThis.Deno = {
   serve: (h) => { handler = h; },
 };
 
-const ledger = { calls: 0, spentUsd: 0, stopped: null };
+const ledger = { approvalId: LIVE ? approvalId : null, calls: 0, spentUsd: 0, stopped: null, attempts: [] };
+const writeLedger = () => {
+  const file = path.join(outDir, 'ledger.json');
+  fs.writeFileSync(file + '.tmp', JSON.stringify({ live: LIVE, ...ledger, maxCalls: MAX_CALLS, budgetUsd: BUDGET_USD }, null, 2));
+  fs.renameSync(file + '.tmp', file);
+};
 let current = null; // { model, caseId, sent: 0, record }
 
 function costOf(model, u) {
@@ -80,7 +90,7 @@ function worstCaseUsd(model, body, imgTokens) {
 
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (url, init) => {
-  if (!String(url).startsWith('https://api.anthropic.com/')) return realFetch(url, init);
+  if (String(url) !== 'https://api.anthropic.com/v1/messages') throw new Error('bench: unexpected network request refused');
   const rec = current.record;
   const body = JSON.parse(init.body);
   current.sent += 1;
@@ -110,23 +120,41 @@ globalThis.fetch = async (url, init) => {
   if (ledger.calls >= MAX_CALLS) throw Object.assign(new Error('bench: call cap reached'), { name: 'BenchCap' });
   if (ledger.spentUsd + wc.usd > BUDGET_USD) throw Object.assign(new Error('bench: budget would be exceeded'), { name: 'BenchBudget' });
 
+  // Persist a conservative reservation BEFORE the request. A process crash,
+  // transport failure or missing usage must not silently restore the budget.
   ledger.calls += 1;
+  ledger.spentUsd += wc.usd;
+  const attempt = { case: current.caseId, model: current.model, reservedUsd: wc.usd, status: 'reserved' };
+  ledger.attempts.push(attempt);
+  writeLedger();
   const t0 = performance.now();
-  const res = await realFetch(url, { ...init, body: JSON.stringify(body) });
-  const text = await res.text();
+  let res, text;
+  try {
+    res = await realFetch(url, { ...init, body: JSON.stringify(body) });
+    text = await res.text();
+  } catch (error) {
+    attempt.status = 'transport-error';
+    ledger.stopped = 'transport error; charge unknown, reservation retained';
+    writeLedger();
+    throw error;
+  }
   rec.latencyMs = Math.round(performance.now() - t0);
   rec.httpStatus = res.status;
   let data = null;
   try { data = JSON.parse(text); } catch { /* recorded below */ }
   if (data?.usage) {
     rec.usage = data.usage;
-    rec.costUsd = +costOf(current.model, data.usage).toFixed(6);
-    ledger.spentUsd += rec.costUsd;
+    const actual = costOf(current.model, data.usage);
+    rec.costUsd = actual;
+    ledger.spentUsd += actual - wc.usd;
+    attempt.status = 'usage-reported';
+    attempt.costUsd = actual;
   } else {
-    // Billed or not, we cannot tell: charge the worst case so the cap holds.
-    ledger.spentUsd += wc.usd;
+    // Billed or not, we cannot tell: keep the reservation.
+    attempt.status = 'usage-missing';
     rec.costUsd = null;
   }
+  writeLedger();
   rec.stopReason = data?.stop_reason ?? null;
   rec.servedModel = data?.model ?? null;
   rec.rawText = (data?.content ?? []).filter((b) => b.type === 'text').map((b) => b.text).join('');
@@ -138,8 +166,21 @@ await import(pathToFileURL(path.join(root, 'supabase/functions/analyze-space/ind
 if (!handler) throw new Error('analyze-space did not register a handler');
 const { validatePlan } = await import(pathToFileURL(path.join(root, 'supabase/functions/_shared/planSchema.js')).href);
 
-if (LIVE && !process.env.ANTHROPIC_API_KEY) { console.error('ANTHROPIC_API_KEY is not set'); process.exit(2); }
-fs.mkdirSync(outDir, { recursive: true });
+// An approval is single-use within this checkout, even if a second thread
+// picks a different output directory. The exclusive marker survives errors.
+if (LIVE) {
+  const approvals = path.join(root, 'bench-results', 'approvals');
+  fs.mkdirSync(approvals, { recursive: true });
+  if (fs.existsSync(outDir)) throw new Error('Refusing to reuse an existing live results directory');
+  fs.writeFileSync(path.join(approvals, approvalId + '.json'),
+    JSON.stringify({ approvalId, outDir, startedAt: new Date().toISOString() }), { flag: 'wx' });
+  fs.mkdirSync(path.dirname(outDir), { recursive: true });
+  fs.mkdirSync(outDir);
+} else {
+  fs.mkdirSync(path.dirname(outDir), { recursive: true });
+  fs.mkdirSync(outDir); // dry runs must not overwrite live evidence either
+}
+writeLedger();
 fs.writeFileSync(path.join(outDir, 'context.json'), JSON.stringify(context, null, 2));
 
 function jpegSize(buf) { // width, height from the SOF marker
@@ -195,13 +236,17 @@ for (const c of CASES) {
       const unexpected =
         record.httpStatus !== 200 ? `upstream HTTP ${record.httpStatus}` :
         record.stopReason !== 'end_turn' ? `stop_reason ${record.stopReason}` :
-        record.servedModel && !record.servedModel.startsWith(model) ? `served by ${record.servedModel}` :
+        !record.servedModel || !record.servedModel.startsWith(model) ? `served by ${record.servedModel}` :
         record.costUsd == null ? 'no usage reported' :
-        record.costUsd > record.worstCaseUsd ? 'cost above worst case' : null;
+        record.costUsd > (ledger.attempts.at(-1)?.reservedUsd ?? 0) + 1e-12 ? 'cost above worst case' :
+        ledger.spentUsd > BUDGET_USD ? 'budget exceeded' :
+        record.retryBlocked ? 'unexpected retry requested' :
+        record.functionStatus !== 200 ? `function HTTP ${record.functionStatus}` : null;
       if (unexpected) { ledger.stopped = `${c.id} ${model}: ${unexpected}`; console.error('STOP:', ledger.stopped); break outer; }
     }
   }
 }
-fs.writeFileSync(path.join(outDir, 'ledger.json'), JSON.stringify({ live: LIVE, ...ledger, maxCalls: MAX_CALLS, budgetUsd: BUDGET_USD }, null, 2));
+writeLedger();
 console.log(`calls=${ledger.calls}/${MAX_CALLS} spent=$${ledger.spentUsd.toFixed(4)}/${BUDGET_USD} ${ledger.stopped ? 'STOPPED: ' + ledger.stopped : ''}`);
 console.log(`results in ${outDir}`);
+if (LIVE && ledger.stopped) process.exitCode = 1;

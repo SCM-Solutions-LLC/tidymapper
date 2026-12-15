@@ -62,10 +62,59 @@ const clean = (s) => String(s == null ? '' : s).replace(/[\x00-\x1F\x7F]/g, ' ')
 const VAGUE = /^(?:(?:red|blue|green|yellow|white|black|brown|grey|gray|orange|pink|purple|small|large|big|misc(?:ellaneous)?|various|assorted|other|unknown)\s+)*(?:item|items|thing|things|object|objects|stuff|misc)$/i;
 
 function shelfOf(v, shelfCount) {
+  // Number(null) is 0, the top shelf: an unknown level must stay unknown.
+  if (v == null || v === '' || typeof v === 'boolean') return null;
   const n = Number(v);
   if (!Number.isInteger(n) || n < 0) return null;
   const cap = Number.isInteger(shelfCount) && shelfCount > 0 ? shelfCount : SCAN_SHELVES_MAX;
   return n < cap ? n : null;
+}
+
+/* Words that say how a thing is packed, not what it is. Dropped when deciding
+   whether two names are the same thing. */
+const PACKING = new Set(['can', 'canned', 'tin', 'tinned', 'jar', 'jarred', 'bag', 'bagged', 'box', 'boxed',
+  'bottle', 'bottled', 'pack', 'packet', 'container', 'tub', 'of', 'the', 'a', 'and', 'in', 'some', 'assorted']);
+
+/* "Black beans (cans)", "Canned black beans" and "black bean" share one key. */
+export function itemKey(name) {
+  const words = clean(name).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(' ').filter(Boolean)
+    .map((w) => (w.length > 3 && w.endsWith('es') && /(?:ch|sh|x|ss|o)es$/.test(w) ? w.slice(0, -2)
+      : w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w))
+    .filter((w) => !PACKING.has(w) && !PACKING.has(w + 's'));
+  return [...new Set(words)].sort().join(' ') || clean(name).toLowerCase();
+}
+
+/* A name that is only an organizer, maybe with a material or colour, and no
+   contents. Returns its container type, null for an organizer with no type
+   on the list, and undefined for anything that is not just an organizer.
+   "Jar of peanut butter" and "Dog food bin" name what is stored, so they stay
+   items. */
+const ORGANIZER_DESCRIBERS = '(?:(?:empty|wire|woven|fabric|wicker|seagrass|rattan|clear|plastic|glass|mason|metal|mesh|acrylic|stackable|lidded|pull[- ]?out|tiered|small|large|big|white|black|gr[ae]y|beige|brown|storage|pantry|\\d+)\\s+)*';
+const ORGANIZER_ONLY = [
+  [/^can (?:racks?|risers?|organi[sz]ers?|dispensers?)$/, 'can-riser'],
+  [/^(?:spice (?:racks?|risers?|shelf|shelves)|shelf risers?|step shel(?:f|ves))$/, 'shelf-riser'],
+  [/^(?:lazy susans?|turntables?)$/, 'turntable'],
+  [/^(?:over[- ]the[- ]door |door )(?:racks?|organi[sz]ers?)$/, 'door-rack'],
+  [/^(?:baskets?|bins?)$/, null],
+  [/^(?:jars?|canisters?)$/, 'jar'],
+  [/^(?:airtight )?(?:food )?(?:containers?|canisters?)$/, 'airtight-container'],
+  [/^(?:drawers?|drawer organi[sz]ers?|basket drawers?)$/, 'drawer-organizer'],
+  [/^(?:hooks?|hook racks?)$/, 'hook-rack'],
+  [/^trays?$/, 'tray'],
+];
+export function organizerType(name) {
+  const n = clean(name).toLowerCase();
+  // "Glass jars (dry goods)" says what is inside: that is stored food.
+  if (/[(:]|\b(?:of|with)\b/.test(n)) return undefined;
+  const head = n.replace(new RegExp('^' + ORGANIZER_DESCRIBERS), '');
+  for (const [re, type] of ORGANIZER_ONLY) {
+    if (!re.test(head)) continue;
+    if (type !== null) return type;
+    /* A bare "basket" or "bin": woven, wicker and fabric ones are baskets,
+       clear ones are clear bins. */
+    return /\bclear|acrylic|plastic\b/.test(n) ? 'clear-bin' : 'basket';
+  }
+  return undefined;
 }
 
 /**
@@ -118,21 +167,47 @@ export function normalizeScan(raw, allowed = {}) {
   }
 
   const items = [];
-  const seenNames = new Set();
+  const byKey = new Map();
   for (const it of Array.isArray(r.items) ? r.items : []) {
     if (!it || typeof it !== 'object') continue;
     const name = clean(it.name).slice(0, NAME_MAX);
-    if (!name || VAGUE.test(name) || seenNames.has(name.toLowerCase())) continue;
+    if (!name || VAGUE.test(name)) continue;
     const n = Math.round(Number(it.count));
-    const flags = (Array.isArray(it.flags) ? it.flags : []).filter((f) => ITEM_FLAGS.has(f));
-    items.push({
-      name,
-      shelf: shelfOf(it.shelf, shelfCount),
-      count: Number.isFinite(n) && n >= 1 ? Math.min(n, 99) : null,
-      flags: [...new Set(flags)],
-    });
-    seenNames.add(name.toLowerCase());
-    if (items.length >= SCAN_ITEMS_MAX) break;
+    const count = Number.isFinite(n) && n >= 1 ? Math.min(n, 99) : null;
+    /* An organizer named as an item ("Spice rack", "Glass jars", "Can rack")
+       is something they own, not something to place: it goes to containers,
+       where the plan reuses it instead of shelving it (12-14 live test). */
+    const organizer = organizerType(name);
+    if (organizer !== undefined) {
+      if (organizer) {
+        const have = containers.find((c) => c.type === organizer);
+        if (have) have.count = Math.max(have.count, count || 1);
+        else { containers.push({ type: organizer, count: count || 1 }); seenTypes.add(organizer); }
+      }
+      continue;
+    }
+    const flags = [...new Set((Array.isArray(it.flags) ? it.flags : []).filter((f) => ITEM_FLAGS.has(f)))];
+    /* Several photos of one space show the same things twice, and the model
+       can name them two ways ("Black beans (cans)", "Canned black beans").
+       Same thing: keep one entry, the larger count (photos overlap, so counts
+       never add up), every flag either copy had, and the first known shelf. */
+    /* Two named levels that differ are two places, so two things: the
+       round-2 benchmark read "Cereal boxes" on one shelf and "Cereal" in
+       containers two shelves down, and merging them lost one. */
+    const shelf = shelfOf(it.shelf, shelfCount);
+    const key = itemKey(name);
+    const dup = (byKey.get(key) || []).find((d) => d.name.toLowerCase() === name.toLowerCase()
+      || d.shelf == null || shelf == null || d.shelf === shelf);
+    if (dup) {
+      if (count && (!dup.count || count > dup.count)) dup.count = count;
+      for (const f of flags) if (!dup.flags.includes(f)) dup.flags.push(f);
+      if (dup.shelf == null) dup.shelf = shelf;
+      continue;
+    }
+    if (items.length >= SCAN_ITEMS_MAX) continue;
+    const entry = { name, shelf, count, flags };
+    items.push(entry);
+    byKey.set(key, [...(byKey.get(key) || []), entry]);
   }
 
   /* A thing the read named says which chip it belongs to even when the
