@@ -687,6 +687,17 @@ test('the same plan passes once it says what to buy', () => {
   assert.equal(r.ok, true, r.errors.join(' | '));
 });
 
+test('an organizer the photo read found and the user kept is reused, not bought again (2026-12-15)', () => {
+  /* Without this the step below failed the purchase check, and the retry's
+     easiest fix was to add a turntable to productNeeds for a home that
+     already has one. */
+  const plan = coherencePlan(['Put spices on the turntable', 'Sort items by category', 'Label the shelf edges'], []);
+  const owns = validatePlan(structuredClone(plan), { ...OPEN_TO_BUYING, owned: [{ type: 'turntable', count: 1 }] });
+  assert.equal(owns.ok, true, owns.errors.join(' | '));
+  const doesNot = validatePlan(structuredClone(plan), { ...OPEN_TO_BUYING, owned: [{ type: 'basket', count: 3 }] });
+  assert.equal(doesNot.ok, false, 'owning baskets does not cover a turntable');
+});
+
 test('the rule never fires on things a household already owns', () => {
   /* This is the half that decides whether the rule is safe to ship: it rejects
      a plan and costs a retry, so a false positive is expensive. Bins, baskets
@@ -779,11 +790,26 @@ const toddlerContext = {
   household: { kids: { present: true, ages: ['Toddler'], ageYears: { min: 1, max: 4 } } },
 };
 
-test('a hazard within a small child’s reach is rejected, not just discouraged', () => {
+test('a hazard within a small child’s reach is latched, with the latch recommended rather than assumed', () => {
+  /* One row, 7 inches up: nowhere out of reach to move it to. This used to
+     cost the user the analysis; now the row is flagged lock-or-latch, its
+     why says to ADD a latch (a badge is not a door), and a safety note says
+     to store the thing somewhere that latches (secureHazards). */
   const r = validatePlan(reachPlan({ frac: 0.9 }), toddlerContext);
+  assert.equal(r.ok, true, r.errors.join('\n'));
+  assert.equal(r.value.map[0].safety.flag, 'lock-or-latch');
+  assert.match(r.value.map[0].safety.why, /add a child-safety latch if this spot has none/i);
+  assert.ok(r.value.safetyNotes.some((n) => /Drain cleaner/i.test(n) && /latches/.test(n)), r.value.safetyNotes.join(' | '));
+});
+
+test('a hazard within reach on a row a child uses daily is still rejected, naming the item and the height', () => {
+  // A latch on the kids' snack row is not a plan anyone can follow, so the
+  // repair leaves it and checkInvariants rejects it as before.
+  const plan = reachPlan({ frac: 0.9 });
+  plan.map[0].items.push({ name: 'Juice boxes', size: 's', flags: ['kid-frequent'] });
+  const r = validatePlan(plan, toddlerContext);
   assert.equal(r.ok, false);
   const err = r.errors.join('\n');
-  // The message has to name the item, the height, and both ways out.
   assert.match(err, /Drain cleaner/);
   assert.match(err, /7in from the floor/);
   assert.match(err, /lock-or-latch/);
@@ -806,11 +832,13 @@ test('the same hazard is fine latched, or out of reach', () => {
 
 test('kids present but no ages given still gets the height rule', () => {
   // An age nobody gave is not evidence of an older child.
-  const r = validatePlan(reachPlan({ frac: 0.95 }), {
-    effort: 'Quick refresh', household: { kids: { present: true } },
-  });
+  const plan = reachPlan({ frac: 0.95 });
+  plan.map[0].items.push({ name: 'Juice boxes', size: 's', flags: ['kid-frequent'] });
+  const r = validatePlan(plan, { effort: 'Quick refresh', household: { kids: { present: true } } });
   assert.equal(r.ok, false);
   assert.match(r.errors.join('\n'), /within reach of a child/);
+  const repaired = validatePlan(reachPlan({ frac: 0.95 }), { effort: 'Quick refresh', household: { kids: { present: true } } });
+  assert.equal(repaired.value.map[0].safety.flag, 'lock-or-latch');
 });
 
 test('an item that is merely low is not a hazard', () => {
@@ -957,7 +985,7 @@ test('heavy and fragile items belong low with children in the house', () => {
   // ...while the two that hurt a child who reaches them are still checked.
   for (const flag of ['chemical', 'sharp']) {
     const r = validatePlan(reachPlan({ frac: 0.95, flags: [flag], itemName: 'Drain cleaner' }), toddlerContext);
-    assert.equal(r.ok, false, `a ${flag} item within reach passed`);
+    assert.equal(r.ok && r.value.map[0].safety.flag, 'lock-or-latch', `a ${flag} item within reach was left unlatched`);
   }
 });
 

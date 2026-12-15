@@ -146,6 +146,9 @@ test('an unmerged map comes back unchanged apart from srcRows',()=>{
 test('L side auto follows explicit left section and otherwise uses right',()=>{
   assert.equal(inferLSide({sections:[{id:'left',rows:[0]}]}),'left');
   assert.equal(inferLSide({sections:[{id:'run-b',rows:[1]}]}),'right');
+  // The plan's row walls win (2026-12-15): left and back rows, no sections.
+  assert.equal(inferLSide({type:'l-run'},[{wall:'left'},{wall:'back'},{wall:'floor'}]),'left');
+  assert.equal(inferLSide({sections:[{id:'left',rows:[0]}]},[{wall:'right'},{wall:'back'}]),'right');
 });
 
 /* Dragging individual shelf heights and then nudging the count slider by one

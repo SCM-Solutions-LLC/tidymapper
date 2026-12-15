@@ -88,3 +88,15 @@ private R01 truth (sha256 `556f6add...`) were frozen before any call.
 replayed through today's `normalizeScan`, from a semantic review that maps
 claims to truth groups; regex recall is printed beside it, never used to
 accept. The review is a single AI reviewer's; a human second review is owed.
+
+Since PR 294 the scoring lives in `scanScoreLib.mjs` and is stricter:
+each raw claim has its own id (`name@wall/shelf`, `#n` when one repeats), a
+review may cite a bare name only when it is unique, every raw claim needs
+exactly one verdict (`supported`, `fp`, `duplicate`, `ambiguous`; via
+`verdicts`, the older `fp`/`duplicates`/`supported` lists, or a citation in
+`recognized`), and a run with an unjudged claim reports precision as
+BLOCKED with a labelled provisional figure. The validated stage follows each
+raw claim through the normalizer's merges (`seenAs`), and billed and
+uncached cost are printed side by side. Rescoring round 2 with it (no calls)
+left recall unchanged and blocked every run's strict precision: 2 to 11
+claims per run had no verdict, and one claim had two.

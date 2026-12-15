@@ -1,0 +1,297 @@
+{
+  "note": "Synthetic, written for the 2026-12-15 safety/3D review. Not a real photo or model response.",
+  "rawPlan": {
+    "spaceType": "Pantry",
+    "summary": "Synthetic multi-wall pantry for offline 3D replay.",
+    "map": [
+      {
+        "level": "Left top",
+        "icon": "middle",
+        "zone": "Bulk rice",
+        "why": "Like with like.",
+        "safety": {
+          "flag": null,
+          "why": null
+        },
+        "surface": "shelf",
+        "wall": "left",
+        "tier": 0,
+        "items": [
+          {
+            "name": "Bulk rice bag",
+            "size": "m",
+            "flags": []
+          }
+        ],
+        "shelfIndex": 0
+      },
+      {
+        "level": "Left middle",
+        "icon": "middle",
+        "zone": "Cereal",
+        "why": "Like with like.",
+        "safety": {
+          "flag": null,
+          "why": null
+        },
+        "surface": "shelf",
+        "wall": "left",
+        "tier": 1,
+        "items": [
+          {
+            "name": "Cereal",
+            "size": "m",
+            "flags": []
+          }
+        ],
+        "eye": true,
+        "shelfIndex": 1
+      },
+      {
+        "level": "Left low",
+        "icon": "middle",
+        "zone": "Chocolate · Snacks",
+        "why": "Like with like.",
+        "safety": {
+          "flag": null,
+          "why": null
+        },
+        "surface": "shelf",
+        "wall": "left",
+        "tier": 2,
+        "items": [
+          {
+            "name": "Chocolate chips",
+            "size": "m",
+            "flags": []
+          },
+          {
+            "name": "Snack packs",
+            "size": "m",
+            "flags": [
+              "kid-frequent"
+            ]
+          }
+        ],
+        "shelfIndex": 2
+      },
+      {
+        "level": "Back top",
+        "icon": "middle",
+        "zone": "Glass bottles",
+        "why": "Like with like.",
+        "safety": {
+          "flag": null,
+          "why": null
+        },
+        "surface": "shelf",
+        "wall": "back",
+        "tier": 0,
+        "items": [
+          {
+            "name": "Glass bottles of oil",
+            "size": "m",
+            "flags": [
+              "fragile"
+            ]
+          }
+        ],
+        "shelfIndex": 3
+      },
+      {
+        "level": "Back middle",
+        "icon": "middle",
+        "zone": "Spices",
+        "why": "Like with like.",
+        "safety": {
+          "flag": null,
+          "why": null
+        },
+        "surface": "shelf",
+        "wall": "back",
+        "tier": 1,
+        "items": [
+          {
+            "name": "Spices",
+            "size": "m",
+            "flags": []
+          }
+        ],
+        "eye": true,
+        "shelfIndex": 4
+      },
+      {
+        "level": "Back low",
+        "icon": "middle",
+        "zone": "Medicine",
+        "why": "Like with like.",
+        "safety": {
+          "flag": null,
+          "why": null
+        },
+        "surface": "shelf",
+        "wall": "back",
+        "tier": 2,
+        "items": [
+          {
+            "name": "Vitamins",
+            "size": "m",
+            "flags": []
+          }
+        ],
+        "shelfIndex": 5
+      },
+      {
+        "level": "Right top",
+        "icon": "middle",
+        "zone": "Stand mixer",
+        "why": "Like with like.",
+        "safety": {
+          "flag": null,
+          "why": null
+        },
+        "surface": "shelf",
+        "wall": "right",
+        "tier": 0,
+        "items": [
+          {
+            "name": "Stand mixer",
+            "size": "m",
+            "flags": []
+          }
+        ],
+        "shelfIndex": 6
+      },
+      {
+        "level": "Right middle",
+        "icon": "middle",
+        "zone": "Pasta",
+        "why": "Like with like.",
+        "safety": {
+          "flag": null,
+          "why": null
+        },
+        "surface": "shelf",
+        "wall": "right",
+        "tier": 1,
+        "items": [
+          {
+            "name": "Pasta",
+            "size": "m",
+            "flags": []
+          }
+        ],
+        "eye": true,
+        "shelfIndex": 7
+      },
+      {
+        "level": "Right low",
+        "icon": "middle",
+        "zone": "Drinks",
+        "why": "Like with like.",
+        "safety": {
+          "flag": null,
+          "why": null
+        },
+        "surface": "shelf",
+        "wall": "right",
+        "tier": 2,
+        "items": [
+          {
+            "name": "Juice boxes",
+            "size": "m",
+            "flags": [
+              "kid-frequent"
+            ]
+          }
+        ],
+        "shelfIndex": 8
+      }
+    ],
+    "geometry": {
+      "unit": "in",
+      "width": 72,
+      "height": 96,
+      "depth": 72,
+      "shelfCount": 9,
+      "shelfYFracs": [
+        0.1,
+        0.18888888888888888,
+        0.2777777777777778,
+        0.3666666666666667,
+        0.4555555555555556,
+        0.5444444444444444,
+        0.6333333333333334,
+        0.7222222222222222,
+        0.8111111111111111
+      ],
+      "estimated": true
+    },
+    "layout": {
+      "type": "walkin-u"
+    },
+    "steps": [
+      {
+        "task": "Put the bulk rice bag on the left top",
+        "time": "5 min",
+        "why": "Frees up the middle.",
+        "rows": [
+          0
+        ]
+      },
+      {
+        "task": "Keep vitamins on the back low",
+        "time": "5 min",
+        "why": "Easy to find.",
+        "rows": [
+          5
+        ]
+      },
+      {
+        "task": "Move the stand mixer up to the right top",
+        "time": "5 min",
+        "why": "Out of the way.",
+        "rows": [
+          6
+        ]
+      },
+      {
+        "task": "Group snacks on the low shelf",
+        "time": "10 min",
+        "why": "Kids can reach."
+      },
+      {
+        "task": "Label the spices",
+        "time": "10 min",
+        "why": "Easy to find."
+      }
+    ],
+    "productNeeds": []
+  },
+  "context": {
+    "effort": "Quick refresh",
+    "setup": {
+      "id": "walkin",
+      "archetype": "walkin-u",
+      "touched": true
+    },
+    "spaceType": "pantry",
+    "household": {
+      "kids": {
+        "present": true,
+        "ageYears": {
+          "min": 2,
+          "max": 5
+        },
+        "answered": true
+      },
+      "pets": {
+        "present": true,
+        "types": [
+          "Dog"
+        ],
+        "answered": true
+      }
+    }
+  }
+}

@@ -48,6 +48,10 @@ export function containerLabel(type, count) {
 export const SCAN_ITEMS_MAX = 40;
 export const SCAN_SHELVES_MAX = 12;
 const ITEM_FLAGS = new Set(['chemical', 'sharp', 'heavy', 'fragile']);
+/* Which wall a thing is on in a multi-wall space (an L-shape, a U-shaped
+   walk-in), the plan's own wall names (planSchema.js WALLS). Null for a
+   single unit or when the model cannot tell. */
+export const SCAN_WALLS = ['left', 'back', 'right', 'front'];
 const NAME_MAX = 48;
 
 /* Size bounds, in inches. Wider than any setup the wizard offers, so a real
@@ -74,6 +78,15 @@ function shelfOf(v, shelfCount) {
    whether two names are the same thing. */
 const PACKING = new Set(['can', 'canned', 'tin', 'tinned', 'jar', 'jarred', 'bag', 'bagged', 'box', 'boxed',
   'bottle', 'bottled', 'pack', 'packet', 'container', 'tub', 'of', 'the', 'a', 'and', 'in', 'some', 'assorted']);
+
+/* The name itself, case and plurals aside: "Onions" and "onion" are the same
+   words, "Black beans (cans)" and "Canned black beans" are not (their
+   itemKey is the same, which says they may be one thing, not that they are). */
+export function nameKey(name) {
+  return clean(name).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(' ').filter(Boolean)
+    .map((w) => (w.length > 3 && w.endsWith('es') && /(?:ch|sh|x|ss|o)es$/.test(w) ? w.slice(0, -2)
+      : w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w)).join(' ');
+}
 
 /* "Black beans (cans)", "Canned black beans" and "black bean" share one key. */
 export function itemKey(name) {
@@ -187,25 +200,43 @@ export function normalizeScan(raw, allowed = {}) {
       continue;
     }
     const flags = [...new Set((Array.isArray(it.flags) ? it.flags : []).filter((f) => ITEM_FLAGS.has(f)))];
+    const shelf = shelfOf(it.shelf, shelfCount);
+    const wall = SCAN_WALLS.includes(it.wall) ? it.wall : null;
+    const uncertain = it.uncertain === true;
     /* Several photos of one space show the same things twice, and the model
        can name them two ways ("Black beans (cans)", "Canned black beans").
-       Same thing: keep one entry, the larger count (photos overlap, so counts
-       never add up), every flag either copy had, and the first known shelf. */
-    /* Two named levels that differ are two places, so two things: the
-       round-2 benchmark read "Cereal boxes" on one shelf and "Cereal" in
-       containers two shelves down, and merging them lost one. */
-    const shelf = shelfOf(it.shelf, shelfCount);
+       When it is the same thing: one entry, the larger count (photos
+       overlap, so counts never add up), every flag either copy had, and
+       every name it was given (seenAs), so a scorer can trace what was
+       merged.
+
+       Only the same thing in the same place is merged. Two known shelves
+       that differ, or two known walls that differ, are two places and so
+       two things: the round-2 benchmark read "Cereal boxes" on one shelf and
+       "Cereal" in containers two shelves down, and an L-shaped pantry has
+       a shelf 2 on each wall. A copy with no shelf is merged only when it
+       carries the very same name; a reworded copy with no location is kept,
+       because merging on a guess silently loses a real item. */
     const key = itemKey(name);
-    const dup = (byKey.get(key) || []).find((d) => d.name.toLowerCase() === name.toLowerCase()
-      || d.shelf == null || shelf == null || d.shelf === shelf);
+    const sameName = (d) => nameKey(d.name) === nameKey(name);
+    const samePlace = (d) => (d.wall == null || wall == null || d.wall === wall)
+      && ((d.shelf != null && shelf != null && d.shelf === shelf)
+        || (d.shelf == null && shelf == null)
+        || ((d.shelf == null || shelf == null) && sameName(d)));
+    const dup = (byKey.get(key) || []).find(samePlace);
     if (dup) {
       if (count && (!dup.count || count > dup.count)) dup.count = count;
       for (const f of flags) if (!dup.flags.includes(f)) dup.flags.push(f);
       if (dup.shelf == null) dup.shelf = shelf;
+      if (dup.wall == null) dup.wall = wall;
+      if (!uncertain) delete dup.uncertain;
+      if (!sameName(dup)) dup.seenAs = [...new Set([...(dup.seenAs || []), name])];
       continue;
     }
     if (items.length >= SCAN_ITEMS_MAX) continue;
     const entry = { name, shelf, count, flags };
+    if (wall) entry.wall = wall;
+    if (uncertain) entry.uncertain = true;
     items.push(entry);
     byKey.set(key, [...(byKey.get(key) || []), entry]);
   }
@@ -248,14 +279,20 @@ export function impliedCategories(items, options) {
    still planned for none, which matters because pet food and pet medicine
    are placed by who can reach them. Returns the household step's own pet
    types; a pet item that names no animal is 'Other'. */
-const PET_ITEM = /\b(?:pet|dog|puppy|cat|kitten|kibble|litter|treats?)\b/i;
+/* An animal has to be named. "Treats" are as often the family's own
+   cookies, and "litter" alone is rubbish; a pet the household never
+   mentioned changes where the bleach goes, so a generic word is not enough
+   to add one (2026-12-15 review). "Kibble" says dog or cat food, so it
+   counts, as 'Other'. */
+const PET_ITEM = /\b(?:pets?|dogs?|puppy|puppies|cats?|kittens?|kibble)\b/i;
+const NOT_PET = /\bcat(?:s)?\s*(?:tongue|nip)?\s*cookies?\b|\bhot dogs?\b|\bcorn dogs?\b/i;
 export function petsFromScan(scan) {
   const names = (scan && Array.isArray(scan.items) ? scan.items : [])
-    .map((i) => String(i && i.name || '')).filter((n) => PET_ITEM.test(n));
+    .map((i) => String(i && i.name || '')).filter((n) => PET_ITEM.test(n) && !NOT_PET.test(n));
   if (!names.length) return [];
   const types = [];
-  if (names.some((n) => /\b(?:dog|puppy)\b/i.test(n))) types.push('Dog');
-  if (names.some((n) => /\b(?:cat|kitten|litter)\b/i.test(n))) types.push('Cat');
+  if (names.some((n) => /\b(?:dogs?|puppy|puppies)\b/i.test(n))) types.push('Dog');
+  if (names.some((n) => /\b(?:cats?|kittens?)\b/i.test(n))) types.push('Cat');
   return types.length ? types : ['Other'];
 }
 
@@ -293,7 +330,7 @@ export function scanContextLines(scan) {
   const lines = [];
   if (scan.items.length) {
     lines.push('Items read off their photos earlier, with the shelf each is on now (0 is the top): '
-      + scan.items.map((i) => `${i.count && i.count > 1 ? `${i.count}x ` : ''}${i.name}${Number.isInteger(i.shelf) ? ` (shelf ${i.shelf})` : ''}${i.flags.length ? ` [${i.flags.join(', ')}]` : ''}`).join('; ') + '.');
+      + scan.items.map((i) => `${i.count && i.count > 1 ? `${i.count}x ` : ''}${i.name}${Number.isInteger(i.shelf) ? ` (${i.wall ? `${i.wall} wall, ` : ''}shelf ${i.shelf})` : i.wall ? ` (${i.wall} wall)` : ''}${i.uncertain ? ' (partly seen, not sure)' : ''}${i.flags.length ? ` [${i.flags.join(', ')}]` : ''}`).join('; ') + '.');
   }
   if (scan.containers.length) {
     lines.push('Containers already in the space: ' + scan.containers.map((c) => containerLabel(c.type, c.count)).join(', ') + '.');

@@ -34,6 +34,9 @@ import { goalIdFor, prefsForStyles, fmtIn } from './wizard-data.js';
 import { mentionsMissingSurface, contentRuleFor } from './setupStructure.js';
 import { resetWizardAnswers } from './state.js';
 import { SPOTTED_MAX } from './plan.js';
+import { hazardFlagsFor, overheadKind } from '../supabase/functions/_shared/hazards.js';
+
+export { hazardFlagsFor };
 
 /* The effort the wizard starts on, read from the answer defaults in
    js/state.js (ANSWER_DEFAULTS) rather than retyped here: applyEffort's
@@ -1291,6 +1294,25 @@ function keywordFit(rows, name) {
   return null;
 }
 
+/* The row a heavy or breakable thing may go on instead of `fit`: `fit`
+   itself when it is not above the eye-level row of its wall, else the
+   eye-level row (the validator's overhead rule, lowerHeavyOverhead, says
+   the same). A plan with no eye row keeps `fit`. */
+function notOverhead(rows, fit) {
+  const wall = (m) => (m && m.wall != null ? m.wall : '');
+  const eye = rows.find(m => m.eye && wall(m) === wall(fit)) || rows.find(m => m.eye);
+  if (!eye) return fit;
+  return rowIndex(rows, fit) < rowIndex(rows, eye) && wall(fit) === wall(eye) ? eye : fit;
+}
+
+/* Whether a row may carry a safety badge: the validator rejects one in a
+   household with no kids and no pets, and the plan records that through
+   the badges it already has. A plan with no badge anywhere is left without
+   one; the note in the item's own place is enough there. */
+function householdNeedsBadge(normalized) {
+  return (normalized.map || []).some(m => m && m.safety && m.safety.flag);
+}
+
 /* The row's place in the plan: its shelfIndex when normalized, its position
    when a fixture never had one (normalizeAi makes the same choice). */
 const rowIndex = (rows, m) => (m && Number.isInteger(m.shelfIndex)) ? m.shelfIndex : rows.indexOf(m);
@@ -1430,12 +1452,23 @@ export function applyCategoryEdits(normalized, cats, { offered, archetype } = {}
       if (!normalized.safetyNotes.includes(rule.note)) normalized.safetyNotes.unshift(rule.note);
       continue;
     }
-    const fit = keywordFit(normalized.map, cat)
-      || normalized.map.find(m => m.eye)
-      || normalized.map[0];
+    /* A ticked chip is placed by what it is, not only by the words it
+       shares with a zone. "Cleaning supplies" used to land on whichever row
+       said "cleaning", unflagged, which could be the kids' shelf; and a
+       heavy chip ("Canned goods") could go back onto the top shelf the
+       validator had just taken the cans off. A hazard goes where the plan
+       keeps such things (safeRowFor) and carries its flag; a heavy or
+       breakable chip never goes above the eye-level row. */
+    const flags = hazardFlagsFor(cat);
+    let fit = flags.length ? safeRowFor(normalized.map) : null;
+    if (!fit) fit = keywordFit(normalized.map, cat) || normalized.map.find(m => m.eye) || normalized.map[0];
+    if (fit && !flags.length && overheadKind({ name: cat, flags: [] })) fit = notOverhead(normalized.map, fit);
     if (fit) {
       fit.items = fit.items || [];
-      fit.items.push({ name: cat, size: 'm', flags: [] });
+      fit.items.push({ name: cat, size: 'm', flags });
+      if (flags.length && !(fit.safety && fit.safety.flag) && householdNeedsBadge(normalized)) {
+        fit.safety = { flag: 'keep-high', why: 'Cleaners, medicine and sharp things stay up here, out of reach.' };
+      }
       allZoneNames.add(catStem(cat));
       /* The title says what the shelf holds, so it says this too. A chip for
          "Canned goods" under "Granola bars · Crackers" read as a mistake,
@@ -1452,15 +1485,9 @@ export function applyCategoryEdits(normalized, cats, { offered, archetype } = {}
 }
 
 /* A thing's hazard flags read off its name, for something that arrives with
-   no flags of its own (a spotted entry is a name and a row). Cooking spray
-   and protein supplements are food, so neither "spray" nor "supplement" is
-   on the list; gummy vitamins are a real poisoning risk, so vitamins are. */
-const CHEMICAL_NAME = /\b(?:clean(?:ing|ers?|ser)|bleach|detergents?|chemicals?|solvents?|paints?|medicines?|medications?|meds|pills?|vitamins?|insecticides?|pesticides?|poisons?|ammonia|disinfectants?|batter(?:y|ies)|lighter fluid)\b/i;
-const SHARP_NAME = /\b(?:knife|knives|blades?|razors?|scissors|syringes?|needles?|box cutters?)\b/i;
-export function hazardFlagsFor(name) {
-  const text = String(name || '');
-  return [...(CHEMICAL_NAME.test(text) ? ['chemical'] : []), ...(SHARP_NAME.test(text) ? ['sharp'] : [])];
-}
+   no flags of its own (a spotted entry is a name and a row). The vocabulary
+   is shared with the validator (supabase/functions/_shared/hazards.js), so a
+   name is a hazard on both sides of the wire or on neither. */
 
 /* Where a hazard goes: the highest row the plan keeps high, else the highest
    latched row that is not the floor, else the top row that is not the floor

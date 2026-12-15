@@ -252,7 +252,15 @@ export function roomGeometryFor(geometry,N){
   return {...source,shelfCount,shelfYFracs:roomShelfFracs(shelfCount),levelsAre:'boards',estimated:source.estimated};
 }
 
-export function inferLSide(layout){
+/* Which side the L's second run is drawn on. The plan's own row walls win:
+   an L-shaped plan with rows on the left and back walls and no layout
+   sections was drawn with its left-wall rows on the RIGHT wall, and the
+   zone list headed them "Right wall" (2026-12-15 offline replay). Then the
+   sections, then the default. */
+export function inferLSide(layout, map){
+  const walls=new Set((Array.isArray(map)?map:[]).map(row=>row&&row.wall).filter(Boolean));
+  if(walls.has('left')&&!walls.has('right')) return 'left';
+  if(walls.has('right')&&!walls.has('left')) return 'right';
   const sections=layout&&layout.sections||[];
   if(sections.some(section=>section.id==='left'||section.place==='left')) return 'left';
   return 'right';

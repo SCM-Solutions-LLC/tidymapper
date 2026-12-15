@@ -81,3 +81,23 @@ test('food is not mistaken for a hazard', () => {
   assert.deepEqual(hazardFlagsFor('Gummy vitamins'), ['chemical']);
   assert.deepEqual(hazardFlagsFor('Kitchen knives'), ['sharp']);
 });
+
+/* ---------- a ticked chip is placed by what it is (2026-12-15) ---------- */
+
+test('a ticked cleaning chip goes to the keep-high shelf with its flag, never to a row that only shares a word', () => {
+  const r = raw();
+  // A low row whose title shares the word: the keyword fit used to win.
+  r.map[3] = row('Bottom shelf', "Kids' snack packs · Cleaning cloths", 3, ["Kids' snack packs", 'Cleaning cloths'], 'kid-safe');
+  const plan = applyCategoryEdits(normalizeAi(r), ['Snacks', 'Cleaning supplies'], { offered: [...SPACE_CFG.pantry.categories, 'Cleaning supplies'] });
+  const holder = plan.map.find((m) => m.items.some((it) => it.name === 'Cleaning supplies'));
+  assert.equal(holder.lv, 'Overhead shelf');
+  assert.deepEqual(holder.items.find((it) => it.name === 'Cleaning supplies').flags, ['chemical']);
+});
+
+test('a ticked heavy chip never lands above the eye-level row, even when a top-shelf title names it', () => {
+  const r = raw();
+  r.map[0] = row('Overhead shelf', 'Picnic basket · Canned soup', 0, ['Picnic basket'], 'keep-high');
+  const plan = applyCategoryEdits(normalizeAi(r), ['Snacks', 'Canned goods'], { offered: SPACE_CFG.pantry.categories });
+  const holder = plan.map.find((m) => m.items.some((it) => it.name === 'Canned goods'));
+  assert.notEqual(holder.lv, 'Overhead shelf');
+});

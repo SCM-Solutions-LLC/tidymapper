@@ -13,5 +13,5 @@ rm -rf "$OUT"
 mkdir -p "$OUT"
 cp -r *.html robots.txt sitemap.xml assets css data js media vendor "$OUT"/
 mkdir -p "$OUT/supabase/functions/_shared"
-cp supabase/functions/_shared/telemetryEvents.js supabase/functions/_shared/scanSchema.js "$OUT/supabase/functions/_shared/"
+cp supabase/functions/_shared/telemetryEvents.js supabase/functions/_shared/scanSchema.js supabase/functions/_shared/hazards.js "$OUT/supabase/functions/_shared/"
 node scripts/inline-critical-css.mjs "$OUT"

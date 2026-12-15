@@ -65,14 +65,12 @@ test('the output ceiling grew with the tokenizer', () => {
 
 test('a safety decline answers at once instead of spending the retry', () => {
   // A refusal is a 200 with no JSON. Read as "no JSON in response" it was
-  // retryable, which re-sent every photo for the same answer.
-  const decline = fn.slice(fn.indexOf("data.stop_reason === 'refusal'"));
-  assert.ok(fn.includes("data.stop_reason === 'refusal'"), 'refusal must be checked');
-  assert.match(decline.slice(0, 400), /retryable: false[^}]*error: 'refused'/);
-  assert.ok(
-    fn.indexOf("data.stop_reason === 'refusal'") < fn.indexOf("error: 'no_json_in_response'"),
-    'the refusal check must run before the JSON search',
-  );
+  // retryable, which re-sent every photo for the same answer. The reading
+  // lives in _shared/modelReply.js (tests/model-reply.test.mjs); here, the
+  // function must turn 'refused' into a non-retryable failure.
+  const decline = fn.slice(fn.indexOf("reply.error === 'refused'"));
+  assert.ok(fn.includes('readModelReply(data)'), 'analyze-space must read replies through the shared reader');
+  assert.match(decline.slice(0, 300), /retryable: false[^}]*error: 'refused'/);
 });
 
 test('a model that rejects the tuning degrades to slow, not to broken', () => {

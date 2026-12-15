@@ -39,7 +39,11 @@ test('the benchmark fixtures are all here', () => {
 test('C03, both runs: the production model put glass bottles and jars above eye level, and the validator moves them down', () => {
   for (const run of ['run1', 'run2']) {
     const { rawPlan, context } = load(`${run}-C03-sonnet.json`);
-    assert.deepEqual(overheadHazards(rawPlan), ['Bottles and jars on row 0'], `${run}: the fixture still shows the finding`);
+    /* Canned goods carry no "heavy" flag in either run, so the repair that
+       read flags only left them on the top shelf. Heavy by name now counts
+       (hazards.js heavyByName). */
+    const cansUp = run === 'run1';
+    assert.deepEqual(overheadHazards(rawPlan), ['Bottles and jars on row 0', ...(cansUp ? ['Canned goods on row 0'] : [])], `${run}: the fixture still shows the finding`);
     const res = validatePlan(structuredClone(rawPlan), context);
     assert.equal(res.ok, true, res.errors.join('\n'));
     assert.deepEqual(overheadHazards(res.value), [], run);
@@ -47,6 +51,8 @@ test('C03, both runs: the production model put glass bottles and jars above eye 
     assert.ok(eye.items.some((i) => i.name === 'Bottles and jars'), `${run}: a breakable that is not heavy goes to the eye-level row`);
     assert.ok(!res.value.map[0].items.some((i) => i.name === 'Bottles and jars'));
     assert.ok(res.value.safetyNotes.some((n) => /Bottles and jars moved down to the middle shelf/.test(n)), `${run}: the plan says what moved`);
+    const lowest = res.value.map.filter((r) => r.surface !== 'door').sort((a, b) => b.shelfIndex - a.shelfIndex)[0];
+    if (cansUp) assert.ok(lowest.items.some((i) => i.name === 'Canned goods'), `${run}: heavy cans go to the lowest row`);
     assert.ok(!res.value.safetyNotes.some((n) => n.includes('—')), 'no em dash in user-facing copy');
   }
 });

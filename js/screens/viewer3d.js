@@ -122,7 +122,7 @@ function currentLayout(map=activeMapV2()){
   });
   return {
     ...resolved,
-    lSide:lSideChoice==='auto'?inferLSide(resolved):lSideChoice,
+    lSide:lSideChoice==='auto'?inferLSide(resolved, map):lSideChoice,
     lSideChoice,
     shelfPlacement,
   };

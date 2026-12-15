@@ -3,13 +3,38 @@
 What is deployed, what is true of production, what is open, and why the code
 does the things that look arbitrary. Read it before changing anything.
 
-**Last refreshed: 2026-12-03 (landing redesign).** History (dated
+**Last refreshed: 2026-12-15 (household safety, PR 294).** History (dated
 sessions, scorecard, closed items, and the full pre-trim text of every
 section condensed here) is in [`docs/handoff-archive.md`](handoff-archive.md).
 
 **Git wins.** This doc is refreshed per session, not per merge, so it can
 trail `main`. When it and `git log --oneline -20` disagree, git is right
 (CLAUDE.md). Re-derive specifics before acting on them (open item 8).
+
+## What the 2026-12-15 safety session changed (PR 294)
+
+- **Household safety is enforced by the validator, not only asked of the
+  model.** `_shared/hazards.js` names hazards (chemical, sharp, dog-toxic
+  food) and heavy/breakable items by name, so an unflagged "Canned goods" on
+  a top shelf is caught (the saved C03 run 1 answer did exactly that).
+  `validatePlan` now runs `lowerHeavyOverhead`, `secureHazards`,
+  `reachKidItems` and `retitleMovedRows` after the existing repairs. Guarded
+  homes (child under 10, dog, cat, or household not answered) get hazards on
+  a row 48 in or higher with no kid items, else a lock-or-latch flag whose
+  reason RECOMMENDS a latch; a cat makes every hazard row lock-or-latch,
+  because height does not stop a cat. The prompt says the same, so the
+  validator is not stricter than its prompt.
+- **Multi-wall heights.** `rowHeights` reads the height the 3D view draws in
+  L/U/walk-in plans (fracs are re-spaced across all walls and lie there).
+- **Scan read.** Items carry `wall` and `uncertain`; only the same thing in
+  the same place merges (`seenAs` keeps the absorbed names); pet words are
+  stricter; scan answers are retracted when photos change or a read fails.
+- **Model replies.** `_shared/modelReply.js` names refusals and cut-off
+  answers before any JSON search, for both functions; the analyze retry
+  asks a cut-off answer to be shorter.
+- **Benchmarks.** `scripts/bench/scanScoreLib.mjs` blocks precision when a
+  claim has no verdict. Round 2 rescored offline: recall unchanged, every
+  run's strict precision BLOCKED (report in project files only).
 
 ## What the 2026-12-10 search session changed
 
@@ -409,6 +434,16 @@ Also open, unnumbered (from the dated sections):
 
 Closed: 2-5, 9-12, 15-17 (#217), 18-21 (#218-#221), 24 (live 11-24);
 Spotted 4 (5.5) vs 8 (4.6): 4.6 padded; inputs differed, 5.5's recall untested (archive, 10-06).
+
+15. **Supabase Preview / migration history (fixed 12-15, PR 294):** local
+    0008-0012 were renamed to the versions production recorded them under
+    (20260729185333 ... 20260915222117), and the two remote-only
+    analysis_diagnostics migrations were added from production's own history.
+    Local and remote now list the same 14 versions; no database change was
+    made. New migrations: use a timestamp version (`supabase migration new`).
+16. **Owed reviews:** a human second review of the round-2 scan judgments,
+    with a verdict for each unjudged claim; real-photo acceptance cases in
+    `docs/acceptance-scenarios.md` are planned, not run (each needs approval).
 
 ### Waiting on traffic
 
