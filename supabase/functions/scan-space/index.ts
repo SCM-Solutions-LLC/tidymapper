@@ -43,6 +43,9 @@ Rules for "items" (at most ${SCAN_ITEMS_MAX}):
 - "count" is how many you can see when that is clear (6 cans), otherwise null.
 - "flags" from: chemical (cleaners, bleach, sprays, medicines, pest products), sharp (knives, blades, tools with edges), heavy, fragile (glass). Empty array if none.
 - Group identical things into one entry. Leave out anything you cannot name; never name a thing by its colour or position ("red item").
+- Every photo shows the same space from a different angle. List each thing once even when several photos show it, and give the count you can see in the clearest photo; never add counts up across photos. The same goes for containers and shelves.
+- An item is what is stored. Organizers (racks, baskets, bins, jars, canisters, turntables, risers, drawers) go in "containers", never in "items"; a jar of lentils is the item "Lentils".
+- Only what is visible: no item you expect but cannot see, and no shelf, wall, drawer or organizer that is out of frame.
 - Medicine, cleaning products and anything sharp are always listed when you can see them.
 
 If the photos do not show a storage space, return every field empty or null.`;

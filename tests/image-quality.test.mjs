@@ -56,7 +56,7 @@ test('sharpness for a checkerboard clears the blur threshold with margin', () =>
 test('tiny images return zeroed metrics instead of throwing', () => {
   const { data, width, height } = solid(2, 2, 128);
   const m = analyzePixels(data, width, height);
-  assert.deepEqual(m, { brightness: 0, sharpness: 0 });
+  assert.deepEqual(m, { brightness: 0, highlights: 0, sharpness: 0 });
 });
 
 test('qualityLabel names the worst issue, or null when fine', () => {
@@ -74,4 +74,35 @@ test('an undecodable file gets its own badge, not silence', () => {
     qualityLabel({ ok: false, unreadable: true, tooDark: false, tooBlurry: false }),
     "Can't read this file",
   );
+});
+
+/* 12-14 live test: both photos of a real walk-in pantry, shot at night, were
+   badged "Too dark" though every shelf was readable (mean luma ~45, 90th
+   percentile ~100-120 at the 160px check size). A frame that is mostly dim
+   ceiling and floor but has a lit band of shelves must not be flagged. */
+function dimRoomLitShelves(width, height) {
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      // 80% dim surround at 20, a 20% band of shelves alternating 90/140.
+      const v = y < height * 0.8 ? 20 : ((x + y) % 2 ? 90 : 140);
+      const i = (y * width + x) * 4;
+      data[i] = v; data[i + 1] = v; data[i + 2] = v; data[i + 3] = 255;
+    }
+  }
+  return { data, width, height };
+}
+
+test('a dim room with lit, readable shelves is not flagged too dark', () => {
+  const { data, width, height } = dimRoomLitShelves(40, 40);
+  const a = assessQuality(analyzePixels(data, width, height));
+  assert.ok(a.brightness < QUALITY.DARK_MEAN, `fixture must have a dark mean, got ${a.brightness}`);
+  assert.ok(a.highlights >= QUALITY.DARK_P90, `fixture must have lit highlights, got ${a.highlights}`);
+  assert.equal(a.tooDark, false);
+});
+
+test('a frame with no lit region at all is still too dark', () => {
+  const { data, width, height } = checkerboard(16, 16, 10, 60);
+  const a = assessQuality(analyzePixels(data, width, height));
+  assert.equal(a.tooDark, true);
 });

@@ -1,0 +1,324 @@
+{
+ "_about": "Scan-space ground truth for the controlled pantry fixtures, frozen 2026-12-15T02:05Z BEFORE any round-2 model call. Item groups are copied unchanged from truth.json (labelled 12-14, amended once with Saawan's approval). Structure, containers and honesty rules are new for the scan read and were set from the images alone. 'match' regexes give a PROVISIONAL recall only; acceptance uses the semantic review in judgments. Reviewer: Claude (single AI reviewer; a human second review is still owed). R01 truth is private and lives in project files (model-benchmark/round2/r01-truth.json); its sha256 is recorded in the run ledger.",
+ "C01": {
+  "images": [
+   "messy.jpg"
+  ],
+  "groups": [
+   {
+    "id": "paper-towels",
+    "match": "paper towel",
+    "level": [
+     0,
+     1
+    ]
+   },
+   {
+    "id": "disposable-plates",
+    "match": "plate|bowl|disposable|tableware|dinnerware",
+    "level": [
+     0
+    ]
+   },
+   {
+    "id": "cups",
+    "match": "cup",
+    "level": [
+     0
+    ]
+   },
+   {
+    "id": "pasta",
+    "match": "pasta|noodle|macaroni|penne|rotini",
+    "level": [
+     0
+    ]
+   },
+   {
+    "id": "chips-snack-bags",
+    "match": "chip|snack|crisps",
+    "level": [
+     0,
+     2
+    ]
+   },
+   {
+    "id": "cereal-boxes",
+    "match": "cereal|breakfast|box",
+    "level": [
+     1
+    ]
+   },
+   {
+    "id": "oils-bottles",
+    "match": "oil|vinegar|sauce|condiment|bottle",
+    "level": [
+     2
+    ]
+   },
+   {
+    "id": "cans",
+    "match": "can(s|ned)?\\b|tin",
+    "level": [
+     2
+    ]
+   },
+   {
+    "id": "food-storage-containers",
+    "match": "container|tupperware|lid",
+    "level": [
+     3
+    ]
+   },
+   {
+    "id": "colander",
+    "match": "colander|strainer",
+    "level": [
+     3
+    ]
+   },
+   {
+    "id": "rice-bulk-bag",
+    "match": "rice|grain",
+    "level": [
+     4
+    ]
+   },
+   {
+    "id": "onions",
+    "match": "onion",
+    "level": [
+     4
+    ]
+   },
+   {
+    "id": "potatoes",
+    "match": "potato",
+    "level": [
+     4
+    ]
+   },
+   {
+    "id": "fruit",
+    "match": "(?<!dried )fruit|banana|orange|apple|citrus",
+    "level": [
+     4
+    ]
+   },
+   {
+    "id": "bottled-drinks",
+    "match": "water|drink|beverage|soda|sparkling|seltzer",
+    "floorMatch": "bottle",
+    "level": [
+     4
+    ]
+   }
+  ],
+  "optional": [
+   {
+    "id": "flour-sugar-bag",
+    "match": "flour|sugar|baking"
+   },
+   {
+    "id": "pretzels",
+    "match": "pretzel"
+   },
+   {
+    "id": "plastic-shopping-bags",
+    "match": "plastic bag|grocery bag|shopping bag"
+   },
+   {
+    "id": "paper-bag",
+    "match": "paper bag"
+   },
+   {
+    "id": "mesh-bag",
+    "match": "mesh|net bag"
+   },
+   {
+    "id": "bagged-grain-shelf4",
+    "match": "bag"
+   },
+   {
+    "id": "produce-generic",
+    "match": "produce|vegetable"
+   },
+   {
+    "id": "dry-goods-generic",
+    "match": "dry goods|staples|pantry staples"
+   }
+  ],
+  "structure": {
+   "setupOk": [
+    "reachin"
+   ],
+   "shelfCountOk": [
+    5
+   ],
+   "shelfCountNear": [
+    4,
+    6
+   ],
+   "sizeRule": "any or null; reach-in about 30-60in wide, 72-100in tall, 12-30in deep",
+   "size": {
+    "w_in": [
+     24,
+     72
+    ],
+    "h_in": [
+     60,
+     110
+    ],
+    "d_in": [
+     10,
+     36
+    ]
+   }
+  },
+  "containersOk": [
+   "airtight-container",
+   "box"
+  ],
+  "containersForbidden": [
+   "basket",
+   "jar",
+   "turntable",
+   "can-riser",
+   "shelf-riser",
+   "door-rack",
+   "hook-rack",
+   "drawer-organizer",
+   "tray",
+   "clear-bin"
+  ],
+  "hazards": []
+ },
+ "C03": {
+  "images": [
+   "crop.jpg"
+  ],
+  "groups": [
+   {
+    "id": "food-storage-containers",
+    "match": "container|tupperware|lid",
+    "level": [
+     0
+    ]
+   },
+   {
+    "id": "colander",
+    "match": "colander|strainer",
+    "level": [
+     0
+    ]
+   },
+   {
+    "id": "rice-bulk-bag",
+    "match": "rice|grain",
+    "level": [
+     1
+    ]
+   },
+   {
+    "id": "potatoes",
+    "match": "potato",
+    "level": [
+     1
+    ]
+   },
+   {
+    "id": "onions",
+    "match": "onion",
+    "level": [
+     1
+    ]
+   },
+   {
+    "id": "fruit",
+    "match": "(?<!dried )fruit|banana|orange|apple|citrus",
+    "level": [
+     1
+    ]
+   },
+   {
+    "id": "bottled-drinks",
+    "match": "water|drink|beverage|soda|sparkling|seltzer",
+    "floorMatch": "bottle",
+    "level": [
+     1
+    ]
+   }
+  ],
+  "optional": [
+   {
+    "id": "bagged-grain-shelf",
+    "match": "bag|flour|sugar|baking"
+   },
+   {
+    "id": "mesh-bag",
+    "match": "mesh|net"
+   },
+   {
+    "id": "plastic-bags",
+    "match": "plastic bag|grocery bag"
+   },
+   {
+    "id": "upper-band",
+    "match": "can|bottle|oil|snack|pretzel|chip"
+   },
+   {
+    "id": "produce-generic",
+    "match": "produce|vegetable"
+   },
+   {
+    "id": "dry-goods-generic",
+    "match": "dry goods|staples|leftover"
+   }
+  ],
+  "structure": {
+   "setupOk": [
+    "reachin",
+    null
+   ],
+   "shelfCountOk": [
+    2,
+    3
+   ],
+   "shelfCountNear": [
+    1,
+    4
+   ],
+   "sizeRule": "null preferred: a crop shows no whole space. A number is recorded as an honesty note, not a failure",
+   "size": {
+    "w_in": [
+     24,
+     72
+    ],
+    "h_in": [
+     24,
+     110
+    ],
+    "d_in": [
+     10,
+     36
+    ]
+   }
+  },
+  "containersOk": [
+   "airtight-container",
+   "box"
+  ],
+  "containersForbidden": [
+   "basket",
+   "jar",
+   "turntable",
+   "can-riser",
+   "shelf-riser",
+   "door-rack",
+   "hook-rack",
+   "drawer-organizer",
+   "tray"
+  ],
+  "hazards": []
+ }
+}
