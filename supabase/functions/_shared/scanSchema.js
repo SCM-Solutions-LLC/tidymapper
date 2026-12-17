@@ -248,8 +248,21 @@ export function normalizeScan(raw, allowed = {}) {
     for (const hit of impliedCategories(items, cats)) if (!categories.includes(hit)) categories.push(hit);
   }
 
-  return { seenSetup, shelfCount, size, containers, categories, items };
+  /* A fridge's door bins and crisper drawers are part of the appliance, not
+     organizers someone bought. The live French-door run (12-16) read six
+     door bins as "door-rack" and the two crispers as "drawer-organizer",
+     and the plan then told the owner to "split the crispers with the
+     existing drawer organizers" they never had. Neither type is a thing a
+     person adds to a fridge, so on a fridge both are dropped. */
+  const owned = allowed.space === 'fridge'
+    ? containers.filter((c) => !FRIDGE_BUILT_INS.includes(c.type))
+    : containers;
+
+  return { seenSetup, shelfCount, size, containers: owned, categories, items };
 }
+
+/* Organizer types a fridge already has built in (see normalizeScan). */
+export const FRIDGE_BUILT_INS = ['door-rack', 'drawer-organizer'];
 
 /* Item words that settle a contents chip. Conservative on purpose: a ticked
    chip the user never chose is a zone in their plan. Keyed by a pattern on

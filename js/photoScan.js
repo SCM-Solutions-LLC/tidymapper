@@ -128,7 +128,7 @@ export async function runPhotoScan(){
     const options = scanOptions();
     const answer = await scanSpace(images, options, { signal: mine.signal });
     if(mine !== controller) return;   // superseded by a newer photo set
-    const scan = normalizeScan(answer && answer.scan, { setups: options.setups.map(s => s.id), categories: options.categories });
+    const scan = normalizeScan(answer && answer.scan, { setups: options.setups.map(s => s.id), categories: options.categories, space: options.spaceType });
     if(scanHasContent(scan)){ applyScanAnswers(scan); remember(key, scan); }
     else retractScanAnswers();
     controller = null;

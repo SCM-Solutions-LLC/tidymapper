@@ -1,0 +1,156 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { state, resetWizardAnswers } from '../js/state.js';
+import { normalizeAi } from '../js/plan.js';
+import { applyScanAnswers, freezerUnasked } from '../js/screens/wizard.js';
+import { normalizeScan } from '../supabase/functions/_shared/scanSchema.js';
+import { validatePlan } from '../supabase/functions/_shared/planSchema.js';
+import { readFileSync } from 'node:fs';
+import { SETUP_TYPES, SPACE_CFG } from '../js/wizard-data.js';
+import { fridgePlan } from '../js/three/fridgePlan.js';
+import { PLAN_1216, SCAN_1216 } from './fixtures/fridge-1216.mjs';
+
+/* The live French-door run of 2026-12-16 (tests/fixtures/fridge-1216.mjs).
+   Each block holds one of the seven things it got wrong. */
+
+function withState(patch, fn) {
+  const keys = Object.keys(patch);
+  const before = Object.fromEntries(keys.map((k) => [k, state[k]]));
+  Object.assign(state, patch);
+  try { return fn(); } finally { Object.assign(state, before); }
+}
+const scanDims = { w_in: 36, h_in: 69, d_in: 27, shelves: SCAN_1216.shelfCount, measured: false };
+
+/* ---------- 1. Door racks: one card each, both doors, every bin ---------- */
+
+test('a photo read of 5 levels does not stack a 9-row fridge plan onto 5 rows', () => {
+  const ai = withState({ dims: scanDims, setup: 'frenchdoor', space: 'fridge', dimsFromScan: true },
+    () => normalizeAi(structuredClone(PLAN_1216)));
+  const idx = ai.map.map((r) => r.shelfIndex);
+  assert.deepEqual(idx, [0, 1, 2, 3, 4, 5, 6, 7, 8], 'every row keeps its own index');
+  assert.equal(ai.geometry.shelfCount, 9);
+  const right = ai.layout.sections.find((s) => s.id === 'right-door');
+  assert.ok(right, 'the right door section survives');
+  assert.deepEqual(right.rows, [7, 8]);
+  // The 3D drawing gives each door row its own bin, on its own door.
+  const plan = fridgePlan({ setup: 'frenchdoor', map: ai.map, layout: ai.layout, width: 36, height: 70, depth: 27 });
+  const doors = plan.doors.filter((d) => d.rows.length);
+  assert.equal(doors.length, 2, 'racks on both doors');
+  assert.deepEqual(doors.flatMap((d) => d.rows.map((e) => e.index)).sort(), [4, 5, 6, 7, 8]);
+});
+
+test('a user shelf count above the map still draws extra shelves (unchanged)', () => {
+  const small = structuredClone(PLAN_1216);
+  small.map = small.map.slice(0, 3);
+  small.geometry.shelfCount = 3;
+  small.layout = null;
+  const ai = withState({ dims: { ...scanDims, shelves: 5 }, setup: 'frenchdoor', space: 'fridge' },
+    () => normalizeAi(small));
+  assert.equal(ai.geometry.shelfCount, 5);
+});
+
+/* ---------- 2. One size: the size step's and the plan's ---------- */
+
+const FRIDGE_OPTS = { setups: SETUP_TYPES.fridge.map((t) => t.id), categories: SPACE_CFG.fridge.categories, space: 'fridge' };
+
+function freshFridge() {
+  resetWizardAnswers(state);
+  state.space = 'fridge';
+  state.setup = 'bottomfreezer';
+  state.setupLabel = 'Bottom freezer';
+  state.dimsFt = { w: 2.5, h: 5.5, d: 1.5 };
+  state.dims = { w_in: 30, h_in: 66, d_in: 18, shelves: null, measured: false };
+}
+
+test('a fridge read that measured only the fresh-food part keeps the card height', () => {
+  freshFridge();
+  applyScanAnswers(normalizeScan(SCAN_1216, FRIDGE_OPTS));
+  assert.equal(state.setup, 'frenchdoor');
+  assert.equal(state.dims.h_in, 69, "5'9\", the French-door card, not the compartment's 3'4\"");
+  assert.equal(state.dims.w_in, 36, 'width still comes from the photos');
+});
+
+test('the plan states the size the size step showed, not the analysis guess', () => {
+  freshFridge();
+  applyScanAnswers(normalizeScan(SCAN_1216, FRIDGE_OPTS));
+  const ai = normalizeAi({ ...structuredClone(PLAN_1216), geometry: { ...PLAN_1216.geometry, fromPhotos: true, height: 70, depth: 30 } });
+  assert.equal(ai.geometry.height, state.dims.h_in);
+  assert.equal(ai.geometry.depth, state.dims.d_in);
+  assert.equal(ai.geometry.estimated, true, 'still an estimate, not a measurement');
+  resetWizardAnswers(state);
+});
+
+/* ---------- 3. A fridge's own bins and crispers are not owned organizers ---------- */
+
+test('door bins and crisper drawers are part of a fridge, not organizers you own', () => {
+  const scan = normalizeScan(SCAN_1216, FRIDGE_OPTS);
+  assert.deepEqual(scan.containers.map((c) => c.type), ['clear-bin', 'tray']);
+  // Any other space keeps a door rack or a drawer organizer it saw.
+  const pantry = normalizeScan(SCAN_1216, { space: 'pantry' });
+  assert.ok(pantry.containers.some((c) => c.type === 'door-rack'));
+  assert.ok(pantry.containers.some((c) => c.type === 'drawer-organizer'));
+});
+
+/* ---------- 4-7: the plan itself (server validator) ---------- */
+
+const validated = (plan = PLAN_1216, context = { scan: SCAN_1216 }) => {
+  const r = validatePlan(structuredClone(plan), context);
+  assert.ok(r.ok, r.errors.join('; '));
+  return r.value;
+};
+const names = (plan) => plan.map.flatMap((row) => row.items.map((it) => it.name));
+const prompt = readFileSync(new URL('../supabase/functions/analyze-space/index.ts', import.meta.url), 'utf8');
+
+test('frozen food leaves a fridge shelf: with no freezer row it is dropped with a note', () => {
+  const plan = validated();
+  assert.ok(!names(plan).some((n) => /ice cream/i.test(n)), 'ice cream is off the top shelf');
+  assert.ok(plan.safetyNotes.some((n) => /freezer/i.test(n)), 'a note says where it belongs');
+  assert.ok(!/ice cream/i.test(plan.map[0].zone), 'the zone text does not name it either');
+  assert.match(prompt, /frozen food .* goes on a freezer row/i, 'the prompt asks for the same');
+});
+
+test('frozen food moves to the freezer row when the plan has one', () => {
+  const raw = structuredClone(PLAN_1216);
+  raw.map[3] = { ...raw.map[3], level: 'Freezer drawer', zone: 'Freezer · Frozen meals', items: [{ name: 'Frozen meals', qty: null, note: null }].map((it) => ({ ...raw.map[3].items[0], ...it })) };
+  const plan = validated(raw);
+  assert.ok(plan.map[3].items.some((it) => /ice cream/i.test(it.name)), 'ice cream is in the freezer drawer');
+  assert.ok(!plan.map[0].items.some((it) => /ice cream/i.test(it.name)));
+});
+
+test('one jar the photos saw once is planned on one rack, not two', () => {
+  const plan = validated();
+  const salsa = names(plan).filter((n) => /salsa/i.test(n));
+  const pepper = names(plan).filter((n) => /pepperoncini/i.test(n));
+  assert.deepEqual(salsa, ["Mateo's medium salsa"]);
+  assert.deepEqual(pepper, ['Cento pepperoncini']);
+  assert.ok(!/salsa/i.test(plan.map[8].zone), 'the right bottom rack no longer names salsa');
+  assert.match(prompt, /Place each thing once/);
+});
+
+test('two of a thing the photos counted stay where the model put them', () => {
+  const scan = structuredClone(SCAN_1216);
+  scan.items.find((it) => /salsa/i.test(it.name)).count = 2;
+  const plan = validated(PLAN_1216, { scan });
+  assert.equal(names(plan).filter((n) => /salsa/i.test(n)).length, 2);
+});
+
+test('no raw-meat note in a fridge with no meat in the photos or the answers', () => {
+  const plan = validated();
+  assert.ok(!plan.safetyNotes.some((n) => /raw meat/i.test(n)));
+  assert.match(prompt, /When there is none, say nothing about raw meat or fish/);
+});
+
+test('the raw-meat note stays when the user keeps raw meat there', () => {
+  const plan = validated(PLAN_1216, { scan: SCAN_1216, categories: ['Raw meat & fish'], categoriesTouched: true });
+  assert.ok(plan.safetyNotes.some((n) => /raw meat/i.test(n)));
+});
+
+/* ---------- 6. Wine rack and freezer contents ---------- */
+
+test('the contents step asks about the freezer when the photos did not show it', () => {
+  withState({ space: 'fridge', scan: { items: [] }, cats: ['Leftovers', 'Drinks'] }, () => assert.equal(freezerUnasked(), true));
+  withState({ space: 'fridge', scan: { items: [] }, cats: ['Leftovers', 'Frozen meals'] }, () => assert.equal(freezerUnasked(), false));
+  withState({ space: 'fridge', scan: null, cats: [] }, () => assert.equal(freezerUnasked(), false), 'no photo read, nothing to say');
+  withState({ space: 'pantry', scan: { items: [] }, cats: [] }, () => assert.equal(freezerUnasked(), false));
+  assert.match(prompt, /built-in bottle or wine rack/);
+});
