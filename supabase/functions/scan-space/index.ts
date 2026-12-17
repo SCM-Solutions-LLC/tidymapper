@@ -47,6 +47,8 @@ Rules for "items" (at most ${SCAN_ITEMS_MAX}):
 - "flags" from: chemical (cleaners, bleach, sprays, medicines, pest products), sharp (knives, blades, tools with edges), heavy, fragile (glass). Empty array if none.
 - Group identical things into one entry. Leave out anything you cannot name; never name a thing by its colour or position ("red item").
 - Every photo shows the same space from a different angle. List each thing once even when several photos show it, and give the count you can see in the clearest photo; never add counts up across photos. The same goes for containers and shelves. The same kind of thing in two different places (paper towels on the top shelf and more on the floor) is two entries, one per place.
+- In a fridge or freezer, its own shelves, door bins, crisper and deli drawers, egg trays and bottle racks are part of the appliance: never list them in "containers". Only a bin, tray or organizer someone added counts.
+- For a fridge, "size" is the whole appliance, freezer included (most stand 66-72in tall and 30-36in wide), even when the photos show only the fresh-food part; d_in is the inside depth, shelf front to back wall (usually 20-26in).
 - Container types: "door-rack" only for a rack that hangs on a door; a tiered wire rack for cans standing on a shelf is "can-riser"; a woven, wicker or fabric bin is "basket"; "tray" only for a flat tray you can see. Leave out a type you are not sure of.
 - An item is what is stored. Organizers (racks, baskets, bins, jars, canisters, turntables, risers, drawers) go in "containers", never in "items"; a jar of lentils is the item "Lentils".
 - Only what is visible: no item you expect but cannot see, and no shelf, wall, drawer or organizer that is out of frame.
@@ -165,7 +167,7 @@ Deno.serve(async (req) => {
       return json(req, 502, { error: reply.error });
     }
     const raw = reply.json;
-    const scan = normalizeScan(raw, { setups: setups.map((s) => s.id), categories });
+    const scan = normalizeScan(raw, { setups: setups.map((s) => s.id), categories, space });
     console.log('scan-space ok', requestId, Date.now() - startedAt, scan.items.length, scan.containers.length);
     return json(req, 200, { scan, model: MODEL, requestId });
   } catch (e) {

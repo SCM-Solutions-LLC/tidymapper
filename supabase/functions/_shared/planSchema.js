@@ -1353,6 +1353,106 @@ function normalizeShelfYFracs(geometry) {
  * @param {object} [context] - the same context object sent to the model (household, effort, dims, ...)
  * @returns {{ok: true, value: object, errors: []} | {ok: false, value: null, errors: string[]}}
  */
+/* Take one item off its row without a destination, recording it the way
+   moveItem does so retitleMovedRows drops the zone part that named it. */
+function dropItem(item, from) {
+  from.items = (from.items || []).filter((it) => it !== item);
+  if (!moved.has(from)) moved.set(from, { out: [], in: [] });
+  moved.get(from).out.push(item.name);
+}
+
+const FREEZER_ROW = /\bfreez|\bice bin\b/i;
+const FROZEN_FOOD = /\b(?:ice[- ]?cream|gelato|sorbet|popsicles?|ice pops?|frozen)\b/i;
+
+/* Frozen food on a fresh-food row. The live French-door run (12-16) read a
+   box on the top shelf as "Vanilla ice cream or dessert box" and planned it
+   for the top fridge shelf, where ice cream melts. The prompt says frozen
+   food goes on a freezer row, and off the map when the plan has none; here
+   the same is made true rather than rejected: it moves to the plan's first
+   freezer row, or leaves the map with a note that says where it belongs. */
+export function moveFrozenOutOfFridge(plan) {
+  if (!plan.layout || plan.layout.type !== 'fridge') return;
+  const sectionOf = new Map();
+  for (const sec of plan.layout.sections || []) {
+    for (const r of sec.rows || []) if (!sectionOf.has(r)) sectionOf.set(r, `${sec.id || ''} ${sec.label || ''}`);
+  }
+  const isFreezer = (row) => FREEZER_ROW.test(`${row.level} ${row.zone}`) || FREEZER_ROW.test(sectionOf.get(row.shelfIndex) || '');
+  const freezer = plan.map.find(isFreezer) || null;
+  const left = [];
+  for (const row of plan.map) {
+    if (isFreezer(row)) continue;
+    for (const item of [...(row.items || [])]) {
+      if (!item || !FROZEN_FOOD.test(String(item.name))) continue;
+      if (freezer) moveItem(item, row, freezer);
+      else { dropItem(item, row); left.push(item.name); }
+    }
+  }
+  if (left.length) {
+    addSafetyNotes(plan, [`${listOfNames(left)} ${left.length === 1 ? 'belongs' : 'belong'} in the freezer, so this plan keeps ${left.length === 1 ? 'it' : 'them'} off the fridge shelves.`]);
+  }
+}
+
+/* Words that say what a thing is in, not what it is: "Salsa jar" and
+   "Mateo's medium salsa" are one salsa. */
+const PACKAGING = new Set(['jar', 'bottle', 'can', 'box', 'pack', 'container', 'tub', 'carton', 'bag', 'jug', 'or', 'of', 'the', 'a']);
+const thingWords = (name) => String(name || '').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ')
+  .split(' ').filter(Boolean).map((w) => (w.length > 3 && !w.endsWith('ss') ? w.replace(/s$/, '') : w))
+  .filter((w) => !PACKAGING.has(w));
+
+/* One thing placed on two rows under two names. The same run put "Mateo's
+   medium salsa" on the left door and "Salsa jar" on the right one, and
+   "Cento pepperoncini" and "Pepperoncini jar" the same way: the owner has
+   one of each. The photo read is the referee, and only where it is sure
+   there is one: a map item is that thing when every word of its name is in
+   the read's name for it (after the packaging words), and it matches no
+   other single thing the read saw. Two or more map items that are the same
+   single thing keep the one closest to the read's own name. */
+export function dropDuplicatePlacements(plan, context = {}) {
+  const seen = context && context.scan && Array.isArray(context.scan.items) ? context.scan.items : [];
+  const singles = seen.filter((it) => it && Number(it.count) === 1 && typeof it.name === 'string')
+    .map((it) => ({ name: it.name, words: new Set(thingWords(it.name)) }))
+    .filter((it) => it.words.size);
+  if (!singles.length) return;
+  const groups = new Map();
+  for (const row of plan.map) {
+    for (const item of row.items || []) {
+      const words = thingWords(item && item.name);
+      if (!words.length) continue;
+      const hits = singles.filter((sg) => words.every((w) => sg.words.has(w)));
+      if (hits.length !== 1) continue;
+      const k = hits[0].name;
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push({ row, item, overlap: words.length });
+    }
+  }
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    const keep = list.reduce((best, x) => (x.overlap > best.overlap ? x : best), list[0]);
+    for (const x of list) if (x !== keep) dropItem(x.item, x.row);
+  }
+}
+
+const RAW_MEAT_NOTE = /\braw (?:meat|fish|chicken|poultry)\b|\bmeat (?:or|and) fish\b/i;
+const MEAT = /\b(?:meat|fish|chicken|poultry|beef|pork|turkey|lamb|salmon|tuna steak|shrimp|seafood|steak)\b/i;
+
+/* A raw-meat note in a fridge where nobody keeps raw meat. The prompt asked
+   for the raw-meat rule in every fridge, so the 12-16 run told a household
+   with no meat in its photos or its answers where to keep it. The prompt
+   now asks for it only when meat is there; a note that still arrives with
+   nothing in the plan, the photos or the answers to hang it on is dropped. */
+export function dropUnfoundedMeatNote(plan, context = {}) {
+  if (!Array.isArray(plan.safetyNotes) || !plan.safetyNotes.some((n) => RAW_MEAT_NOTE.test(n))) return;
+  const words = [
+    ...(plan.categories || []),
+    ...((context && context.categories) || []),
+    ...((context && context.scan && context.scan.items) || []).map((it) => it && it.name),
+    ...(context && context.detected) || [],
+    ...plan.map.flatMap((row) => [row.zone, ...(row.items || []).map((it) => it && it.name)]),
+  ].filter((w) => typeof w === 'string');
+  if (words.some((w) => MEAT.test(w))) return;
+  plan.safetyNotes = plan.safetyNotes.filter((n) => !RAW_MEAT_NOTE.test(n));
+}
+
 /* "geometry.shelfCount must equal the number of map rows" is stated in the
    prompt as a hard limit and was checked nowhere: the row-index rules only
    require every shelfIndex to be inside the count, so a map of 5 rows with
@@ -1392,6 +1492,9 @@ export function validatePlan(raw, context = {}) {
   placeSpottedHazards(structural.data, context);
   repairOptionalFields(structural.data, context);
   dropItemsMovedOff(structural.data);
+  moveFrozenOutOfFridge(structural.data);
+  dropDuplicatePlacements(structural.data, context);
+  dropUnfoundedMeatNote(structural.data, context);
   lowerHeavyOverhead(structural.data, context);
   secureHazards(structural.data, context);
   reachKidItems(structural.data, context);

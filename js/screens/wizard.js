@@ -136,6 +136,8 @@ function applySetupDims(setupId){
 const quarter = (ft) => Math.round(ft * 4) / 4;
 /* Shallowest walk-in or L-shape a photo estimate is believed for, in inches. */
 const ROOMY_MIN_DEPTH_IN = 30;
+/* No full-size fridge stands under 4'6"; a read below that is one compartment. */
+const FRIDGE_MIN_H_IN = 54;
 
 /* What the wizard held before a read filled anything, so the read can be
    taken back when its photos go away (retractScanAnswers). Kept on the
@@ -174,7 +176,14 @@ export function applyScanAnswers(scan){
       const roomy = ROOMY.includes(state.setup);
       const dIn = roomy && scan.size.d_in < ROOMY_MIN_DEPTH_IN
         ? (SETUP_DIMS[state.setup] || { d: 5 }).d * 12 : scan.size.d_in;
-      state.dimsFt = { w: clamp('w', scan.size.w_in), h: clamp('h', scan.size.h_in), d: clamp('d', dIn) };
+      /* A fridge's photos show the fresh-food part, not the freezer under
+         or beside it, so a read below a full appliance's height measured
+         the compartment. The live French-door run (12-16) said 3'3" on the
+         size step while the plan, which drew the whole unit, said 5'10".
+         The card's own height is the better guess there. */
+      const hIn = state.space === 'fridge' && scan.size.h_in < FRIDGE_MIN_H_IN
+        ? (SETUP_DIMS[state.setup] || { h: 5.75 }).h * 12 : scan.size.h_in;
+      state.dimsFt = { w: clamp('w', scan.size.w_in), h: clamp('h', hIn), d: clamp('d', dIn) };
       state.dimsFromScan = true;
     }
     syncDims(false);
@@ -894,6 +903,7 @@ function renderContents(){
   const note = document.getElementById('contents-detected');
   // Only while the chips are still the ones the photos ticked.
   if(note) note.classList.toggle('hide', !(state.detected.length && state.cats.length && !state.catsTouched));
+  syncFreezerAsk();
   wrap.innerHTML = '';
   optionsForHousehold(cfg.categories, state.household).forEach(cat => {
     const c = document.createElement('button');
@@ -907,11 +917,23 @@ function renderContents(){
       i < 0 ? state.cats.push(cat) : state.cats.splice(i, 1);
       c.classList.toggle('sel');
       c.setAttribute('aria-pressed', c.classList.contains('sel'));
+      syncFreezerAsk();
     };
     wrap.appendChild(c);
   });
   renderContentsSeen();
   renderOwned();
+}
+
+/* A fridge's photos show the fresh-food part. The live French-door run
+   (12-16) read the shelves and doors but nothing in the freezer drawer, and
+   the plan never asked what was in it. After a photo read with no frozen
+   chip ticked, the step says so, until one is. */
+export const freezerUnasked = () => state.space === 'fridge' && !!state.scan
+  && !state.cats.some(c => /^frozen/i.test(c));
+function syncFreezerAsk(){
+  const ask = document.getElementById('contents-freezer');
+  if(ask) ask.classList.toggle('hide', !freezerUnasked());
 }
 
 /* What the quick photo read named, shown so the user can see the plan will

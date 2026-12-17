@@ -82,7 +82,14 @@ function normalizeGeometry(g, mapLen){
   // the user's own shelf count wins over the AI estimate (map rows are clamped
   // to shelfCount downstream, so the two always stay consistent)
   const userShelves = state.dims && state.dims.shelves;
-  const shelfCount = Math.max(1, Math.min(12, Math.round(positive(userShelves, positive(g&&g.shelfCount, mapLen||5)))));
+  /* ...but never below the map's own row count. dims.shelves is the photo
+     read's count of shelf levels, and a fridge plan also has drawer and door
+     rows: a real French-door run (12-16) had 9 rows against a read of 5, and
+     the clamp stacked all five door racks on index 4, so the report listed
+     them five times each and the 3D view filled one bin. A count below the
+     map only ever stacks rows; a count above it still draws as before. */
+  const asked = Math.round(positive(userShelves, positive(g&&g.shelfCount, mapLen||5)));
+  const shelfCount = Math.max(1, Math.min(12, Math.max(asked, mapLen||0)));
   let fracs = Array.isArray(g&&g.shelfYFracs) ? g.shelfYFracs.map(Number).filter(n=>Number.isFinite(n)&&n>=0&&n<=1) : [];
   if(fracs.length!==shelfCount || isLegacySpread(fracs)) fracs = evenShelfFracs(shelfCount);
   const fromPhotos = !!(g && g.fromPhotos);
@@ -102,7 +109,12 @@ function normalizeGeometry(g, mapLen){
      photos is better than the card's guess, so that one stands. */
   const d = state.dims;
   const measured = dimsMeasured(d, state.setup);
-  if(d && (measured || !fromPhotos)){
+  /* The photo read's size is a photo estimate too, and it is the one the
+     size step showed and the user went on with. Letting the analysis's own
+     guess replace it put two sizes in front of them: 3'3" on the size step
+     and 5'10" over the plan (fridge run, 12-16). What they saw stands. */
+  const shown = !!state.dimsFromScan;
+  if(d && (measured || shown || !fromPhotos)){
     if(d.w_in) geo.width=d.w_in;
     if(d.h_in) geo.height=d.h_in;
     if(d.d_in) geo.depth=d.d_in;
