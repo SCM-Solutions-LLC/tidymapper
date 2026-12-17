@@ -35,6 +35,8 @@ Return ONLY a JSON object (no markdown, no prose) with exactly these keys:
   "size": {"w_in": number, "h_in": number, "d_in": number}|null,  // the whole space, a rough estimate in inches from reference objects (a can is about 4.5in tall, a cereal box about 12in, a shelf board 12-16in deep); null if the photos give no scale. d_in is how deep the space is from its opening to the back wall: for a walk-in or an L-shape that is the floor you step into (usually 36-96in), never the depth of one shelf
   "containers": [{"type": ${SCAN_CONTAINERS.map((c) => `"${c}"`).join('|')}, "count": number}],  // organizers already in the space, one entry per type
   "categories": [string],        // the content options below that you can see in the space, copied exactly
+  "doorBins": number|null,       // fridge only: how many bins or racks the doors hold, both doors together; null for anything else or when you cannot tell
+  "bottleRack": {"shelf": number|null}|null,  // fridge only: a built-in wine or bottle rack (often a wire rack under a shelf), with the level it sits at; null when there is none
   "items": [{"name": string, "shelf": number|null, "wall": ${SCAN_WALLS.map((w) => `"${w}"`).join('|')}|null, "count": number|null, "flags": [string], "uncertain": boolean}]
 }
 
@@ -47,7 +49,7 @@ Rules for "items" (at most ${SCAN_ITEMS_MAX}):
 - "flags" from: chemical (cleaners, bleach, sprays, medicines, pest products), sharp (knives, blades, tools with edges), heavy, fragile (glass). Empty array if none.
 - Group identical things into one entry. Leave out anything you cannot name; never name a thing by its colour or position ("red item").
 - Every photo shows the same space from a different angle. List each thing once even when several photos show it, and give the count you can see in the clearest photo; never add counts up across photos. The same goes for containers and shelves. The same kind of thing in two different places (paper towels on the top shelf and more on the floor) is two entries, one per place.
-- In a fridge or freezer, its own shelves, door bins, crisper and deli drawers, egg trays and bottle racks are part of the appliance: never list them in "containers". Only a bin, tray or organizer someone added counts.
+- In a fridge or freezer, its own shelves, door bins, crisper and deli drawers, egg trays and bottle racks are part of the appliance: never list them in "containers" or "items"; report the door bins in "doorBins" and a wine or bottle rack in "bottleRack". Only a bin, tray or organizer someone added counts as a container.
 - For a fridge, "size" is the whole appliance, freezer included (most stand 66-72in tall and 30-36in wide), even when the photos show only the fresh-food part; d_in is the inside depth, shelf front to back wall (usually 20-26in).
 - Container types: "door-rack" only for a rack that hangs on a door; a tiered wire rack for cans standing on a shelf is "can-riser"; a woven, wicker or fabric bin is "basket"; "tray" only for a flat tray you can see. Leave out a type you are not sure of.
 - An item is what is stored. Organizers (racks, baskets, bins, jars, canisters, turntables, risers, drawers) go in "containers", never in "items"; a jar of lentils is the item "Lentils".
