@@ -368,6 +368,26 @@
 .wv-item:hover .wv-name,.wv-item:focus-visible .wv-name,.wv-item.wv-selected .wv-name,.wv-item.wv-lifted .wv-name,.wv-item.wv-spot .wv-name{display:block}
 .wv-dragging .wv-item:not(.wv-lifted) .wv-name{display:none}
 .wv-item.wv-tall{outline:2px dashed #c9973d;outline-offset:2px}
+/* A bin someone added, and what is in it. The things inside are looked at
+   through the bin's front, and are reached through the bin, not past it. */
+.wv-item.wv-inside{pointer-events:none}
+.wv-item.wv-inside .wv-tag,.wv-item.wv-inside .wv-name{display:none}
+.wv-item.wv-carried{visibility:hidden}
+.wv-item-svg .wv-box-count text{fill:#fff;font-weight:700}
+.wv-item.wv-box.wv-into{outline:3px solid var(--spot,#3a7350);outline-offset:3px;filter:drop-shadow(0 0 8px rgba(58,115,80,.75))}
+/* The panel for a chosen bin: its label, what is in it, what could go in. */
+.v3d-bin{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding:10px 12px;border:var(--rule);border-radius:var(--radius-lg);background:var(--stock);box-shadow:var(--shadow-sm)}
+.v3d-bin.hide{display:none}
+.v3d-bin-head{display:flex;align-items:center;gap:8px}
+.v3d-bin-label{display:flex;align-items:center;gap:8px;flex:1 1 0;min-width:0;font-family:var(--sans);font-weight:700;font-size:var(--fs-sm)}
+.v3d-bin-label input{flex:1 1 0;min-width:0;height:44px;padding:0 10px;border:var(--rule);border-radius:var(--radius);background:var(--paper,#fff);color:var(--ink);font:inherit;font-weight:400}
+.v3d-bin-h{margin:4px 0 0;font-family:var(--sans);font-weight:700;font-size:var(--fs-sm);color:var(--ink-2)}
+.v3d-bin-chips{display:flex;flex-wrap:wrap;gap:6px}
+.v3d-bin-chips:empty::after{content:attr(data-empty);font-size:var(--fs-sm);color:var(--ink-2)}
+.v3d-bin-chip{min-height:44px;padding:0 12px;border:var(--rule);border-radius:999px;background:var(--tint);color:var(--ink);font-family:var(--sans);font-size:var(--fs-sm);cursor:pointer}
+.v3d-bin-chip:hover{background:var(--sel-bg)}
+.v3d-bin-chip:disabled{opacity:.45;cursor:default}
+.v3d-bin-remove{align-self:flex-start;min-height:44px;padding:0;border:0;background:none;color:var(--primary-2);font-family:var(--sans);font-size:var(--fs-sm);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .wv-item{position:absolute;padding:0;margin:0;border:0;background:none;cursor:grab;touch-action:none;
   border-radius:4px;transition:left .22s cubic-bezier(.2,.8,.2,1),top .22s cubic-bezier(.2,.8,.2,1),transform .18s ease;
   filter:drop-shadow(0 2px 1.5px rgba(50,40,20,.22))}

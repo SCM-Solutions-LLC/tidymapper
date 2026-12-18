@@ -307,9 +307,32 @@ function itemSvgWrap(item, wPx, hPx, liftPx, uid, shapes, tiered){
     +`</svg>`+(narrow?`<span class="wv-name" aria-hidden="true">${esc(item.name)}</span>`:'');
 }
 
+/* A bin someone adds to hold several small things (Saawan, 12-18: "enter
+   objects into a container and then label the container"). Clear, so what
+   is in it shows through its front; its label on the front, and how many
+   things it holds on its rim. */
+function binSvg(item, wPx, hPx, n){
+  const fs=clamp(Math.min(hPx*0.2,wPx/6.4),7.5,11);
+  const chars=Math.max(3,Math.floor((wPx-8)/(fs*0.56)));
+  const name=item.name.length>chars?item.name.slice(0,chars-1)+'…':item.name;
+  const lw=Math.min(wPx-6,name.length*fs*0.56+10);
+  const rim=hPx*0.14, ly=Math.min(hPx-fs*1.35-3, hPx*0.58);
+  return `<svg class="wv-item-svg" viewBox="0 0 ${wPx} ${hPx}" width="${wPx}" height="${hPx}" aria-hidden="true">`
+    +`<ellipse cx="${wPx/2}" cy="${hPx-0.5}" rx="${wPx*0.54}" ry="${Math.max(1.5,hPx*0.035)}" fill="rgba(45,35,15,.22)"/>`
+    +`<path d="M1 ${rim} H${wPx-1} L${wPx-3.5} ${hPx-1} H3.5 Z" fill="rgba(206,228,236,.46)" stroke="rgba(84,128,142,.95)" stroke-width="1.4" stroke-linejoin="round"/>`
+    +`<rect x="0.5" y="${rim-Math.max(3,hPx*0.08)}" width="${wPx-1}" height="${Math.max(3,hPx*0.08)}" rx="2" fill="rgba(160,198,209,.95)" stroke="rgba(84,128,142,.95)"/>`
+    +`<g class="wv-tag"><rect x="${(wPx-lw)/2}" y="${ly}" width="${lw}" height="${fs*1.35}" rx="2.5" fill="#fffdf7" stroke="rgba(40,40,30,.28)"/>`
+    +`<text x="${wPx/2}" y="${ly+fs*1.02}" font-size="${fs}" text-anchor="middle">${esc(name)}</text></g>`
+    +(n?`<g class="wv-box-count"><circle cx="${wPx-8}" cy="${Math.max(8,rim-2)}" r="7.5" fill="#2f5d43"/><text x="${wPx-8}" y="${Math.max(8,rim-2)+3.2}" font-size="9" text-anchor="middle">${n}</text></g>`:'')
+    +`</svg>`;
+}
+const BIN_W=12, BIN_H=6.5;  // a rough bin, in inches
+const BIN_FILL=2.5;         // how many rows deep it is packed: its width, this many times over
+const KIND_WORD={ produce:'Produce', bottle:'Bottles', can:'Cans', dish:'Dishes', tool:'Tools', toy:'Toys', garment:'Clothes', shoe:'Shoes' };
+
 /* ---------- the view ---------- */
 
-export function buildWallView({ geometry, map, placements=[], host, layout, organizerPlan={}, readOnly=false, flashNeedKey='' }){
+export function buildWallView({ geometry, map, placements=[], containers:savedBins=[], host, layout, organizerPlan={}, readOnly=false, flashNeedKey='' }){
   const W=Math.max(8, Number(geometry.width)||30);
   const H=Math.max(10, Number(geometry.height)||60);
   const D=Math.max(4, Number(geometry.depth)||14);
@@ -478,7 +501,50 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
   });
   const unders=items.filter(i=>i.riserKind==='shelf').map(host=>({ key:`u:${host.id}`, kind:'under', host, index:host.shelfIndex, active:false, x0:0, x1:0, y:0, gap:0 }));
   const underOf=k=>unders.find(u=>u.key===k)||null;
+  /* ---------- bins ----------
+
+     A bin stands on a shelf like any other thing and is moved like one.
+     What is in it has the key `in:<bin id>` in place of a shelf's, is drawn
+     inside the bin, and goes where the bin goes. A bin is packed a few
+     rows deep (BIN_FILL): rough sizes are enough to say when it is full. */
+  const bins=[];
+  let binSeq=0;
+  function binItem(c){
+    const sf=surfaceOf(c.shelfIndex)||surfaces.find(q=>q.rack==null)||surfaces[0];
+    binSeq=Math.max(binSeq, Number((/^bin~(\d+)$/.exec(String(c.id))||[])[1])||0);
+    const item={ id:String(c.id), container:true, kind:'container', label:String(c.label||'').slice(0,24), name:'Bin', size:'m', flags:[],
+      row:sf.row||{ shelfIndex:sf.index }, color:'#8fb3c0', count:1, organizer:null, riserKind:'', spot:'',
+      shelfIndex:sf.index, slot:Number(c.slot)||0, sk:sf.key, lift:0, nat:BIN_W, hIn:BIN_H,
+      wFix:Math.min(BIN_W, sf.length), hFix:Math.max(3,Math.min(BIN_H, roomOf(sf))) };
+    bins.push(item); items.push(item);
+    return item;
+  }
+  (Array.isArray(savedBins)?savedBins:[]).forEach(c=>{ if(c&&c.id&&!bins.some(b=>b.id===String(c.id))) binItem(c); });
+  const boxOf=key=>typeof key==='string'&&key.startsWith('in:')?bins.find(b=>b.id===key.slice(3))||null:null;
+  const insideOf=b=>items.filter(i=>i.sk===`in:${b.id}`).sort((a,c)=>a.slot-c.slot);
+  const goesInBin=item=>!item.container&&!item.organizer&&!item.riserKind;
+  const holds=(b,item)=>goesInBin(item)&&insideOf(b).filter(i=>i!==item).reduce((a,i)=>a+i.nat,0)+item.nat<=b.wFix*BIN_FILL+0.01;
+  /* A name for a bin from what is in it, offered until its owner types one. */
+  function suggestionsFor(b){
+    const inside=insideOf(b);
+    if(!inside.length) return [];
+    const names=[...new Set(inside.map(i=>i.name))];
+    const kinds=inside.map(i=>i.kind);
+    const top=[...new Set(kinds)].sort((a,c)=>kinds.filter(k=>k===c).length-kinds.filter(k=>k===a).length)[0];
+    const out=[];
+    if(names.length===1) out.push(names[0]);
+    if(KIND_WORD[top]) out.push(KIND_WORD[top]);
+    if(names.length===2) out.push(names.join(' & '));
+    return [...new Set(out)].filter(t=>t.length<=24).slice(0,3);
+  }
+  /* A bin carries the cautions of what is in it, so the drop rules that
+     keep a cleaner off a low shelf still see it inside a bin. */
+  function nameBin(b){
+    b.flags=[...new Set(insideOf(b).flatMap(i=>i.flags||[]))];
+    b.name=b.label||suggestionsFor(b)[0]||'Bin';
+  }
   items.forEach(i=>{
+    if(i.container) return;
     i.sk=String(i.shelfIndex);
     const sp=i.spot;
     if(sp.startsWith('rack:')){
@@ -487,6 +553,9 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
     }else if(sp.startsWith('under:')&&!i.riserKind){
       const u=underOf(`u:${sp.slice(6)}`);
       if(u&&!items.some(o=>o!==i&&o.sk===u.key)){ i.sk=u.key; i.shelfIndex=u.host.shelfIndex; }
+    }else if(sp.startsWith('in:')&&goesInBin(i)){
+      const b=boxOf(sp);
+      if(b){ i.sk=sp; i.shelfIndex=b.shelfIndex; }
     }
   });
   /* The viewer screen reads item.userData (name, flags, shelfIndex, slot),
@@ -730,17 +799,19 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
   /* ---------- items, laid out ---------- */
   const els=new Map();
   const reduce=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-  items.forEach((item,n)=>{
+  let uidSeq=0;
+  function mountEl(item){
     const el=document.createElement('button');
     el.type='button';
-    el.className='wv-item';
+    el.className='wv-item'+(item.container?' wv-box':'');
     el.dataset.itemId=item.id;
     if(readOnly) el.tabIndex=-1;
     layer.appendChild(el);
     els.set(item,el);
     item.el=el;
-    item.uid=`wv${n}`;
-  });
+    item.uid=`wv${uidSeq++}`;
+  }
+  items.forEach(mountEl);
 
   /* Where each thing on a surface goes: side by side from the left edge,
      touching, in slot order. Equal cells used to space them out, which left
@@ -776,9 +847,9 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
     const tall=item.hFix+item.lift>roomOf(sf)+0.05;
     return { wIn:item.wFix, hIn:item.hFix+item.lift, lift:item.lift, tall };
   }
-  function placeItem(item, sf, cx, box=null){
+  function placeItem(item, sf, cx, box=null, inside=null){
     const el=item.el;
-    const under=!!box;
+    const under=!!box&&!inside;
     const { wIn, hIn, lift, tall }=box||itemBox(item, sf);
     item.wIn=wIn;
     item.cell={ cx, w:wIn, lift, sf };
@@ -788,23 +859,47 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
     const [, by]=sf.kind==='door'?[0,Y(sf.y+(sf.lip||Math.min(2.4,sf.gap*0.35))*0.4)]
       :sf.kind==='drawer'?[0,Y(sf.y)]:project(cx, sf.y, ITEM_Z);
     const wPx=Math.round(wIn*s), hPx=Math.round(hIn*s);
-    const sig=`${wPx}x${hPx}:${item.organizer&&item.organizer.type}`;
+    const held=item.container?insideOf(item).length:0;
+    const sig=item.container?`${wPx}x${hPx}:bin:${item.name}:${held}`:`${wPx}x${hPx}:${item.organizer&&item.organizer.type}`;
     if(el.dataset.sig!==sig){
-      el.innerHTML=itemSvg(item, wPx, hPx, Math.round(lift*s), item.uid);
+      el.innerHTML=item.container?binSvg(item, wPx, hPx, held):itemSvg(item, wPx, hPx, Math.round(lift*s), item.uid);
       el.dataset.sig=sig;
     }
     el.style.width=wPx+'px';
     el.style.height=hPx+'px';
     el.style.left=Math.round(X(cx)-wPx/2)+'px';
     el.style.top=Math.round(by-hPx)+'px';
-    el.style.zIndex=under?'4':sf.kind==='door'?'3':'2';
+    // A bin's clear front is drawn over what stands in it.
+    el.style.zIndex=String((under?4:sf.kind==='door'?3:2)+(item.container?1:0));
     el.classList.toggle('wv-tall', !!tall);
-    item.base=sf.kind==='door'||sf.kind==='drawer'?null:{ cx, y:sf.y, h:hIn };
+    el.classList.toggle('wv-inside', !!inside);
+    if(inside) el.tabIndex=-1; else if(!readOnly) el.removeAttribute('tabindex');
+    item.base=sf.kind==='door'||sf.kind==='drawer'||inside||item.container?null:{ cx, y:sf.y, h:hIn };
     paintDepth(item);
     const where=sf.row&&(sf.row.lv||sf.row.level)||'';
     const count=items.filter(i=>i.sk===item.sk).length;
     el.setAttribute('aria-label', under?`${item.name}, ${where}, under the riser`:`${item.name}, ${where}, ${item.slot+1} of ${count}`
       +(item.organizer?`, in a ${String(item.organizer.type).replace('-',' ')}`:'')+(tall?', too tall for this spot':''));
+    if(inside) el.setAttribute('aria-label', `${item.name}, in ${inside.name}, ${where}`);
+    else if(item.container) el.setAttribute('aria-label', `${item.name}, a bin holding ${held} thing${held===1?'':'s'}, ${where}, ${item.slot+1} of ${count}`);
+  }
+  /* What is in a bin: side by side on the bin's floor, behind its clear
+     front, closing up when there is more than fits in one row. A thing
+     taller than the bin stands up out of it. */
+  function layoutInside(b){
+    const inside=insideOf(b), c=b.cell;
+    inside.forEach((i,k)=>{ i.slot=k; i.shelfIndex=b.shelfIndex; i.el.classList.toggle('wv-carried', b===dragging); });
+    if(!c||!inside.length||b===dragging) return;
+    /* More than one row holds is the rows behind: everything is drawn
+       smaller by the same amount, so each thing in the bin can be seen. */
+    const room=Math.max(2,c.w-1.6);
+    const total=inside.reduce((a,i)=>a+i.wFix,0);
+    const k=Math.min(1,room/total);
+    let x=c.cx-total*k/2;
+    inside.forEach(i=>{
+      placeItem(i, c.sf, x+i.wFix*k/2, { wIn:i.wFix*k, hIn:Math.max(1.2,i.hFix*Math.max(k,0.6)), lift:0, tall:false }, b);
+      x+=i.wFix*k;
+    });
   }
   /* What stands under a shelf riser: in the riser's own cell, below its
      top, and it goes where the riser goes. */
@@ -827,8 +922,10 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
     placeItem(occ, c.sf, c.cx, { wIn, hIn, lift:0, tall:occ.hFix>c.lift-0.7+0.05 });
   }
   function relayout(ghost=null){
+    bins.forEach(nameBin);
     surfaces.forEach(sf=>layoutSurface(sf, ghost));
     unders.forEach(u=>layoutUnder(u, ghost));
+    bins.forEach(layoutInside);
   }
 
   /* Each item's top and the side that faces the eye, so it reads as a solid
@@ -888,8 +985,8 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
   stage.addEventListener('pointerleave', ()=>{ if(!dragging) lookHome(); });
 
   /* ---------- dragging ---------- */
-  let dragging=null, press=null, target=null, lastX=0, tilt=0;
-  const handlers={ onDrop:null, canDrop:null, onSelect:null, onSurfaceTap:null, announce:null };
+  let dragging=null, press=null, target=null, lastX=0, tilt=0, fullBin=null;
+  const handlers={ onDrop:null, canDrop:null, onSelect:null, onSurfaceTap:null, announce:null, onBinFull:null };
   let selected=null;
 
   function surfaceAt(clientX, clientY, item){
@@ -902,6 +999,16 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
       const base=surfaceOf(u.index);
       if(handlers.canDrop&&base&&!handlers.canDrop(item, base)) break;
       if(!items.some(i=>i!==item&&i.sk===u.key)) return { index:u.index, key:u.key, slot:0, sf:base, under:u };
+    }
+    // Into a bin, over where it stood when the drag began, while it has room.
+    fullBin=null;
+    if(goesInBin(item)) for(const b of bins){
+      const q=b.box0||b.el.getBoundingClientRect();
+      if(clientX<q.left||clientX>q.right||clientY<q.top-8||clientY>q.bottom) continue;
+      const base=surfaceByKey(b.sk);
+      if(handlers.canDrop&&base&&!handlers.canDrop(item, base)) break;
+      if(!holds(b,item)){ fullBin=b; break; }
+      return { index:b.shelfIndex, key:`in:${b.id}`, slot:insideOf(b).filter(i=>i!==item).length, sf:base, into:b };
     }
     let bestSf=null, bestD=Infinity;
     surfaces.forEach(sf=>{
@@ -933,10 +1040,18 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
   const whereOf=item=>{
     const sf=surfaceOf(item.shelfIndex);
     const name=sf&&sf.row&&(sf.row.lv||sf.row.level)||'this level';
+    const b=boxOf(item.sk);
+    if(b) return `${name}, in ${b.name}`;
     return item.sk&&item.sk.startsWith('u:')?`${name}, under the riser`:/:r\d+$/.test(item.sk||'')?`${name}, added rack`:name;
   };
 
   function commit(item, key, slot){
+    const into=boxOf(key);
+    if(into){
+      item.sk=key; item.shelfIndex=into.shelfIndex; item.slot=slot;
+      relayout();
+      return;
+    }
     const sf=surfaceByKey(key), u=sf?null:underOf(key);
     if(!sf&&!u) return;
     const others=items.filter(i=>i!==item&&i.sk===key).sort((a,b)=>a.slot-b.slot);
@@ -956,7 +1071,7 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
   function onDown(e){
     if(picking){
       const sf=surfaceUnder(e.clientX, e.clientY);
-      if(sf){ e.preventDefault(); skipClick=true; const keep=picking(sf)===false; if(!keep) picking=null; }
+      if(sf){ e.preventDefault(); skipClick=true; const fn=picking; picking=null; host.classList.remove('wv-picking'); if(fn(sf)===false){ picking=fn; host.classList.add('wv-picking'); } }
       return;
     }
     const el=e.target.closest('.wv-item');
@@ -976,6 +1091,7 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
       item.el.classList.add('wv-lifted');
       host.classList.add('wv-dragging');
       lastX=e.clientX;
+      bins.forEach(b=>{ b.box0=b===item?null:b.el.getBoundingClientRect(); });
       if(selected&&selected!==item) select(null,false);
     }
     e.preventDefault();
@@ -993,7 +1109,8 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
       highlight=next.key;
       paint();
       // Going under a riser, the shelf keeps the gap the item left, so nothing shifts.
-      relayout(next.under?{ key:press.from.key, slot:press.from.slot, w:item.wFix }:{ key:next.key, slot:next.slot, w:item.wFix });
+      bins.forEach(b=>b.el.classList.toggle('wv-into', next.into===b));
+      relayout(next.under||next.into?{ key:press.from.key, slot:press.from.slot, w:item.wFix }:{ key:next.key, slot:next.slot, w:item.wFix });
     }
   }
   function onUp(e){
@@ -1007,13 +1124,17 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
     host.classList.remove('wv-dragging');
     item.el.style.transform='';
     highlight=null;
+    bins.forEach(b=>{ b.box0=null; b.el.classList.remove('wv-into'); });
     const to=target; target=null;
     if(to) commit(item, to.key, to.slot); else relayout();
     paint();
     lookHome();
     if(!reduce){ item.el.classList.remove('wv-settle'); void item.el.offsetWidth; item.el.classList.add('wv-settle'); }
     if(to&&handlers.onDrop) handlers.onDrop(item, to.sf);
-    if(handlers.announce) handlers.announce(`${item.name} on ${whereOf(item)}, position ${item.slot+1}.`);
+    if(handlers.announce) handlers.announce(fullBin&&!(to&&to.into)?`${fullBin.name} is full, so ${item.name} is on ${whereOf(item)}.`
+      :`${item.name} on ${whereOf(item)}, position ${item.slot+1}.`);
+    if(fullBin&&!(to&&to.into)&&handlers.onBinFull) handlers.onBinFull(fullBin);
+    fullBin=null;
   }
   function onCancel(e){
     if(!press||e.pointerId!==press.id) return;
@@ -1022,6 +1143,7 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
     press=null;
     if(!dragging) return;
     dragging=null; target=null; highlight=null;
+    bins.forEach(b=>{ b.box0=null; b.el.classList.remove('wv-into'); });
     item.el.classList.remove('wv-lifted'); host.classList.remove('wv-dragging');
     item.el.style.transform='';
     if(from) commit(item, from.key, from.slot); else relayout();
@@ -1089,13 +1211,65 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
     kind:'wall', host, items, organizers, surfaces, shelves:surfaces,
     unplacedOrganizerQty:unplaced, mountedElsewhere,
     placements(){
-      return items.map(i=>{
+      return items.filter(i=>!i.container).map(i=>{
         const p={ itemId:i.id, shelfIndex:i.shelfIndex, slot:i.slot };
         const m=/:r(\d+)$/.exec(i.sk);
-        if(i.sk.startsWith('u:')) p.spot=`under:${i.sk.slice(2)}`;
+        if(boxOf(i.sk)) p.spot=i.sk;
+        else if(i.sk.startsWith('u:')) p.spot=`under:${i.sk.slice(2)}`;
         else if(m) p.spot=`rack:${m[1]}`;
         return p;
       });
+    },
+    /* The bins, as they are saved beside the placements. */
+    containers(){ return bins.map(b=>({ id:b.id, label:b.label, shelfIndex:b.shelfIndex, slot:b.slot })); },
+    bin:{
+      add(surface){
+        const sf=surface&&surface.rack==null?surface:surfaceOf(surface?surface.index:0);
+        if(!sf) return null;
+        const b=binItem({ id:`bin~${binSeq+1}`, label:'', shelfIndex:sf.index, slot:items.filter(i=>i.sk===sf.key).length });
+        b.userData=b; b.itemId=b.id;
+        mountEl(b);
+        relayout();
+        if(!reduce){ b.el.classList.add('wv-settle','wv-added'); setTimeout(()=>b.el&&b.el.classList.remove('wv-settle','wv-added'), 1600); }
+        return b;
+      },
+      /* The bin goes; what was in it stays on the shelf where the bin stood. */
+      remove(id){
+        const b=bins.find(q=>q.id===id);
+        if(!b) return false;
+        insideOf(b).forEach((i,k)=>{ i.sk=b.sk; i.slot=b.slot+0.01*(k+1); });
+        if(selected===b) select(null,false);
+        bins.splice(bins.indexOf(b),1); items.splice(items.indexOf(b),1);
+        b.el.remove(); els.delete(b);
+        relayout();
+        return true;
+      },
+      put(itemId, id){
+        const b=bins.find(q=>q.id===id), item=items.find(i=>i.id===itemId);
+        if(!b||!item||!holds(b,item)) return false;
+        commit(item, `in:${b.id}`, insideOf(b).length+1);
+        return true;
+      },
+      take(itemId){
+        const item=items.find(i=>i.id===itemId), b=item&&boxOf(item.sk);
+        if(!b) return false;
+        commit(item, b.sk, b.slot+1);
+        return true;
+      },
+      label(id, text){
+        const b=bins.find(q=>q.id===id);
+        if(!b) return false;
+        b.label=String(text||'').trim().slice(0,24);
+        relayout();
+        return true;
+      },
+      info(id){
+        const b=bins.find(q=>q.id===id);
+        if(!b) return null;
+        return { id:b.id, label:b.label, name:b.name, suggestions:suggestionsFor(b),
+          inside:insideOf(b).map(i=>({ id:i.id, name:i.name })),
+          nearby:items.filter(i=>i.sk===b.sk&&goesInBin(i)).sort((a,c)=>a.slot-c.slot).map(i=>({ id:i.id, name:i.name, fits:holds(b,i) })) };
+      },
     },
     setSize,
     requestRender(){},
@@ -1113,7 +1287,7 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
       cancelAnimationFrame(raf);
       stage.removeEventListener('pointermove', onHover);
       host.innerHTML='';
-      host.classList.remove('wv','wv-dragging','wv-compact');
+      host.classList.remove('wv','wv-dragging','wv-compact','wv-picking');
     },
   };
   /* A product just added from the inventory drops onto its item and glows
@@ -1133,7 +1307,7 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
    onDrop, onSelect, onSurfaceTap, announce), and the same handle back. */
 export function attachWallDrag(view, opts={}){
   view._attach(opts);
-  const detach=()=>{ view._attach({ onDrop:null, canDrop:null, onSelect:null, onSurfaceTap:null, announce:null }); };
+  const detach=()=>{ view._attach({ onDrop:null, canDrop:null, onSelect:null, onSurfaceTap:null, announce:null, onBinFull:null }); };
   detach.moveSelected=(dShelf,dSlot)=>view._moveSelected(dShelf,dSlot);
   detach.clearSelection=()=>view._select(null,false);
   detach.selected=()=>view._selected();
