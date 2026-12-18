@@ -42,7 +42,8 @@ const SVGNS='http://www.w3.org/2000/svg';
    ITEM_PALETTE), so a thing is the same colour in both. */
 const PALETTE=['#c98f6b','#dcb56c','#8fb393','#86a6c4','#b29bc4','#d29a9a'];
 const ACCENT={ eye:'#3a7350', 'kid-safe':'#7db894', 'keep-high':'#c9973d' };
-const FOCAL=96;            // inches from eye to front plane, for the depth
+const FOCAL=64;            // inches from eye to front plane, for the depth
+const ITEM_D=5;            // how deep an item reads, in inches, for its side and top faces
 const ITEM_Z=2.2;          // how far back from the shelf's front edge things stand
 const LIFT_PX=4;           // how far past a tap a press must travel to be a drag
 
@@ -229,10 +230,12 @@ function itemSvg(item, wPx, hPx, liftPx, uid){
   const uw=(wPx-gap*(units-1))/units;
   const body=hPx-liftPx;
   let shapes='';
+  item.units=[];
   for(let k=0;k<units;k++){
     // A little variety in height, so a row of three reads as three things.
     const uh=body*(units>1?[1,0.88,0.95][k]:1);
     shapes+=unitShape(item.kind, k*(uw+gap), uw, body-uh, uh, item.color, uid, k);
+    item.units.push({ x:k*(uw+gap), w:uw, top:body-uh, h:uh });
   }
   const org=item.organizer&&item.organizer.type;
   const fs=clamp(Math.min(hPx*0.2,wPx/6.4),7.5,11);
@@ -242,7 +245,9 @@ function itemSvg(item, wPx, hPx, liftPx, uid){
   const ly=Math.max(1,body*0.55-fs*0.65);
   return `<svg class="wv-item-svg" viewBox="0 0 ${wPx} ${hPx}" width="${wPx}" height="${hPx}" aria-hidden="true">`
     +`<defs><linearGradient id="${uid}-g" x1="0" x2="1"><stop offset="0" stop-color="${shade(item.color,0.86)}"/><stop offset=".42" stop-color="${shade(item.color,1.1)}"/><stop offset="1" stop-color="${shade(item.color,0.78)}"/></linearGradient></defs>`
+    +`<ellipse cx="${wPx/2}" cy="${hPx-0.5}" rx="${wPx*0.56}" ry="${Math.max(1.5,hPx*0.035)}" fill="rgba(45,35,15,.22)"/>`
     +(org?organizerLayer(org,wPx,hPx,liftPx,false):'')
+    +`<g class="wv-depth"></g>`
     +shapes
     +(org?organizerLayer(org,wPx,hPx,liftPx,true):'')
     +`<g class="wv-tag"><rect x="${(wPx-lw)/2}" y="${ly}" width="${lw}" height="${fs*1.35}" rx="2.5" fill="#fffdf7" stroke="rgba(40,40,30,.18)"/>`
@@ -368,6 +373,9 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
         <linearGradient id="wv-sideL" x1="0" x2="1"><stop offset="0" stop-color="#f2ece0"/><stop offset="1" stop-color="#e3dac9"/></linearGradient>
         <linearGradient id="wv-sideR" x1="1" x2="0"><stop offset="0" stop-color="#e6ddcc"/><stop offset="1" stop-color="#d9cfbc"/></linearGradient>
         <linearGradient id="wv-board" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8d6b4"/><stop offset="1" stop-color="#d4bd95"/></linearGradient>
+        <linearGradient id="wv-shadow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(70,52,25,.26)"/><stop offset="1" stop-color="rgba(70,52,25,0)"/></linearGradient>
+        <linearGradient id="wv-aoL" x1="0" x2="1"><stop offset="0" stop-color="rgba(70,52,25,.16)"/><stop offset="1" stop-color="rgba(70,52,25,0)"/></linearGradient>
+        <linearGradient id="wv-aoR" x1="1" x2="0"><stop offset="0" stop-color="rgba(70,52,25,.16)"/><stop offset="1" stop-color="rgba(70,52,25,0)"/></linearGradient>
         <radialGradient id="wv-floor" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="rgba(60,50,30,.22)"/><stop offset="1" stop-color="rgba(60,50,30,0)"/></radialGradient>
         <pattern id="wv-weave" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="3" height="6" fill="rgba(255,240,210,.22)"/></pattern>
       </defs>
@@ -398,7 +406,10 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
       +`<polygon fill="url(#wv-sideL)" points="${pts([f(ix0,iy1),b(ix0,iy1),b(ix0,iy0),f(ix0,iy0)])}"/>`
       +`<polygon fill="url(#wv-sideR)" points="${pts([f(ix1,iy1),b(ix1,iy1),b(ix1,iy0),f(ix1,iy0)])}"/>`
       +`<polygon fill="#e2d9c7" points="${pts([f(ix0,iy1),f(ix1,iy1),b(ix1,iy1),b(ix0,iy1)])}"/>`
-      +`<polygon fill="#d8ceba" points="${pts([f(ix0,iy0),f(ix1,iy0),b(ix1,iy0),b(ix0,iy0)])}"/>`;
+      +`<polygon fill="#d8ceba" points="${pts([f(ix0,iy0),f(ix1,iy0),b(ix1,iy0),b(ix0,iy0)])}"/>`
+      +`<polygon fill="url(#wv-aoL)" points="${pts([b(ix0,iy1),b(ix0+2.5,iy1),b(ix0+2.5,iy0),b(ix0,iy0)])}"/>`
+      +`<polygon fill="url(#wv-aoR)" points="${pts([b(ix1-2.5,iy1),b(ix1,iy1),b(ix1,iy0),b(ix1-2.5,iy0)])}"/>`
+      +`<polygon fill="url(#wv-shadow)" points="${pts([b(ix0,iy1),b(ix1,iy1),b(ix1,iy1-4),b(ix0,iy1-4)])}"/>`;
     surfaces.forEach(sf=>{
       const hl=highlight===sf.index;
       if(sf.kind==='door'){
@@ -411,8 +422,10 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
       if(hl) out+=`<polygon class="wv-target" points="${pts([f(ix0,y+Math.min(sf.gap,H)-T),f(ix1,y+Math.min(sf.gap,H)-T),f(ix1,y),f(ix0,y)])}"/>`;
       if(!sf.board) return;
       // The board's top, going back to the wall, then its front edge.
-      out+=`<polygon fill="url(#wv-board)" points="${pts([f(ix0,y),f(ix1,y),b(ix1,y),b(ix0,y)])}"/>`
-        +`<rect class="wv-lip" x="${X(ix0)}" y="${Y(y)}" width="${(ix1-ix0)*s}" height="${Math.max(4,T*s)}"/>`;
+      out+=`<polygon fill="url(#wv-shadow)" points="${pts([b(ix0,y),b(ix1,y),b(ix1,y-Math.min(3.5,y-iy0)),b(ix0,y-Math.min(3.5,y-iy0))])}"/>`
+        +`<polygon fill="url(#wv-board)" points="${pts([f(ix0,y),f(ix1,y),b(ix1,y),b(ix0,y)])}"/>`
+        +`<rect class="wv-lip" x="${X(ix0)}" y="${Y(y)}" width="${(ix1-ix0)*s}" height="${Math.max(4,T*s)}"/>`
+        +`<rect x="${X(ix0)}" y="${Y(y)}" width="${(ix1-ix0)*s}" height="1" fill="#fff6e4" opacity=".8"/>`;
       const flag=sf.row&&(sf.row.eye?'eye':sf.row.safety&&sf.row.safety.flag);
       if(flag&&ACCENT[flag]) out+=`<rect x="${X(ix0)}" y="${Y(y)+Math.max(4,T*s)-2}" width="${(ix1-ix0)*s}" height="2" fill="${ACCENT[flag]}"/>`;
       out+=`<rect x="${X(ix0)}" y="${Y(y)+Math.max(4,T*s)}" width="${(ix1-ix0)*s}" height="${Math.max(3,s*0.5)}" fill="rgba(60,45,20,.10)"/>`;
@@ -488,11 +501,39 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
     el.style.left=Math.round(X(cx)-wPx/2)+'px';
     el.style.top=Math.round(by-hPx)+'px';
     el.style.zIndex=sf.kind==='door'?'3':'2';
+    item.base=sf.kind==='door'?null:{ cx, y:sf.y, h:hIn };
+    paintDepth(item);
     const where=sf.row&&(sf.row.lv||sf.row.level)||'';
     const count=items.filter(i=>i.shelfIndex===sf.index).length;
     el.setAttribute('aria-label', `${item.name}, ${where}, ${item.slot+1} of ${count}`+(item.organizer?`, in a ${String(item.organizer.type).replace('-',' ')}`:''));
   }
   function relayout(ghost=null){ surfaces.forEach(sf=>layoutSurface(sf, ghost)); }
+
+  /* Each item's top and the side that faces the eye, so it reads as a solid
+     thing on the shelf rather than a cut-out. Cans and bottles are round and
+     keep their own shading. Repainted as the eye moves. */
+  const ROUND=new Set(['can','bottle']);
+  function paintDepth(item){
+    const el=item.el, g=el&&el.querySelector('.wv-depth');
+    if(!g) return;
+    if(!item.units||!item.base){ g.innerHTML=''; g.dataset.k=''; return; }
+    const { cx, y, h }=item.base;
+    const q=v=>Math.round(v*2)/2;
+    const off=yy=>{ const [x0,y0]=project(cx, yy, ITEM_Z), [x1,y1]=project(cx, yy, ITEM_Z+ITEM_D); return [q(x1-x0), q(y1-y0)]; };
+    const [dx,dy]=off(y+h), [, dyB]=off(y);
+    const key=`${dx},${dy},${dyB}`;
+    if(g.dataset.k===key) return;
+    g.dataset.k=key;
+    if(ROUND.has(item.kind)){ g.innerHTML=''; return; }
+    const top=shade(item.color,1.16), side=shade(item.color,0.66);
+    g.innerHTML=item.units.map(u=>{
+      const a=u.x, b=u.x+u.w, t=u.top, bt=u.top+u.h;
+      const sx=dx>0?b:a;
+      return (dy<0?`<polygon fill="${top}" points="${a},${t} ${b},${t} ${b+dx},${t+dy} ${a+dx},${t+dy}"/>`:'')
+        +(Math.abs(dx)>0.4?`<polygon fill="${side}" points="${sx},${t} ${sx+dx},${t+dy} ${sx+dx},${bt+dyB} ${sx},${bt}"/>`:'');
+    }).join('');
+  }
+  function paintAllDepth(){ items.forEach(paintDepth); }
 
   function setSize(){
     measure();
@@ -508,6 +549,7 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
     const dx=aim.x-eye.x, dy=aim.y-eye.y;
     eye.x+=dx*0.16; eye.y+=dy*0.16;
     paint();
+    paintAllDepth();
     if(Math.abs(dx)>0.02||Math.abs(dy)>0.02) raf=requestAnimationFrame(tick);
   }
   function lookAt(clientX, clientY){
