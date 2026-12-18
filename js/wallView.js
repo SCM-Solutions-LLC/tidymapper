@@ -332,7 +332,7 @@ const KIND_WORD={ produce:'Produce', bottle:'Bottles', can:'Cans', dish:'Dishes'
 
 /* ---------- the view ---------- */
 
-export function buildWallView({ geometry, map, placements=[], containers:savedBins=[], host, layout, organizerPlan={}, readOnly=false, flashNeedKey='' }){
+export function buildWallView({ geometry, map, placements=[], containers:savedBins=[], extras:savedOwn=[], host, layout, organizerPlan={}, readOnly=false, flashNeedKey='' }){
   const W=Math.max(8, Number(geometry.width)||30);
   const H=Math.max(10, Number(geometry.height)||60);
   const D=Math.max(4, Number(geometry.depth)||14);
@@ -501,6 +501,31 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
   });
   const unders=items.filter(i=>i.riserKind==='shelf').map(host=>({ key:`u:${host.id}`, kind:'under', host, index:host.shelfIndex, active:false, x0:0, x1:0, y:0, gap:0 }));
   const underOf=k=>unders.find(u=>u.key===k)||null;
+  /* ---------- things someone added ----------
+
+     From the library or typed in (js/itemLibrary.js): not a line of the plan,
+     so each is sized on its own here, after the plan's things have taken
+     their sizes from the shelves the plan put them on, and is one thing. */
+  let ownSeq=0;
+  function ownItem(def, at){
+    const sf=surfaceOf(at?at.shelfIndex:def.shelfIndex)||surfaces.find(q=>q.rack==null)||surfaces[0];
+    ownSeq=Math.max(ownSeq, Number((/^own~(\d+)$/.exec(String(def.id))||[])[1])||0);
+    const kind=semanticItemKind(def.name, sf.kind==='drawer'?'drawer':'shelf');
+    const size=def.size==='s'||def.size==='l'?def.size:'m';
+    const hIn=semanticItemHeight(kind, size), nat=naturalItemWidth(kind, size);
+    const item={ id:String(def.id), own:true, kind, name:String(def.name), size, flags:[], hIn, color:PALETTE[(colorI++)%PALETTE.length],
+      row:sf.row||{ shelfIndex:sf.index }, count:1, organizer:null, riserKind:'', lift:0, nat, wFix:Math.min(nat, sf.length),
+      hFix:Math.max(1.6,Math.min(hIn, roomOf(sf))),
+      shelfIndex:sf.index, slot:at?Number(at.slot)||0:1e3, spot:at&&typeof at.spot==='string'?at.spot:'' };
+    items.push(item);
+    return item;
+  }
+  (Array.isArray(savedOwn)?savedOwn:[]).forEach(d=>{
+    if(!d||!d.id||!d.name||items.some(i=>i.id===String(d.id))) return;
+    const placed=placements.find(q=>q.itemId===String(d.id));
+    ownItem(d, placed&&surfaceOf(placed.shelfIndex)?placed:null);
+  });
+
   /* ---------- bins ----------
 
      A bin stands on a shelf like any other thing and is moved like one.
@@ -1219,6 +1244,30 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
         else if(m) p.spot=`rack:${m[1]}`;
         return p;
       });
+    },
+    /* The things someone added, as they are saved beside the placements. */
+    extras(){ return items.filter(i=>i.own).map(i=>({ id:i.id, name:i.name, size:i.size })); },
+    own:{
+      add(def, surface){
+        const sf=surface&&surface.rack==null?surface:surfaceOf(surface?surface.index:0);
+        const name=String(def&&def.name||'').trim();
+        if(!sf||!name) return null;
+        const item=ownItem({ id:`own~${ownSeq+1}`, name, size:def.size, shelfIndex:sf.index }, null);
+        item.sk=sf.key; item.userData=item; item.itemId=item.id;
+        mountEl(item);
+        relayout();
+        if(!reduce){ item.el.classList.add('wv-settle','wv-added'); setTimeout(()=>item.el&&item.el.classList.remove('wv-settle','wv-added'), 1600); }
+        return item;
+      },
+      remove(id){
+        const item=items.find(i=>i.id===id&&i.own);
+        if(!item) return false;
+        if(selected===item) select(null,false);
+        items.splice(items.indexOf(item),1);
+        item.el.remove(); els.delete(item);
+        relayout();
+        return true;
+      },
     },
     /* The bins, as they are saved beside the placements. */
     containers(){ return bins.map(b=>({ id:b.id, label:b.label, shelfIndex:b.shelfIndex, slot:b.slot })); },

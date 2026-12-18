@@ -24,6 +24,7 @@ import {
   boardYsFromFracs,gapsAboveFor,doorRowsOf,shelfRowsOf,cabinetShelfGeometry,shelfMapForBoards,boardRowIds,BOARD_UNIT_TYPES,hangsDoorRows,plainBoardClearance,arrangementGeometryFor,ARRANGEMENT_VERSION,
 } from '../three/roomBoards.js';
 import { buildWallView, attachWallDrag, wallViewFits } from '../wallView.js';
+import { libraryFor, cleanItemName } from '../itemLibrary.js';
 
 /* 3D screen wrapper. three.js (~680KB) loads only when this opens. */
 
@@ -230,6 +231,8 @@ function showMoveBar(item, where){
   const show=!!item&&!state.shareView;
   bar.classList.toggle('hide',!show);
   if(!show) return;
+  const remove=bar.querySelector('[data-move="remove"]');
+  if(remove) remove.classList.toggle('hide', !item.userData.own);
   const editable=shelfEditAllowed(currentLayout());
   name.innerHTML=`${escapeHtml(item.userData.name||'Item')}`+(editable
     ?`<button type="button" class="v3d-move-shelf" aria-label="Edit ${escapeHtml(where||'this level')}">${escapeHtml(where||'')}</button>`
@@ -246,12 +249,79 @@ function showMoveBar(item, where){
    saved in the arrangement beside the placements (`containers`), and the
    things in one carry `spot:'in:<bin id>'`. The 3D view does not draw bins:
    there, what is in one stands on the bin's shelf. */
+let wallOwn=null;           // the things added by name in the wall view last on screen, kept the same way
 let wallBins=null;          // the bins of the wall view last on screen, kept past a rebuild or the 3D view
 let openBin=null;
 function binsCarried(){
   return wallBins||((state.arrangement&&state.arrangement.containers)||[]);
 }
-function keepBins(){ if(view&&view.kind==='wall'&&view.containers) wallBins=view.containers(); }
+function keepBins(){
+  if(!view||view.kind!=='wall') return;
+  if(view.containers) wallBins=view.containers();
+  if(view.extras) wallOwn=view.extras();
+}
+function ownCarried(){
+  return wallOwn||((state.arrangement&&state.arrangement.extras)||[]);
+}
+
+/* ---------- adding an item by name ----------
+
+   Saawan, 12-18: things come from the photo scan, from a ready-made library,
+   or typed in. The scan's are the plan's own. This is the other two: a name
+   picked or typed, then a tap on the shelf it goes on. It is saved in the
+   arrangement (`extras`), is moved, binned and saved like any other thing,
+   and can be removed from its move bar. It does not change the plan or the
+   shopping list. */
+let ownReturnFocus=null;
+function closeOwn(){
+  const modal=document.getElementById('v3d-own');
+  if(modal) modal.classList.add('hide');
+  if(ownReturnFocus&&ownReturnFocus.focus) ownReturnFocus.focus();
+  ownReturnFocus=null;
+}
+function openOwn(){
+  const modal=document.getElementById('v3d-own');
+  const list=document.getElementById('v3d-own-list');
+  if(!modal||!list) return;
+  ownReturnFocus=document.activeElement;
+  list.innerHTML=libraryFor(state.space).map(g=>`<h3 class="v3d-inv-h">${escapeHtml(g.label)}</h3><div class="v3d-own-chips">`
+    +g.items.map(n=>`<button type="button" class="v3d-bin-chip" data-own-name="${escapeHtml(n)}">${escapeHtml(n)}</button>`).join('')+'</div>').join('');
+  modal.classList.remove('hide');
+  const input=document.getElementById('v3d-own-name');
+  if(input){ input.value=''; if(!noHover()) input.focus(); }
+}
+function placeOwn(raw){
+  const name=cleanItemName(raw);
+  if(!name||!view||!view.own||!detach||!detach.pickSurface) return;
+  closeOwn();
+  if(detach.clearSelection) detach.clearSelection();
+  showPlaceBar(`${noHover()?'Tap':'Click'} the shelf for “${name}”.`);
+  announce3d(`Choose where ${name} goes: tap a shelf in the drawing.`);
+  detach.pickSurface(surface=>{
+    showPlaceBar('');
+    const item=view.own.add({ name }, surface);
+    if(!item) return;
+    markDirty();
+    view._select(item);
+  });
+}
+function initOwn(){
+  const btn=document.getElementById('v3d-own-btn');
+  if(!btn) return;
+  btn.classList.toggle('hide', mode!=='wall'||!!state.shareView||!view||!view.own);
+  const modal=document.getElementById('v3d-own');
+  if(!modal||btn.dataset.wired) return;
+  btn.dataset.wired='1';
+  btn.addEventListener('click', openOwn);
+  modal.addEventListener('click',e=>{
+    if(e.target===modal||e.target.closest('.modal-x')){ closeOwn(); return; }
+    const chip=e.target.closest('[data-own-name]');
+    if(chip) placeOwn(chip.dataset.ownName);
+  });
+  modal.addEventListener('keydown',e=>{ if(e.key==='Escape') closeOwn(); });
+  const form=document.getElementById('v3d-own-form');
+  if(form) form.addEventListener('submit',e=>{ e.preventDefault(); placeOwn(document.getElementById('v3d-own-name').value); });
+}
 function showBinPanel(id){
   const panel=document.getElementById('v3d-bin');
   if(!panel) return;
@@ -317,6 +387,11 @@ function initMoveBar(){
     if(!btn||!detach) return;
     const move=btn.dataset.move;
     if(move==='done'){ detach.clearSelection&&detach.clearSelection(); return; }
+    if(move==='remove'){
+      const item=detach.selected&&detach.selected();
+      if(item&&item.userData.own&&view&&view.own&&view.own.remove(item.userData.id)){ markDirty(); announce3d(`${item.userData.name} removed.`); }
+      return;
+    }
     if(steps[move]&&detach.moveSelected) detach.moveSelected(...steps[move]);
   });
 }
@@ -551,7 +626,7 @@ function buildView({ geometry, map, resolved, placements }){
   const kids=state.household.kids.present==='yes';
   if(wall){
     if(canvas) delete canvas.dataset.layout;
-    view=buildWallView({ geometry, map, placements, containers:binsCarried(), host:wallHost, layout:resolved, organizerPlan:organizerPlan(), readOnly:!!state.shareView, flashNeedKey });
+    view=buildWallView({ geometry, map, placements, containers:binsCarried(), extras:ownCarried(), host:wallHost, layout:resolved, organizerPlan:organizerPlan(), readOnly:!!state.shareView, flashNeedKey });
     flashNeedKey='';
     wallHost.dataset.layout=resolved.type;
     detach=attachWallDrag(view, dragOptions(kids));
@@ -673,6 +748,7 @@ function rebuildScene(){
   populateAddOrganizer();
   initInventory();
   initBins();
+  initOwn();
   initDimSliders(geometry, resolved);
   initShelfBar();
   // A rebuild the bar did not ask for (a chip, a slider) may have renumbered
@@ -691,7 +767,7 @@ function rebuildScene(){
 let openTicket=0;
 export async function openViewer3d(opts={}){
   const asked=opts&&typeof opts==='object'?opts:{};
-  if(!asked.resume){ wallSpots=new Map(); wallUnits=[]; wallBins=null; }
+  if(!asked.resume){ wallSpots=new Map(); wallUnits=[]; wallBins=null; wallOwn=null; }
   go('viewer3d');
   /* A share-link visitor can look but not write. The report already hides its
      owner-only controls this way; the viewer had no equivalent, so Save
@@ -756,6 +832,7 @@ export async function openViewer3d(opts={}){
     populateAddOrganizer();
     initInventory();
     initBins();
+    initOwn();
     initLayoutChips(resolved);
     initDimSliders(geometry, resolved);
     initStructureControls(geometry,resolved);
@@ -894,7 +971,7 @@ export function saveArrangement(){
   if(state.shareView){ toast('This is a shared plan. Start your own to save changes.'); return; }
   const {geometry}=currentSceneInput();
   state.arrangement={
-    version:ARRANGEMENT_VERSION,geometry,placements:placementsWithSpots(),containers:binsCarried(),
+    version:ARRANGEMENT_VERSION,geometry,placements:placementsWithSpots(),containers:binsCarried(),extras:ownCarried(),
     layoutOverride,lSide:lSideChoice,shelfPlacement,
   };
   if(getSession()) updateSpacePatch({ arrangement: state.arrangement });
@@ -907,7 +984,7 @@ export function saveArrangement(){
 
 export function resetArrangement(){
   state.arrangement=null;
-  wallBins=null;
+  wallBins=null; wallOwn=null;
   layoutOverride=null;
   setLiveLayoutOverride(null);
   dimsPreview=null;

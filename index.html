@@ -957,6 +957,9 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
                on the shelf the pick is for. Hidden with the add control, for
                "use what I have" and for a share link. -->
           <button type="button" class="v3d-labels-btn hide" id="v3d-inv-btn" data-owner-only>Add a product</button>
+          <!-- A thing of the owner's own, from a ready-made list or typed in
+               (wall view only). -->
+          <button type="button" class="v3d-labels-btn hide" id="v3d-own-btn" data-owner-only>Add an item</button>
           <!-- A bin to put several small things in (wall view only). -->
           <button type="button" class="v3d-labels-btn hide" id="v3d-bin-btn" data-owner-only>Add a bin</button>
           <button type="button" class="v3d-labels-btn v3d-mode-btn hide" id="v3d-mode-btn" data-mode="3d">See it in 3D</button>
@@ -984,6 +987,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
         <div class="v3d-move hide" id="v3d-move" role="group" aria-label="Move the chosen item">
           <p class="v3d-move-name" id="v3d-move-name"></p>
           <div class="v3d-move-btns">
+            <button type="button" class="v3d-move-btn v3d-shelf-word hide" data-move="remove" aria-label="Remove this item">Remove</button>
             <button type="button" class="v3d-move-btn" data-move="up" aria-label="Up a shelf">&#9650;</button>
             <button type="button" class="v3d-move-btn" data-move="down" aria-label="Down a shelf">&#9660;</button>
             <button type="button" class="v3d-move-btn" data-move="left" aria-label="Left along the shelf">&#9664;</button>
@@ -1153,6 +1157,21 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
 </section>
 
 <!-- The 3D view's inventory tray (js/screens/viewer3d.js openInventory). -->
+<div class="modal-backdrop hide" id="v3d-own">
+  <div class="modal v3d-inv-modal" role="dialog" aria-modal="true" aria-labelledby="v3d-own-title">
+    <button class="modal-x" type="button" aria-label="Close the item list">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6l-12 12M6 6l12 12"/></svg>
+    </button>
+    <h2 class="v3d-inv-title" id="v3d-own-title">Add an item</h2>
+    <p class="small muted" style="margin:4px 0 0">Type your own or pick one, then tap the shelf it goes on. Sizes are rough.</p>
+    <form class="v3d-own-form" id="v3d-own-form">
+      <label class="sr-only" for="v3d-own-name">Name of the item</label>
+      <input type="text" id="v3d-own-name" maxlength="28" autocomplete="off" placeholder="Type your own">
+      <button type="submit" class="btn btn-primary">Add</button>
+    </form>
+    <div class="v3d-inv-list" id="v3d-own-list"></div>
+  </div>
+</div>
 <div class="modal-backdrop hide" id="v3d-inv">
   <div class="modal v3d-inv-modal" role="dialog" aria-modal="true" aria-labelledby="v3d-inv-title">
     <button class="modal-x" type="button" aria-label="Close the product list">
