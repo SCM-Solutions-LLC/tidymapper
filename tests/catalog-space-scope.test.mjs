@@ -91,3 +91,22 @@ test('the fallback search in a fridge asks for fridge things, and date labels', 
   assert.match(query('basket'), /storage basket bin/);
   state.space = 'pantry';
 });
+
+/* The mop and broom holder was the only hook rack in stock, so a closet or
+   linen-closet "hang it on a hook" need was handed a wall mount for mops
+   (known since 2026-12-08). An over-door hook rail is in the catalog now, but
+   the mop holder is cheaper and would still win on price, so it is scoped to
+   the spaces a broom lives in. */
+test('a closet or linen hook need gets a hook rail, not the mop holder', () => {
+  state.dims = null;
+  const hooks = { type: 'hook-rack', maxDims: null };
+  for (const space of ['closet', 'linen']) {
+    const offered = rankProducts(catalog.products, hooks, space).map((r) => r.product.id);
+    assert.ok(!offered.includes('home-it-mop-broom-holder-5-slot'), `${space} plan offered the mop holder: ${offered}`);
+    assert.equal(offered[0], 'brightroom-over-door-6-hook-rail-gray', `${space} plan's first hook rack is ${offered[0]}`);
+  }
+  for (const space of ['pantry', 'garage']) {
+    const offered = rankProducts(catalog.products, hooks, space).map((r) => r.product.id);
+    assert.ok(offered.includes('home-it-mop-broom-holder-5-slot'), `${space} plan lost the mop holder: ${offered}`);
+  }
+});

@@ -122,9 +122,13 @@ Using the user's answers (the <user_context> block at the end describes them; th
 - In a multi-wall space set "wall" and "tier" on every map row, and mark "eye" on one row per wall, the row at eye height on that wall.
 - A fridge, a dresser or a drawer bank is one unit even when it has two doors: leave "wall" and "tier" null on every row and name its parts in layout.sections instead (for a fridge: the shelves, the drawers, the doors, the freezer).
 - In a fridge, when raw meat or fish is in their contents or in the photos, it goes on the lowest level in a sealed tray or a drawer of their own, and never shares a shelf or drawer with ready-to-eat food (deli meat, cheese, leftovers, produce eaten raw). When there is none, say nothing about raw meat or fish anywhere in the plan. Keep produce in the crisper drawers, which hold humidity; to make it visible, move only the few items that spoil first to a clear bin at eye level.
-- In a fridge, frozen food (ice cream, frozen meals, ice pops, anything sold frozen) goes on a freezer row, never on a fresh-food shelf, door bin or crisper. If the plan has no freezer row, leave it off the map.
-- In a fridge, a built-in bottle or wine rack (often a fold-down wire rack under a shelf) is a place to plan: name it in that shelf's row and put wine or tall bottles there.
-- Place each thing once. The same item on two rows under two names ("Mateo's salsa" on one door bin, "Salsa jar" on the other) reads as two jars the owner does not have.
+- In a fridge, frozen food (ice cream, frozen meals, ice pops, anything sold frozen) goes on a freezer row, never on a fresh-food shelf, door bin or crisper. If the plan has no freezer row, leave it off the map. Frozen food seen in the photos is placed on the freezer row, not left in spotted.
+- In a fridge, a built-in bottle or wine rack (often a fold-down wire rack under a shelf) is a place to plan: name it in that shelf's row and put wine or tall bottles there. Never list a built-in part of the appliance (a wine rack, door bins, crisper drawers, an egg tray) in spotted.
+- In a fridge, when the context says how many door bins the doors hold, give each bin its own row while the row limit allows, and merge two neighbouring bins of the same door into one row only when it does not. Name the door in each row's level ("Left door: top bin") and put each door's rows in a layout section of its own.
+- In a fridge, eggs stay in their carton on a main shelf, never in a crisper drawer, a door bin or the freezer.
+- Items are what is stored. A bin, tray, basket or other organizer is never an item; say in the zone or a step what it holds.
+- Place each thing once. In a fridge that holds even when there are several of it: keep them together on one row. The same item on two rows, under one name or two ("Mateo's salsa" on one door bin, "Salsa jar" on the other) reads as two jars the owner does not have.
+- Name items as the photo read or the person's answers name them ("Strawberry jam", "Peanut butter"). Never invent a group label for things nobody named, like "Bread spreads" or "Misc condiments".
 - Map rows, steps and safety notes must agree: a row never lists an item a step moves off that row, and a row described as only for sturdy or kid-safe items never lists glass jars.
 
 Layout classification rules:

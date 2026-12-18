@@ -461,7 +461,7 @@ export function buildAnalysisContext(){
     /* The quick photo read (js/photoScan.js): the things it named with the
        shelf each sits on now, and the organizers the user confirmed they
        already have. Both are description, rendered in the untrusted block. */
-    scan: state.scan ? { items: (state.scan.items||[]).slice(), containers: [] } : null,
+    scan: state.scan ? { items: (state.scan.items||[]).slice(), containers: [], doorBins: state.scan.doorBins || null, bottleRack: state.scan.bottleRack || null } : null,
     owned: (state.owned||[]).map(o=>({ type:o.type, count:o.count })),
     /* Only the user's own list travels. buildResults copies the plan's
        categories into state.cats whenever the contents step was left alone,

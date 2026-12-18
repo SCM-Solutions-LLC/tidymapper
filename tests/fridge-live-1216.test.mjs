@@ -1,14 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { state, resetWizardAnswers } from '../js/state.js';
-import { normalizeAi } from '../js/plan.js';
+import { normalizeAi, buildAnalysisContext } from '../js/plan.js';
 import { applyScanAnswers, freezerUnasked } from '../js/screens/wizard.js';
 import { normalizeScan } from '../supabase/functions/_shared/scanSchema.js';
 import { validatePlan } from '../supabase/functions/_shared/planSchema.js';
 import { readFileSync } from 'node:fs';
 import { SETUP_TYPES, SPACE_CFG } from '../js/wizard-data.js';
 import { fridgePlan } from '../js/three/fridgePlan.js';
-import { PLAN_1216, SCAN_1216 } from './fixtures/fridge-1216.mjs';
+import { PLAN_1216, SCAN_1216, PLAN_1217, SCAN_1217, PLAN_1218, SCAN_1218 } from './fixtures/fridge-1216.mjs';
+import { untrustedContextBlock } from '../supabase/functions/_shared/promptContext.js';
 
 /* The live French-door run of 2026-12-16 (tests/fixtures/fridge-1216.mjs).
    Each block holds one of the seven things it got wrong. */
@@ -153,4 +154,94 @@ test('the contents step asks about the freezer when the photos did not show it',
   withState({ space: 'fridge', scan: null, cats: [] }, () => assert.equal(freezerUnasked(), false), 'no photo read, nothing to say');
   withState({ space: 'pantry', scan: { items: [] }, cats: [] }, () => assert.equal(freezerUnasked(), false));
   assert.match(prompt, /built-in bottle or wine rack/);
+});
+
+/* ---------- The 12-17 re-run: what PR 296 did not fix ---------- */
+
+const rerun = () => validated(PLAN_1217, { scan: SCAN_1217, categories: PLAN_1217.categories, categoriesTouched: true });
+
+test('a built-in wine rack is named on its shelf, not offered as a thing to place', () => {
+  const plan = rerun();
+  assert.deepEqual((plan.spotted || []).map((s) => s.name), ['Takeout sauce cups'], 'the sauce cups stay a chip');
+  assert.match(plan.map[3].zone, /Wine rack/);
+  assert.match(prompt, /Never list a built-in part of the appliance/);
+});
+
+test('an organizer is not listed as a thing stored', () => {
+  const plan = rerun();
+  assert.ok(!names(plan).some((n) => /clear bin/i.test(n)), 'the clear bin is not an item');
+  assert.ok(!/clear bin/i.test(plan.map[1].zone), 'nor a zone part');
+  assert.ok(names(plan).includes('Takeout containers (leftovers)'), 'what it holds stays');
+  const raw = structuredClone(PLAN_1216);
+  raw.map[0].items.push({ name: 'Rack of lamb', size: 'm', flags: [] }, { name: 'Bins of string cheese', size: 's', flags: [] });
+  const kept = names(validated(raw));
+  assert.ok(kept.includes('Rack of lamb') && kept.includes('Bins of string cheese'), 'a thing named with "of" stays');
+});
+
+test('eggs leave the crisper for a main shelf, never the raw-meat one', () => {
+  const plan = rerun();
+  const where = plan.map.find((r) => r.items.some((it) => /^eggs$/i.test(it.name)));
+  assert.ok(where, 'eggs are still planned');
+  assert.equal(where.level, 'Top shelf: dairy');
+  assert.ok(!plan.map[4].items.some((it) => /eggs/i.test(it.name)));
+  assert.match(prompt, /eggs stay in their carton on a main shelf/);
+});
+
+test('a fridge read keeps the door-bin count and the analysis is told it', () => {
+  const fresh = normalizeScan({ ...SCAN_1217, doorBins: 6, bottleRack: { shelf: 2 } }, FRIDGE_OPTS);
+  assert.equal(fresh.doorBins, 6);
+  assert.deepEqual(fresh.bottleRack, { shelf: 2 });
+  assert.equal(normalizeScan(SCAN_1216, FRIDGE_OPTS).doorBins, 6, 'an older read that filed them as door racks still counts them');
+  const ctx = withState({ scan: fresh, space: 'fridge' }, () => buildAnalysisContext());
+  assert.equal(ctx.scan.doorBins, 6, 'the client sends it');
+  const block = untrustedContextBlock(ctx);
+  assert.match(block, /Built into the appliance, not organizers they own: 6 door bins across the doors; a wine or bottle rack at shelf 2/);
+  assert.match(prompt, /give each bin its own row while the row limit allows/);
+  const scanFn = readFileSync(new URL('../supabase/functions/scan-space/index.ts', import.meta.url), 'utf8');
+  assert.match(scanFn, /"doorBins": number\|null/);
+});
+
+/* ---------- Re-run 2 (12-18): beer twice, ice cream chip, invented group ---------- */
+
+const rerun2 = (plan = PLAN_1218) => validated(plan, { scan: SCAN_1218, categories: plan.categories, categoriesTouched: true });
+
+test('the same thing under the same name sits on one fridge row, the one that fits it', () => {
+  const plan = rerun2();
+  const beer = plan.map.flatMap((r, i) => r.items.filter((it) => /beer/i.test(it.name)).map(() => i));
+  assert.deepEqual(beer, [2], 'beer bottles stay on the bottle rack only');
+  assert.ok(!/beer/i.test(plan.map[7].zone), 'the door bin no longer names beer');
+  assert.ok(plan.map[7].items.some((it) => it.name === 'Canned drink'), 'the rest of the bin stays');
+  assert.match(prompt, /In a fridge that holds even when there are several of it/);
+});
+
+test('a pantry may keep one name on two shelves', () => {
+  const raw = structuredClone(PLAN_1218);
+  raw.layout = { type: 'shelves', sections: [] };
+  raw.spaceType = 'Pantry';
+  const r = validatePlan(raw, {});
+  assert.ok(r.ok, r.errors.join('; '));
+  assert.equal(r.value.map.flatMap((row) => row.items).filter((it) => it.name === 'Beer bottles').length, 2);
+});
+
+test('a frozen thing in spotted points at the freezer row, not the top shelf', () => {
+  const plan = rerun2();
+  const ice = (plan.spotted || []).find((s) => /ice cream/i.test(s.name));
+  assert.ok(ice, 'the chip stays');
+  assert.equal(ice.row, 10, 'tapping it places it in the freezer drawer');
+  assert.ok(plan.spotted.some((s) => s.name === 'Takeout sauce cups' && s.row === 1), 'other chips keep their row');
+  assert.match(prompt, /Frozen food seen in the photos is placed on the freezer row, not left in spotted/);
+});
+
+test('a frozen thing in spotted leaves the list when the fridge plan has no freezer', () => {
+  const raw = structuredClone(PLAN_1218);
+  raw.map = raw.map.slice(0, 10);
+  raw.geometry = { ...raw.geometry, shelfCount: 10, shelfYFracs: raw.geometry.shelfYFracs.slice(0, 10) };
+  raw.layout = { ...raw.layout, sections: raw.layout.sections.filter((s) => s.id !== 'freezer') };
+  const plan = rerun2(raw);
+  assert.ok(!(plan.spotted || []).some((s) => /ice cream/i.test(s.name)));
+  assert.ok(plan.safetyNotes.some((n) => /ice cream.*freezer/i.test(n)));
+});
+
+test('the analysis is told to use the names the photos and answers give', () => {
+  assert.match(prompt, /Never invent a group label for things nobody named, like "Bread spreads"/);
 });

@@ -258,11 +258,27 @@ export function normalizeScan(raw, allowed = {}) {
     ? containers.filter((c) => !FRIDGE_BUILT_INS.includes(c.type))
     : containers;
 
-  return { seenSetup, shelfCount, size, containers: owned, categories, items };
+  /* The same door bins are still the fridge's shape. Dropping them from the
+     owned list (above) took away the only place the read said how many the
+     doors hold, and the 12-17 re-run planned one row per door for six bins.
+     So a fridge read reports them as part of the appliance: its own count,
+     or the old door-rack count when a read still files them there. */
+  const db = Math.round(Number(r.doorBins));
+  const legacy = allowed.space === 'fridge' ? containers.find((c) => c.type === 'door-rack') : null;
+  const doorBins = Number.isInteger(db) && db >= 1 && db <= DOOR_BINS_MAX ? db
+    : legacy ? Math.min(DOOR_BINS_MAX, legacy.count) : null;
+  const br = r.bottleRack && typeof r.bottleRack === 'object' ? r.bottleRack : null;
+  const bottleRack = br ? { shelf: shelfOf(br.shelf, shelfCount) } : null;
+
+  const out = { seenSetup, shelfCount, size, containers: owned, categories, items };
+  if (doorBins) out.doorBins = doorBins;
+  if (bottleRack) out.bottleRack = bottleRack;
+  return out;
 }
 
 /* Organizer types a fridge already has built in (see normalizeScan). */
 export const FRIDGE_BUILT_INS = ['door-rack', 'drawer-organizer'];
+export const DOOR_BINS_MAX = 10;
 
 /* Item words that settle a contents chip. Conservative on purpose: a ticked
    chip the user never chose is a zone in their plan. Keyed by a pattern on
@@ -332,7 +348,7 @@ export function stylesFromScan(scan, labels) {
 /* True when the answer has anything worth showing. */
 export function scanHasContent(scan) {
   return !!(scan && (scan.seenSetup || scan.shelfCount || scan.size
-    || scan.containers.length || scan.categories.length || scan.items.length));
+    || scan.containers.length || scan.categories.length || scan.items.length || scan.doorBins || scan.bottleRack));
 }
 
 /* What the full analysis is told about the read, as plain lines for its
@@ -348,5 +364,9 @@ export function scanContextLines(scan) {
   if (scan.containers.length) {
     lines.push('Containers already in the space: ' + scan.containers.map((c) => containerLabel(c.type, c.count)).join(', ') + '.');
   }
+  const builtIn = [];
+  if (scan.doorBins) builtIn.push(`${scan.doorBins} door ${scan.doorBins === 1 ? 'bin' : 'bins'} across the doors`);
+  if (scan.bottleRack) builtIn.push(`a wine or bottle rack${Number.isInteger(scan.bottleRack.shelf) ? ` at shelf ${scan.bottleRack.shelf}` : ''}`);
+  if (builtIn.length) lines.push(`Built into the appliance, not organizers they own: ${builtIn.join('; ')}.`);
   return lines;
 }

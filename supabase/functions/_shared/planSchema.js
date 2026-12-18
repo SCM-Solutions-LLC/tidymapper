@@ -1387,6 +1387,18 @@ export function moveFrozenOutOfFridge(plan) {
       else { dropItem(item, row); left.push(item.name); }
     }
   }
+  // A frozen thing in spotted is a chip that places it on its row when
+  // tapped. The 12-18 re-run listed "Vanilla ice cream or frozen box" there
+  // on row 0, so one tap put ice cream on the top fridge shelf. The chip now
+  // points at the freezer row, or leaves the list when there is none.
+  if (Array.isArray(plan.spotted)) {
+    const kept = [];
+    for (const s of plan.spotted) {
+      if (!s || !FROZEN_FOOD.test(String(s.name))) { kept.push(s); continue; }
+      if (freezer) { s.row = freezer.shelfIndex; kept.push(s); } else left.push(s.name);
+    }
+    if (kept.length) plan.spotted = kept; else delete plan.spotted;
+  }
   if (left.length) {
     addSafetyNotes(plan, [`${listOfNames(left)} ${left.length === 1 ? 'belongs' : 'belong'} in the freezer, so this plan keeps ${left.length === 1 ? 'it' : 'them'} off the fridge shelves.`]);
   }
@@ -1432,6 +1444,37 @@ export function dropDuplicatePlacements(plan, context = {}) {
   }
 }
 
+/* The same thing, under the same name, on two rows of a fridge. The 12-18
+   re-run put "Beer bottles" on the bottle rack and in the left door's bottom
+   bin. The photo read counted more than one bottle, so dropDuplicatePlacements
+   (which acts only on things seen once) let it pass; but a plan that lists a
+   thing twice reads as two stashes, and the prompt asks for each thing once.
+   The copy kept is the one on the row whose own words share most with the
+   item's (the bottle rack, for bottles), else the first. */
+const rowWords = (row) => new Set(String(`${row.level} ${row.zone}`).toLowerCase().replace(/[^a-z0-9]+/g, ' ')
+  .split(' ').filter(Boolean).map((w) => (w.length > 3 && !w.endsWith('ss') ? w.replace(/s$/, '') : w)));
+const nameWords = (name) => String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ')
+  .split(' ').filter(Boolean).map((w) => (w.length > 3 && !w.endsWith('ss') ? w.replace(/s$/, '') : w));
+export function dropSameNameTwice(plan) {
+  if (!plan.layout || plan.layout.type !== 'fridge') return;
+  const groups = new Map();
+  for (const row of plan.map) {
+    for (const item of row.items || []) {
+      const key = nameWords(item && item.name).join(' ');
+      if (!key) continue;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push({ row, item });
+    }
+  }
+  for (const list of groups.values()) {
+    if (new Set(list.map((x) => x.row)).size < 2) continue;
+    const words = nameWords(list[0].item.name);
+    const score = (x) => { const rw = rowWords(x.row); return words.filter((w) => rw.has(w)).length; };
+    const keep = list.reduce((best, x) => (score(x) > score(best) ? x : best), list[0]);
+    for (const x of list) if (x.row !== keep.row) dropItem(x.item, x.row);
+  }
+}
+
 const RAW_MEAT_NOTE = /\braw (?:meat|fish|chicken|poultry)\b|\bmeat (?:or|and) fish\b/i;
 const MEAT = /\b(?:meat|fish|chicken|poultry|beef|pork|turkey|lamb|salmon|tuna steak|shrimp|seafood|steak)\b/i;
 
@@ -1451,6 +1494,73 @@ export function dropUnfoundedMeatNote(plan, context = {}) {
   ].filter((w) => typeof w === 'string');
   if (words.some((w) => MEAT.test(w))) return;
   plan.safetyNotes = plan.safetyNotes.filter((n) => !RAW_MEAT_NOTE.test(n));
+}
+
+/* Which part of a fridge a row is: the section that lists it, read with the
+   row's own words, the way moveFrozenOutOfFridge reads the freezer. */
+function fridgeSectionText(plan) {
+  const sectionOf = new Map();
+  for (const sec of (plan.layout && plan.layout.sections) || []) {
+    for (const r of sec.rows || []) if (!sectionOf.has(r)) sectionOf.set(r, `${sec.id || ''} ${sec.label || ''}`);
+  }
+  return (row) => `${row.level} ${row.zone} ${row.surface || ''} ${sectionOf.get(row.shelfIndex) || ''}`;
+}
+
+/* A built-in part of the fridge offered as a thing to "give a place in the
+   plan". The 12-17 re-run saw the wine rack under a shelf and listed it in
+   "spotted", so the plan never used it and the reader was asked to place a
+   rack that is bolted in. A wine or bottle rack is named in the row it was
+   seen on instead, as the prompt asks; other built-ins are only taken off
+   the list. */
+const BUILT_IN_RACK = /\b(?:wine|bottle|can)\s+racks?\b/i;
+const BUILT_IN_PART = /\b(?:door\s+(?:bins?|racks?|shel(?:f|ves))|crisper(?:\s+drawers?)?|deli\s+drawers?|egg\s+trays?|ice\s+(?:maker|bin))\b/i;
+export function placeBuiltInRacks(plan) {
+  if (!plan.layout || plan.layout.type !== 'fridge' || !Array.isArray(plan.spotted)) return;
+  const kept = [];
+  for (const s of plan.spotted) {
+    const name = String((s && s.name) || '');
+    if (BUILT_IN_RACK.test(name)) {
+      const row = plan.map.find((r) => r.shelfIndex === s.row) || plan.map.find((r) => /\b(?:drinks?|wine|bottles?|beer)\b/i.test(`${r.level} ${r.zone}`));
+      if (row && !BUILT_IN_RACK.test(String(row.zone))) row.zone = `${row.zone} · ${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+    } else if (!BUILT_IN_PART.test(name)) kept.push(s);
+  }
+  if (kept.length) plan.spotted = kept; else delete plan.spotted;
+}
+
+/* An organizer listed as a thing stored. The re-run put "Clear bin for
+   leftovers" among the middle shelf's items, beside the leftovers it holds;
+   the 12-14 pantry run did the same with a spice rack. The prompt says items
+   are what is stored, never the organizers holding them, so the entry goes
+   and the zone loses the part that named it. "Bins of toys" and "Rack of
+   lamb" are things, and "Lidded baskets with backup packages" names what
+   it holds, so a name with "of", "with", "holding" or "full" stays. */
+const ORGANIZER_ITEM = /^(?:(?:clear|plastic|wire|stackable|lidded|small|large|tall|existing|labeled|labelled|turntable|spice|can)\s+)*(?:bins?|trays?|baskets?|turntables?|lazy\s+susans?|organi[sz]ers?|risers?|dividers?|caddy|caddies|racks?)\b(?!.*\b(?:of|with|holding|full)\b)/i;
+export function dropOrganizerItems(plan) {
+  for (const row of plan.map) {
+    const items = row.items || [];
+    if (items.length < 2) continue;
+    for (const item of [...items]) {
+      if (item && ORGANIZER_ITEM.test(String(item.name).trim()) && (row.items || []).length > 1) dropItem(item, row);
+    }
+  }
+}
+
+/* Eggs in a crisper, a door or the freezer. Kept in their carton on a main
+   shelf, eggs hold the steadiest cold; the re-run put them in the crisper
+   drawers with the potatoes. They move to a shelf: the dairy one when the
+   plan has it, else the eye-level one, never the raw-meat shelf. */
+const EGGS = /\beggs?\b/i;
+const OFF_SHELF = /\b(?:crisper|drawers?|door|freez|deli)/i;
+export function keepEggsOnAShelf(plan) {
+  if (!plan.layout || plan.layout.type !== 'fridge') return;
+  const textOf = fridgeSectionText(plan);
+  const shelves = plan.map.filter((r) => !OFF_SHELF.test(textOf(r)) && !RAW_MEAT_NOTE.test(String(r.zone)) && !/\braw\b|\bmeat\b/i.test(`${r.level} ${r.zone}`));
+  if (!shelves.length) return;
+  const to = shelves.find((r) => /\bdairy\b/i.test(`${r.level} ${r.zone}`)) || shelves.find((r) => r.eye) || shelves[shelves.length - 1];
+  for (const row of plan.map) {
+    if (!OFF_SHELF.test(textOf(row))) continue;
+    for (const item of [...(row.items || [])]) if (item && EGGS.test(String(item.name))) moveItem(item, row, to);
+  }
 }
 
 /* "geometry.shelfCount must equal the number of map rows" is stated in the
@@ -1494,7 +1604,11 @@ export function validatePlan(raw, context = {}) {
   dropItemsMovedOff(structural.data);
   moveFrozenOutOfFridge(structural.data);
   dropDuplicatePlacements(structural.data, context);
+  dropSameNameTwice(structural.data);
   dropUnfoundedMeatNote(structural.data, context);
+  placeBuiltInRacks(structural.data);
+  dropOrganizerItems(structural.data);
+  keepEggsOnAShelf(structural.data);
   lowerHeavyOverhead(structural.data, context);
   secureHazards(structural.data, context);
   reachKidItems(structural.data, context);
