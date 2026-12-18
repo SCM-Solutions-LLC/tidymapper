@@ -72,9 +72,136 @@ test('a bed has its drawers side by side under the mattress, one bay per row, al
   assert.ok(p.mattress.y0 >= p.body.y1 - 0.01 && p.top === p.mattress.y1);
 });
 
+/* The rows below are the ones js/setupStructure.js gives each setup. */
+function geoFor(W, H, D, rows, setup) { return { ...geo(W, H, D, rows), setup }; }
+const byIndex = (p) => new Map(p.slots.map((s) => [s.index, s]));
+const span = (s) => [s.x - s.length / 2, s.x + s.length / 2];
+
+test('a closet has one rod: its rows hang side by side from it, with a shelf above and the floor under', () => {
+  const rows = [{ surface: 'shelf' }, { surface: 'rod' }, { surface: 'rod' }, { surface: 'floor' }];
+  const p = wallParts('closet-rod', geoFor(48, 84, 24, rows, 'wardrobe'));
+  const s = byIndex(p);
+  assert.equal(p.look, 'closet');
+  assert.deepEqual(p.slots.map((x) => [x.index, x.kind]).sort((a, b) => a[0] - b[0]), [[0, 'shelf'], [1, 'rod'], [2, 'rod'], [3, 'shelf']]);
+  // One rod, and both rows hang from it at the same height.
+  assert.equal(p.rods.length, 1);
+  assert.equal(s.get(1).rodY, p.rods[0].y);
+  assert.equal(s.get(2).rodY, p.rods[0].y);
+  // Side by side, not one over the other (the 3D closet stacks them).
+  assert.ok(span(s.get(1))[1] <= span(s.get(2))[0] + 0.01);
+  assert.ok(span(s.get(1))[0] >= p.rods[0].x0 - 0.01 && span(s.get(2))[1] <= p.rods[0].x1 + 0.01);
+  // Clothes hang down from the rod into their stretch, clear of the floor's things.
+  for (const k of [1, 2]) {
+    assert.ok(Math.abs(s.get(k).y + s.get(k).gap - s.get(k).rodY) < 0.01);
+    assert.ok(s.get(k).y >= s.get(3).y + s.get(3).gap - 0.01, 'the rod stretch starts above the floor zone');
+  }
+  // The shelf is over the rod and inside the closet.
+  assert.ok(s.get(0).y > p.rods[0].y && s.get(0).y + s.get(0).gap <= 84 + 0.01);
+  assert.equal(s.get(3).part, 'floor');
+  assert.equal(p.fronts.length, 0);
+});
+
+test('a built-in closet keeps its shelf column, its drawers and its rod apart', () => {
+  const rows = [{ surface: 'shelf' }, { surface: 'rod' }, { surface: 'shelf' }, { surface: 'drawer' }, { surface: 'floor' }];
+  const p = wallParts('closet-system', geoFor(72, 84, 24, rows, 'builtin'));
+  const s = byIndex(p);
+  assert.equal(s.get(1).kind, 'rod');
+  assert.equal(s.get(3).kind, 'drawer');
+  // The open shelves are a column of their own, left of everything that hangs.
+  assert.ok(span(s.get(2))[1] <= span(s.get(1))[0] + 0.01);
+  // The drawer is a real one: a front around the row, under the clothes.
+  const front = p.fronts.find((f) => f.index === 3);
+  assert.ok(front && front.y + front.h <= s.get(1).y + 0.01);
+  assert.ok(s.get(3).y >= front.y && s.get(3).y + s.get(3).gap <= front.y + front.h + 0.01);
+  // The floor zone and the drawers do not share a stretch.
+  assert.ok(span(s.get(4))[1] <= span(s.get(3))[0] + 0.01);
+  // The rod hangs over what is left of the closet, not over the shelf column.
+  assert.ok(p.rods[0].x0 >= span(s.get(2))[1] - 0.01);
+});
+
+test('a counter has upper shelves, the worktop, a drawer under it and the cabinet below, in that order', () => {
+  const rows = [{ surface: 'shelf' }, { surface: 'shelf' }, { surface: 'worktop' }, { surface: 'drawer' }, { surface: 'shelf' }];
+  const p = wallParts('counter', geoFor(60, 84, 24, rows, 'butler'));
+  const s = byIndex(p);
+  assert.equal(p.look, 'counter');
+  assert.equal(s.get(2).part, 'worktop');
+  assert.equal(s.get(2).y, 36);
+  // Uppers stand over the worktop with its working room left clear.
+  assert.ok(s.get(1).y >= s.get(2).y + s.get(2).gap - 0.01);
+  assert.ok(s.get(0).y >= s.get(1).y + s.get(1).gap - 0.01);
+  assert.ok(s.get(0).y + s.get(0).gap <= 84 + 0.01);
+  // Uppers are shallow, the worktop is not.
+  assert.ok(s.get(0).depth < s.get(2).depth);
+  // The drawer hangs right under the worktop; the cabinet is under the drawer.
+  assert.equal(s.get(3).kind, 'drawer');
+  const front = p.fronts.find((f) => f.index === 3);
+  assert.ok(front.y + front.h <= 36 && front.y >= s.get(4).y + s.get(4).gap - 0.01);
+});
+
+test('a sink cabinet is a cupboard; only a vanity with drawers gets drawers', () => {
+  const rows = [{ surface: 'drawer' }, { surface: 'drawer' }, { surface: 'shelf' }, { surface: 'floor' }];
+  const plain = wallParts('under-sink', geoFor(30, 30, 21, rows, 'undersink'));
+  assert.equal(plain.look, 'sink');
+  assert.deepEqual(plain.slots.map((x) => x.kind), ['shelf', 'shelf', 'shelf', 'shelf']);
+  assert.equal(plain.fronts.length, 0);
+  // Four levels that share the cupboard's height and do not overlap.
+  const levels = plain.slots.slice().sort((a, b) => b.y - a.y);
+  levels.forEach((l, k) => {
+    assert.ok(l.gap >= 6, 'a level is tall enough to stand a bottle in');
+    if (k) assert.ok(l.y + l.gap <= levels[k - 1].y + 0.01);
+  });
+  assert.ok(levels[0].y + levels[0].gap <= plain.body.y1 + 0.01);
+  assert.equal(levels[levels.length - 1].part, 'floor');
+  // The basin and the tap stand over the cabinet, and the drawing leaves them room.
+  assert.ok(plain.top > plain.body.y1);
+
+  const vanity = wallParts('under-sink', geoFor(36, 30, 21, rows, 'vanitydr'));
+  const v = byIndex(vanity);
+  assert.deepEqual([v.get(0).kind, v.get(1).kind, v.get(2).kind, v.get(3).kind], ['drawer', 'drawer', 'shelf', 'shelf']);
+  // Drawers in a column beside the cupboard, never over its things.
+  assert.ok(span(v.get(2))[1] <= span(v.get(0))[0] + 0.01);
+  // Two drawers to open, at a drawer's height, and a shut front for the rest of the stack.
+  const open = vanity.fronts.filter((f) => f.index != null);
+  assert.equal(open.length, 2);
+  open.forEach((f) => assert.ok(f.h <= 8.01));
+  assert.equal(vanity.fronts.filter((f) => f.index == null).length, 1);
+});
+
+test('a workbench has the wall over the bench, the bench top, a drawer and the space under it', () => {
+  const rows = [{ surface: 'pegboard' }, { surface: 'shelf' }, { surface: 'worktop' }, { surface: 'drawer' }, { surface: 'floor' }];
+  const p = wallParts('workbench', geoFor(72, 72, 24, rows, 'bench'));
+  const s = byIndex(p);
+  assert.equal(p.look, 'bench');
+  assert.equal(p.ground, true);
+  assert.equal(s.get(2).part, 'worktop');
+  assert.ok(s.get(2).y >= 30 && s.get(2).y <= 38, 'a bench is at working height');
+  // The shelf is above the pegboard's rail whatever order the plan lists them in.
+  assert.equal(s.get(0).part, 'peg');
+  assert.ok(s.get(1).y > s.get(0).y);
+  assert.ok(s.get(0).y >= s.get(2).y + s.get(2).gap - 0.01);
+  assert.ok(s.get(1).y + s.get(1).gap <= 72 + 0.01);
+  // The drawer and what is kept below do not share a stretch.
+  assert.equal(s.get(3).kind, 'drawer');
+  assert.ok(span(s.get(4))[1] <= span(s.get(3))[0] + 0.01);
+  assert.ok(s.get(4).y + s.get(4).gap <= s.get(2).y);
+});
+
+test('an overhead rack is one deck under the ceiling, its halves going back, not shelves in a stack', () => {
+  const p = wallParts('overhead-rack', geoFor(96, 24, 48, [{ surface: 'shelf' }, { surface: 'shelf' }], 'overhead'));
+  assert.equal(p.look, 'overhead');
+  assert.equal(p.hung, true);
+  assert.deepEqual(p.slots.map((x) => x.part), ['deck', 'deck']);
+  // Both halves start near the deck: the back one is a step up so it shows, not a shelf of its own.
+  assert.ok(p.slots[1].y - p.slots[0].y < p.slots[0].gap / 2);
+  assert.ok(p.slots[1].y + p.slots[1].gap <= p.top);
+  // The halves split the rack's depth between them.
+  assert.equal(p.slots[0].depth + p.slots[1].depth, 48);
+});
+
 test('only the layouts with a plan are drawn from parts, and the wall view opens for each of them', () => {
-  assert.deepEqual(PART_LAYOUTS.slice().sort(), ['drawer-bank', 'under-bed']);
+  assert.deepEqual(PART_LAYOUTS.slice().sort(), ['closet-rod', 'closet-system', 'counter', 'drawer-bank', 'overhead-rack', 'under-bed', 'under-sink', 'workbench']);
   assert.equal(wallParts('shelves', geo(30, 60, 14, [{}, {}])), null);
   assert.equal(wallParts('fridge', geo(30, 60, 14, [{}, {}])), null);
+  assert.equal(wallParts('walkin-u', geo(30, 60, 14, [{}, {}])), null);
   for (const type of PART_LAYOUTS) assert.equal(wallViewFits('dresser', type), true, type);
 });

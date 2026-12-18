@@ -64,6 +64,8 @@ const ITEM_Z=2.2;          // how far back from the shelf's front edge things st
 const NAME_MIN_PX=58;      // narrower than this, an item's name is a bubble, not a tag
 const PACK_GAP=0.3;        // inches between neighbours: touching, not spaced
 const LIFT_PX=4;           // how far past a tap a press must travel to be a drag
+const HANGS=new Set(['garment','linen']);
+const FOLDED_H=7;         // a stack of folded clothes, in inches
 const LANE_D=6;            // inches of depth one row of things takes: a 13in shelf is two rows
 
 export function slug(s){ return String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''); }
@@ -277,10 +279,23 @@ function itemSvg(item, wPx, hPx, liftPx, uid){
     item.units=null;
     return itemSvgWrap(item, wPx, hPx, liftPx, uid, shapes, true);
   }
+  if(item.hung){
+    /* On a rod: clothes seen as they hang, edge on, a hanger's hook over
+       the rod and one after another along it. */
+    const n=clamp(Math.round(wPx/15),2,8), sw=wPx/n, hook=Math.min(9,hPx*0.12);
+    for(let k=0;k<n;k++){
+      const x=k*sw, len=(hPx-hook)*[1,0.9,0.96,0.86][k%4], c=k%2?shade(item.color,0.9):item.color;
+      shapes+=`<path d="M${x+sw/2} ${hook} v${-hook*0.55} a${hook*0.28} ${hook*0.28} 0 1 1 ${hook*0.5} ${hook*0.1}" fill="none" stroke="#8d9490" stroke-width="1.3" stroke-linecap="round"/>`
+        +`<path d="M${x+sw/2} ${hook-1} L${x+sw-0.8} ${hook+3} V${hook+len-2.5} q0 2.5 -2.5 2.5 H${x+3.3} q-2.5 0 -2.5 -2.5 V${hook+3} Z" fill="${c}" stroke="${shade(item.color,0.7)}" stroke-width=".6" stroke-linejoin="round"/>`;
+    }
+    item.units=null;
+    return itemSvgWrap(item, wPx, hPx, liftPx, uid, shapes, false);
+  }
+  const folded=item.kind==='garment';
   for(let k=0;k<units;k++){
     // A little variety in height, so a row of three reads as three things.
     const uh=body*(units>1?[1,0.88,0.95][k]:1);
-    shapes+=unitShape(item.kind, k*(uw+gap), uw, body-uh, uh, item.color, uid, k);
+    shapes+=unitShape(folded?'linen':item.kind, k*(uw+gap), uw, body-uh, uh, item.color, uid, k);
     item.units.push({ x:k*(uw+gap), w:uw, top:body-uh, h:uh });
   }
   return itemSvgWrap(item, wPx, hPx, liftPx, uid, shapes, false);
@@ -299,7 +314,7 @@ function itemSvgWrap(item, wPx, hPx, liftPx, uid, shapes, tiered){
   const narrow=wPx<NAME_MIN_PX;
   return `<svg class="wv-item-svg" viewBox="0 0 ${wPx} ${hPx}" width="${wPx}" height="${hPx}" aria-hidden="true">`
     +`<defs><linearGradient id="${uid}-g" x1="0" x2="1"><stop offset="0" stop-color="${shade(item.color,0.86)}"/><stop offset=".42" stop-color="${shade(item.color,1.1)}"/><stop offset="1" stop-color="${shade(item.color,0.78)}"/></linearGradient></defs>`
-    +`<ellipse cx="${wPx/2}" cy="${hPx-0.5}" rx="${wPx*0.56}" ry="${Math.max(1.5,hPx*0.035)}" fill="rgba(45,35,15,.22)"/>`
+    +(item.hung?'':`<ellipse cx="${wPx/2}" cy="${hPx-0.5}" rx="${wPx*0.56}" ry="${Math.max(1.5,hPx*0.035)}" fill="rgba(45,35,15,.22)"/>`)
     +(org?organizerLayer(org,wPx,hPx,liftPx,false):'')
     +`<g class="wv-depth"></g>`
     +shapes
@@ -353,12 +368,15 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
   /* A garage rack is posts and decks with the garage around it: no case,
      and its lowest row is the floor under it. */
   const rack=!!layout&&layout.type==='garage-rack';
-  /* Drawers and the like: the rows where js/wallParts.js puts them. */
-  const parts=fridge?null:wallParts(layout&&layout.type, { setup:layout&&layout.setup, W, H, D, T, NSH, shelfYs, gapAbove, rowsByShelf });
-  const doorRows=!fridge&&!parts&&hangsDoorRows(layout)?[...doorRowsOf(map, layout)].sort((a,b)=>a-b):[];
+  const doorRows=!fridge&&hangsDoorRows(layout)?[...doorRowsOf(map, layout)].sort((a,b)=>a-b):[];
   const shelfRows=doorRows.length?shelfRowsOf(map, layout):null;
   const lastRow=Math.max(-1,...map.map((r,i)=>Number.isInteger(r&&r.shelfIndex)?r.shelfIndex:i));
   const boardRow=j=>!shelfRows?j:j<shelfRows.length?shelfRows[j]:lastRow+1+(j-shelfRows.length);
+  /* Drawers, a closet's rod and the like: the rows where js/wallParts.js
+     puts them. A row on the door is not one of them (a reach-in closet's
+     rack, below). */
+  const parts=fridge?null:wallParts(layout&&layout.type, { setup:layout&&layout.setup, W, H, D, T, shelfYs, gapAbove, rowsByShelf,
+    NSH:shelfRows&&shelfRows.length?Math.min(NSH,shelfRows.length):NSH, rowOf:boardRow });
   const x0=-W/2+T+1, x1=W/2-T-1;
   const surfaces=[];
   if(!fridge&&!parts) shelfYs.forEach((y,j)=>{
@@ -367,7 +385,8 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
   });
   if(parts) parts.slots.forEach(slot=>{
     surfaces.push({ index:slot.index, key:String(slot.index), kind:slot.kind, part:slot.part, row:rowsByShelf.get(slot.index)||null,
-      y:slot.y, gap:slot.gap, x0:slot.x-slot.length/2, x1:slot.x+slot.length/2, length:slot.length, board:false, depth:slot.depth });
+      y:slot.y, gap:slot.gap, x0:slot.x-slot.length/2, x1:slot.x+slot.length/2, length:slot.length, board:false, depth:slot.depth,
+      ...(slot.kind==='rod'?{ rodY:slot.rodY }:{}) });
   });
   const doorGap=2.2;
   const doorW=layout&&layout.type==='cabinet'?W/2:Math.min(W-2*T,24);
@@ -433,7 +452,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
      each is a strip of the shelf. */
   surfaces.forEach(sf=>{
     sf.depth=sf.kind==='door'?Math.min(5,D*0.4):Math.max(3,sf.depth||D-T);
-    sf.lanes=sf.kind==='door'?1:clamp(Math.floor(sf.depth/LANE_D),1,3);
+    sf.lanes=sf.kind==='door'||sf.kind==='rod'?1:clamp(Math.floor(sf.depth/LANE_D),1,3);
   });
   const surfaceOf=i=>surfaces.find(s=>s.index===i&&s.rack==null)||null;
   const surfaceByKey=k=>surfaces.find(s=>s.key===k)||null;
@@ -476,7 +495,13 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
      bin of snacks, cans on a riser) still moves as the organizer does. */
   /* A drawer of a bank is a box to its brim: its slot is already the
      inside of the box (js/wallParts.js), so only the lip comes off. */
-  const roomOf=sf=>sf.kind==='door'?sf.gap-1:sf.kind==='drawer'?sf.gap-(parts?0.6:1.2):Math.max(2,sf.gap-T-1.2);
+  const roomOf=sf=>sf.kind==='door'?sf.gap-1:sf.kind==='rod'?sf.gap-0.5:sf.kind==='drawer'?sf.gap-(parts?0.6:1.2):Math.max(2,sf.gap-T-1.2);
+  /* What hangs: clothes and linens, one thing at a time. Nothing else goes
+     on a rod (the 3D view's rule, viewer3d.js dropAllowed), and a bin never
+     does. Off the rod, clothes are folded: a stack, not their full length. */
+  const hangs=item=>!item.container&&!item.organizer&&HANGS.has(item.kind);
+  const holdsIt=(sf,item)=>sf.kind!=='rod'||hangs(item);
+  const standH=(item,sf)=>item.kind==='garment'&&sf.kind!=='rod'?Math.min(item.hFix,FOLDED_H):item.hFix;
   const liftFor=(item,room)=>{
     const org=item.organizer&&item.organizer.type;
     return item.riserKind==='shelf'?clamp(room*0.42,3,7):org==='riser'?Math.min(3.5,room*0.3):org==='turntable'?0.9:0;
@@ -534,7 +559,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
   function ownItem(def, at){
     const sf=surfaceOf(at?at.shelfIndex:def.shelfIndex)||surfaces.find(q=>q.rack==null)||surfaces[0];
     ownSeq=Math.max(ownSeq, Number((/^own~(\d+)$/.exec(String(def.id))||[])[1])||0);
-    const kind=semanticItemKind(def.name, sf.kind==='drawer'?'drawer':'shelf');
+    const kind=semanticItemKind(def.name, sf.kind==='drawer'?'drawer':sf.kind==='rod'?'rod':'shelf');
     const size=def.size==='s'||def.size==='l'?def.size:'m';
     const hIn=semanticItemHeight(kind, size), nat=naturalItemWidth(kind, size);
     const item={ id:String(def.id), own:true, kind, name:String(def.name), size, flags:[], hIn, color:PALETTE[(colorI++)%PALETTE.length],
@@ -694,9 +719,10 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
         <linearGradient id="wv-aoL" x1="0" x2="1"><stop offset="0" stop-color="rgba(70,52,25,.16)"/><stop offset="1" stop-color="rgba(70,52,25,0)"/></linearGradient>
         <linearGradient id="wv-aoR" x1="1" x2="0"><stop offset="0" stop-color="rgba(70,52,25,.16)"/><stop offset="1" stop-color="rgba(70,52,25,0)"/></linearGradient>
         <radialGradient id="wv-floor" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="rgba(60,50,30,.22)"/><stop offset="1" stop-color="rgba(60,50,30,0)"/></radialGradient>
+        <pattern id="wv-peg" width="${(3*s).toFixed(1)}" height="${(3*s).toFixed(1)}" patternUnits="userSpaceOnUse"><circle cx="${(1.5*s).toFixed(1)}" cy="${(1.5*s).toFixed(1)}" r="${Math.max(0.8,s*0.16).toFixed(1)}" fill="rgba(90,70,35,.34)"/></pattern>
         <pattern id="wv-weave" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="3" height="6" fill="rgba(255,240,210,.22)"/></pattern>
       </defs>
-      <ellipse cx="${X((minX+maxX)/2)}" cy="${Y(0)}" rx="${pxW*0.55}" ry="${Math.max(10,s*3)}" fill="url(#wv-floor)"/>
+      ${parts&&parts.hung?'':`<ellipse cx="${X((minX+maxX)/2)}" cy="${Y(0)}" rx="${pxW*0.55}" ry="${Math.max(10,s*3)}" fill="url(#wv-floor)"/>`}
       ${doorPart}${fridgeDoors()}
       ${parts?`<rect class="wv-case wv-case-${parts.look}" x="${X(parts.body.x0)}" y="${Y(parts.body.y1)}" width="${(parts.body.x1-parts.body.x0)*s}" height="${(parts.body.y1-parts.body.y0)*s}" rx="${Math.min(6,s)}"/>`
         :`<rect class="wv-case${fridge?' wv-case-fridge':''}${rack?' wv-case-rack':''}" x="${X(-W/2)}" y="${Y(H)}" width="${W*s}" height="${H*s}" rx="${Math.min(6,s)}"/>`}
@@ -800,21 +826,54 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     });
   }
 
-  /* A unit of drawers: each drawer looked into from the front, as a
+  /* A unit drawn from parts (js/wallParts.js): what it is seen into, its
+     boards and rods, then each drawer looked into from the front, as a
      fridge's are, in a box of its own. The top of a bank is a top that
      things stand on; a bed's drawers lie side by side under the mattress. */
   function paintParts(){
     const R=(x0,y0,x1,y1,attrs)=>`<rect x="${X(x0)}" y="${Y(y1)}" width="${(x1-x0)*s}" height="${(y1-y0)*s}" ${attrs}/>`;
+    const f=(x,y)=>[X(x),Y(y)];
     const bd=parts.body;
     let out='';
+    if(parts.ground) out+=`<polygon class="wv-ground" points="${pts([f(bd.x0-3,0),f(bd.x1+3,0),project(bd.x1+3,0,D),project(bd.x0-3,0,D)])}"/>`;
+    (parts.open||[]).forEach(o=>{
+      const ix0=o.x0+T, ix1=o.x1-T, iy0=o.y0+T, iy1=o.y1-T;
+      const b=(x,y)=>project(x,y,o.depth-T);
+      out+=`<polygon fill="url(#wv-back)" points="${pts([b(ix0,iy1),b(ix1,iy1),b(ix1,iy0),b(ix0,iy0)])}"/>`
+        +`<polygon fill="url(#wv-sideL)" points="${pts([f(ix0,iy1),b(ix0,iy1),b(ix0,iy0),f(ix0,iy0)])}"/>`
+        +`<polygon fill="url(#wv-sideR)" points="${pts([f(ix1,iy1),b(ix1,iy1),b(ix1,iy0),f(ix1,iy0)])}"/>`
+        +`<polygon fill="#e2d9c7" points="${pts([f(ix0,iy1),f(ix1,iy1),b(ix1,iy1),b(ix0,iy1)])}"/>`
+        +`<polygon fill="#d8ceba" points="${pts([f(ix0,iy0),f(ix1,iy0),b(ix1,iy0),b(ix0,iy0)])}"/>`
+        +`<polygon fill="url(#wv-shadow)" points="${pts([b(ix0,iy1),b(ix1,iy1),b(ix1,iy1-4),b(ix0,iy1-4)])}"/>`;
+    });
     if(parts.mattress) out+=R(bd.x0-1,parts.mattress.y0,bd.x1+1,parts.mattress.y1,`class="wv-mattress" rx="${Math.min(12,s*1.8).toFixed(1)}"`);
     if(parts.look==='chest'){
       for(const x of [bd.x0+W*0.14,bd.x1-W*0.14]) out+=`<circle class="wv-wheel" cx="${X(x)}" cy="${Y(-1.1)}" r="${(1.5*s).toFixed(1)}"/>`;
     }
     if(parts.worktop) out+=R(bd.x0-0.6,H-1.2,bd.x1+0.6,H,'class="wv-worktop" rx="2"');
+    (parts.shapes||[]).forEach(q=>{
+      out+=R(q.x0,q.y0,q.x1,q.y1,`class="${q.cls}" rx="${q.rx||0}"`);
+      if(q.cls==='wv-pegboard') out+=R(q.x0,q.y0,q.x1,q.y1,'fill="url(#wv-peg)"');
+    });
+    const lip=Math.max(4,T*s);
+    (parts.boards||[]).forEach(q=>{
+      const b=(x,y)=>project(x,y,q.depth||D-T);
+      out+=`<polygon class="${q.cls?q.cls+'-top':''}" ${q.cls?'':'fill="url(#wv-board)"'} points="${pts([f(q.x0,q.y),f(q.x1,q.y),b(q.x1,q.y),b(q.x0,q.y)])}"/>`
+        +`<rect class="wv-lip ${q.cls||''}" x="${X(q.x0)}" y="${Y(q.y)}" width="${(q.x1-q.x0)*s}" height="${lip}"/>`
+        +`<rect x="${X(q.x0)}" y="${Y(q.y)}" width="${(q.x1-q.x0)*s}" height="1" fill="#fff6e4" opacity=".8"/>`;
+    });
+    (parts.rods||[]).forEach(q=>{
+      out+=R(q.x0,q.y-0.35,q.x1,q.y+0.35,'class="wv-rod" rx="2"');
+      [q.x0,q.x1-0.7,...(q.marks||[])].forEach(x=>{ out+=R(x,q.y-0.8,x+0.7,q.y+0.8,'class="wv-rod-end" rx="1"'); });
+    });
     parts.fronts.forEach(fr=>{
-      const sf=surfaceByKey(String(fr.index));
       const x0=fr.x-fr.w/2, x1=fr.x+fr.w/2, pull=Math.min(2.4,fr.w*0.09);
+      if(fr.index==null){
+        // A drawer nothing is planned in: shut.
+        out+=R(x0,fr.y,x1,fr.y+fr.h,'class="wv-drawer-shut" rx="3"')+R(fr.x-pull,fr.y+fr.h*0.5-0.2,fr.x+pull,fr.y+fr.h*0.5+0.2,'class="wv-pull" rx="1.5"');
+        return;
+      }
+      const sf=surfaceByKey(String(fr.index));
       out+=R(x0,fr.y,x1,fr.y+fr.h,'class="wv-well" rx="3"')
         +R(x0,fr.y,x1,fr.y+fr.h,'class="wv-drawer wv-drawer-box" rx="3"')
         +R(fr.x-pull,fr.y+fr.h-0.95,fr.x+pull,fr.y+fr.h-0.55,'class="wv-pull" rx="1.5"');
@@ -822,16 +881,32 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
       if(flag&&ACCENT[flag]) out+=`<rect x="${X(x0+0.6)}" y="${Y(fr.y)-2}" width="${(fr.w-1.2)*s}" height="2" fill="${ACCENT[flag]}"/>`;
     });
     surfaces.forEach(sf=>{
-      if(highlight===sf.key) out+=R(sf.x0-0.4,sf.y,sf.x1+0.4,sf.y+sf.gap,'class="wv-target" rx="4"');
+      const hl=highlight===sf.key;
+      if(sf.kind==='door'&&!sf.part){
+        const lipH=Math.min(2.4,sf.gap*0.35);
+        out+=`<rect class="wv-bin${hl?' wv-hl':''}" x="${X(sf.x0-0.6)}" y="${Y(sf.y+lipH)}" width="${(sf.x1-sf.x0+1.2)*s}" height="${lipH*s}" rx="2"/>`;
+      }
+      if(hl) out+=R(sf.x0-0.4,sf.y,sf.x1+0.4,sf.y+sf.gap,'class="wv-target" rx="4"');
     });
     dyn.innerHTML=out;
     zoneEls.forEach(({el,sf})=>{
+      if(sf.kind==='door'){
+        // Under its bin, ending at the door's free edge.
+        el.style.left='auto';
+        el.style.right=Math.max(0,stage.clientWidth-X(doorX1)-4)+'px';
+        el.style.top=(Y(sf.y)+4)+'px';
+        el.style.maxWidth=Math.max(120,X(doorX1)-X(-W/2)-8)+'px';
+        return;
+      }
       /* A drawer's tag sits inside its top, at the right, where things
-         packed from the left come last; the top's hangs under its edge. */
-      const inside=sf.kind==='drawer';
-      el.style.left=inside?'auto':(X(sf.x0)+4)+'px';
-      el.style.right=inside?Math.max(0,stage.clientWidth-X(sf.x1)+4)+'px':'auto';
-      el.style.top=(inside?Y(sf.y+sf.gap)+2:Y(sf.y)+Math.max(4,1.2*s)+2)+'px';
+         packed from the left come last, and a rod's under the rod there.
+         A shelf's, a top's and a floor's hang under the edge. */
+      const inside=sf.kind==='drawer', rod=sf.kind==='rod', right=inside||rod||(sf.part==='deck'&&sf.y>T+0.1);
+      el.style.left=right?'auto':(X(sf.x0)+4)+'px';
+      el.style.right=right?Math.max(0,stage.clientWidth-X(sf.x1)+4)+'px':'auto';
+      el.style.top=(inside?Y(sf.y+sf.gap)+2:rod?Y(sf.rodY)+0.5*s+3
+        :sf.part==='floor'||sf.part==='deck'?Y(sf.y)+(sf.part==='deck'&&sf.y>T+0.1?lip:Math.max(3,T*s))+2
+        :sf.part==='worktop'?Y(sf.y)+Math.max(4,1.5*s)+2:Y(sf.y)+lip+2)+'px';
       el.style.maxWidth=Math.max(40,sf.length*s-8)+'px';
     });
   }
@@ -986,8 +1061,9 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     z.el.textContent=z.text+note;
   }
   function itemBox(item, sf){
-    const tall=item.hFix+item.lift>roomOf(sf)+0.05;
-    return { wIn:item.wFix, hIn:item.hFix+item.lift, lift:item.lift, tall };
+    const h=standH(item,sf);
+    const tall=h+item.lift>roomOf(sf)+0.05;
+    return { wIn:item.wFix, hIn:h+item.lift, lift:item.lift, tall };
   }
   function placeItem(item, sf, cx, box=null, inside=null){
     const el=item.el;
@@ -1002,11 +1078,13 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     const z=ITEM_Z+ln*(sf.depth/sf.lanes);
     /* On a shelf above the eye a thing further back would be drawn below
        the shelf's edge, where the board hides it: it stays on the edge. */
-    const [, by]=sf.kind==='door'?[0,Y(sf.y+(sf.lip||Math.min(2.4,sf.gap*0.35))*0.4)]
+    const hung=sf.kind==='rod'&&!inside&&!under;
+    const [, by]=hung?[0,Y(sf.rodY+0.45-hIn)]:sf.kind==='door'?[0,Y(sf.y+(sf.lip||Math.min(2.4,sf.gap*0.35))*0.4)]
       :sf.kind==='drawer'?[0,Y(sf.y+ln*0.7)]:[0,Math.min(project(cx, sf.y, z)[1], project(cx, sf.y, ITEM_Z)[1])];
     const wPx=Math.round(wIn*s), hPx=Math.round(hIn*s);
     const held=item.container?insideOf(item).length:0;
-    const sig=item.container?`${wPx}x${hPx}:bin:${item.name}:${held}`:`${wPx}x${hPx}:${item.organizer&&item.organizer.type}`;
+    item.hung=hung;
+    const sig=item.container?`${wPx}x${hPx}:bin:${item.name}:${held}`:`${wPx}x${hPx}:${item.organizer&&item.organizer.type}:${hung?'hung':''}`;
     if(el.dataset.sig!==sig){
       el.innerHTML=item.container?binSvg(item, wPx, hPx, held):itemSvg(item, wPx, hPx, Math.round(lift*s), item.uid);
       el.dataset.sig=sig;
@@ -1023,7 +1101,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     el.classList.toggle('wv-tall', !!tall);
     el.classList.toggle('wv-inside', !!inside);
     if(inside) el.tabIndex=-1; else if(!readOnly) el.removeAttribute('tabindex');
-    item.base=sf.kind==='door'||sf.kind==='drawer'||inside||item.container?null:{ cx, y:sf.y, h:hIn, z };
+    item.base=sf.kind==='door'||sf.kind==='drawer'||hung||inside||item.container?null:{ cx, y:sf.y, h:hIn, z };
     paintDepth(item);
     const where=sf.row&&(sf.row.lv||sf.row.level)||'';
     const count=items.filter(i=>i.sk===item.sk).length;
@@ -1046,7 +1124,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     const k=Math.min(1,room/total);
     let x=c.cx-total*k/2;
     inside.forEach(i=>{
-      placeItem(i, c.sf, x+i.wFix*k/2, { wIn:i.wFix*k, hIn:Math.max(1.2,i.hFix*Math.max(k,0.6)), lift:0, tall:false }, b);
+      placeItem(i, c.sf, x+i.wFix*k/2, { wIn:i.wFix*k, hIn:Math.max(1.2,standH(i,c.sf)*Math.max(k,0.6)), lift:0, tall:false }, b);
       x+=i.wFix*k;
     });
   }
@@ -1139,6 +1217,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
   let dragging=null, press=null, target=null, lastX=0, tilt=0, fullBin=null;
   const handlers={ onDrop:null, canDrop:null, onSelect:null, onSurfaceTap:null, announce:null, onBinFull:null, onTop:null };
   let selected=null;
+  const allowed=(item,sf)=>holdsIt(sf,item)&&(!handlers.canDrop||handlers.canDrop(item, sf));
 
   function surfaceAt(clientX, clientY, item){
     const r=stage.getBoundingClientRect();
@@ -1148,7 +1227,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
       if(!u.active||u.host===item) continue;
       if(xIn<u.bx0-0.5||xIn>u.bx1+0.5||yIn<u.y-0.5||yIn>u.y+u.gap) continue;
       const base=surfaceOf(u.index);
-      if(handlers.canDrop&&base&&!handlers.canDrop(item, base)) break;
+      if(base&&!allowed(item, base)) break;
       if(!items.some(i=>i!==item&&i.sk===u.key)) return { index:u.index, key:u.key, slot:0, sf:base, under:u };
     }
     // Into a bin, over where it stood when the drag began, while it has room.
@@ -1157,13 +1236,13 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
       const q=b.box0||b.el.getBoundingClientRect();
       if(clientX<q.left||clientX>q.right||clientY<q.top-8||clientY>q.bottom) continue;
       const base=surfaceByKey(b.sk);
-      if(handlers.canDrop&&base&&!handlers.canDrop(item, base)) break;
+      if(base&&!allowed(item, base)) break;
       if(!holds(b,item)){ fullBin=b; break; }
       return { index:b.shelfIndex, key:`in:${b.id}`, slot:insideOf(b).filter(i=>i!==item).length, sf:base, into:b };
     }
     let bestSf=null, bestD=Infinity;
     surfaces.forEach(sf=>{
-      if(handlers.canDrop&&!handlers.canDrop(item, sf)) return;
+      if(!allowed(item, sf)) return;
       const top=sf.y+(sf.kind==='door'?sf.gap:Math.min(sf.gap,H-sf.y));
       const dy=yIn<sf.y?sf.y-yIn:yIn>top?yIn-top:0;
       const dx=xIn<sf.x0?sf.x0-xIn:xIn>sf.x1?xIn-sf.x1:0;
@@ -1360,7 +1439,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     let to=here;
     if(dShelf){
       let k=order.indexOf(here)+dShelf;
-      while(order[k]&&handlers.canDrop&&!handlers.canDrop(item, order[k])) k+=dShelf;
+      while(order[k]&&!allowed(item, order[k])) k+=dShelf;
       to=order[k];
       if(!to){ say(`Nothing ${dShelf<0?'above':'below'} ${whereOf(item)}.`); return; }
     }
@@ -1404,7 +1483,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
   const tEls=new Map();
   let top=null, tPress=null;
   const levelName=sf=>sf.rack!=null?'Added rack':String(sf.row&&(sf.row.lv||sf.row.level)||'This level');
-  const footD=(item,sf)=>item.container?spanOf(item,sf)*sf.depth/sf.lanes-0.5
+  const footD=(item,sf)=>sf.kind==='rod'?Math.min(sf.depth-0.6,18):item.container?spanOf(item,sf)*sf.depth/sf.lanes-0.5
     :Math.min(sf.depth/sf.lanes-0.3, ROUND.has(item.kind)&&!item.organizer?item.wFix:Math.max(2.5,item.wFix*0.7));
   const topEl=document.createElement('div');
   topEl.className='wv-top';
@@ -1515,7 +1594,8 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     ghostEl.remove();
     seq.forEach(e=>{
       const d=e.item?footD(e.item, sf):Math.min(e.span*laneDepth-0.3, ghost.d||laneDepth-0.3);
-      const z0=e.lane*laneDepth+0.15;
+      // On a rod a thing hangs across the middle of the closet's depth.
+      const z0=sf.kind==='rod'?(sf.depth-d)/2:e.lane*laneDepth+0.15;
       const left=(e.x-sf.x0)*ts, y=top.h-(z0+d)*ts;
       if(!e.item){
         Object.assign(ghostEl.style,{ left:left+'px', top:y+'px', width:e.w*ts+'px', height:d*ts+'px' });
@@ -1543,8 +1623,9 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     topEl.hidden=false;
     // A drawer has a back and a front like a shelf, and is named as one.
     const edges=topEl.querySelectorAll('.wv-top-edge');
-    edges[0].textContent=sf.kind==='drawer'?'Back of the drawer':'Back of the shelf';
-    edges[1].textContent=sf.kind==='drawer'?'Front of the drawer':'Front edge';
+    edges[0].textContent=sf.kind==='drawer'?'Back of the drawer':sf.kind==='rod'?'Back wall':'Back of the shelf';
+    edges[1].textContent=sf.kind==='drawer'?'Front of the drawer':sf.kind==='rod'?'Front of the closet':'Front edge';
+    board.classList.toggle('wv-top-hung', sf.kind==='rod');
     topSize();
     if(handlers.onTop) handlers.onTop(sf);
     if(handlers.announce) handlers.announce(`${levelName(sf)}, seen from above. The front edge is at the bottom.`);
@@ -1685,6 +1766,13 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
         return p;
       });
     },
+    /* Where a place over a surface is on the screen: fx across it, fy up
+       through its room. For a tap aimed at a spot rather than at a thing. */
+    pointOn(key, fx=0.5, fy=0.5){
+      const sf=surfaceByKey(String(key)), r=stage.getBoundingClientRect();
+      if(!sf) return null;
+      return { x:r.left+X(sf.x0+(sf.x1-sf.x0)*fx), y:r.top+Y(sf.y+sf.gap*fy) };
+    },
     /* The things someone added, as they are saved beside the placements. */
     extras(){ return items.filter(i=>i.own).map(i=>({ id:i.id, name:i.name, size:i.size })); },
     own:{
@@ -1720,7 +1808,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     bin:{
       add(surface){
         const sf=surface&&surface.rack==null?surface:surfaceOf(surface?surface.index:0);
-        if(!sf) return null;
+        if(!sf||sf.kind==='rod') return null;
         const b=binItem({ id:`bin~${binSeq+1}`, label:'', shelfIndex:sf.index, slot:items.filter(i=>i.sk===sf.key).length });
         b.userData=b; b.itemId=b.id;
         b.lane=top?freeLane(sf, b):0;

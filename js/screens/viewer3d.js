@@ -238,11 +238,16 @@ let wallTop=null;
 function wallWord(){
   let type='';
   try{ type=currentLayout().type; }catch{ type=''; }
-  return { word:type==='drawer-bank'||type==='under-bed'?'drawer':'shelf', abreast:type==='under-bed', parts:PART_LAYOUTS.includes(type) };
+  const parts=PART_LAYOUTS.includes(type);
+  /* A closet, a counter, a sink cabinet, a bench: a rod, a worktop, drawers
+     and shelves together, so neither word fits and each place is a spot. */
+  const word=type==='drawer-bank'||type==='under-bed'?'drawer':parts?'spot':'shelf';
+  return { word, abreast:type==='under-bed', parts };
 }
 function moveBarWords(fromAbove){
   const { word, abreast }=mode==='wall'?wallWord():{ word:'shelf', abreast:false };
-  const words=fromAbove?{ up:`Toward the back of the ${word}`, down:`Toward the front of the ${word}` }
+  const words=fromAbove?(word==='spot'?{ up:'Toward the back', down:'Toward the front' }
+      :{ up:`Toward the back of the ${word}`, down:`Toward the front of the ${word}` })
     :abreast?{ up:`To the ${word} before`, down:`To the next ${word}` }:{ up:`Up a ${word}`, down:`Down a ${word}` };
   Object.keys(words).forEach(k=>{
     const btn=document.querySelector(`#v3d-move [data-move="${k}"]`);
@@ -379,6 +384,13 @@ function initBins(){
     showPlaceBar(`${noHover()?'Tap':'Click'} the ${word} for the bin.`);
     announce3d(`Choose where the bin goes: tap a ${word} in the drawing.`);
     detach.pickSurface(surface=>{
+      /* A bin does not hang. From the front the choice stays open for a
+         tap on a shelf; with the rod open from above there is none here. */
+      if(surface&&surface.kind==='rod'){
+        toast('A bin stands on a shelf or the floor, not on the rod.');
+        if(view.top&&view.top.current()){ showPlaceBar(''); return; }
+        return false;
+      }
       showPlaceBar('');
       const bin=view.bin.add(surface);
       if(!bin) return;

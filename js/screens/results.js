@@ -4,6 +4,7 @@ import { state, persistGuestDraft, isMetric, currentPlanInstance, planInstanceIs
 import { escapeHtml, toast } from '../ui.js';
 import { activeSafetyNotes, activeProductNeeds, activeGeometry, activeMapV2, renderZones, modelLabel } from '../plan.js';
 import { wallViewFits } from '../wallView.js';
+import { PART_LAYOUTS } from '../wallParts.js';
 import { areaFor, fmtFt, fmtIn, optionsForHousehold, SPACE_CFG, midSentence } from '../wizard-data.js';
 import { planFromPhotos, planIsSample } from '../planProvenance.js';
 import { currentArchetype, loadCatalog, catalogFailed, catalogProducts, matchProducts, selectionFor, reconcileSelection, fitBadge, searchLinks, priceAsOf, fmtChecked, TYPE_LABEL, packsFor, lineCost, packNote, ILLUSTRATION_NOTE, isIllustration } from '../catalog.js';
@@ -37,9 +38,12 @@ export function syncPlanViewLabels(){
   }catch{ type=''; }
   const wall=wallViewFits(state.space, type);
   /* The wall wording is written for shelves; a unit of drawers is arranged
-     drawer by drawer. */
+     drawer by drawer, and one with a rod, a worktop and drawers together
+     (js/wallParts.js) spot by spot. */
   const drawers=type==='drawer-bank'||type==='under-bed';
-  const worded=text=>drawers?text.replace(/shelves/g,'drawers').replace(/shelf/g,'drawer'):text;
+  const mixed=!drawers&&PART_LAYOUTS.includes(type);
+  const worded=text=>drawers?text.replace(/shelves/g,'drawers').replace(/shelf/g,'drawer')
+    :mixed?text.replace(/^Arrange( your)? shelves$/,'Arrange$1 things').replace(/shelves/g,'spots').replace(/shelf/g,'spot'):text;
   document.querySelectorAll('[data-plan-view-wall]').forEach(el=>{
     if(!el.dataset.planView3d) el.dataset.planView3d=el.textContent;
     el.textContent=wall?worded(el.dataset.planViewWall):el.dataset.planView3d;
