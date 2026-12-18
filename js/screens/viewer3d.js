@@ -23,6 +23,7 @@ import {
   isRoomLayout,roomPlanFor,roomBoardGeometry,roomRowRun,boardYsFor,
   boardYsFromFracs,gapsAboveFor,doorRowsOf,shelfRowsOf,cabinetShelfGeometry,shelfMapForBoards,boardRowIds,BOARD_UNIT_TYPES,hangsDoorRows,plainBoardClearance,arrangementGeometryFor,ARRANGEMENT_VERSION,
 } from '../three/roomBoards.js';
+import { buildWallView, attachWallDrag, wallViewFits } from '../wallView.js';
 
 /* 3D screen wrapper. three.js (~680KB) loads only when this opens. */
 
@@ -37,6 +38,11 @@ let lSideChoice='auto';
 let shelfPlacement='center';
 let rebuildTimer=null;
 let _buildScene=null, _attachDrag=null;
+/* 'wall' draws the space front-on (js/wallView.js), the editing view for the
+   layouts it fits; '3d' is the three.js scene, a preview from there and the
+   only view for everything else. Both answer the same `view` interface. */
+let mode='3d';
+let lastMode='3d';
 
 /* There used to be a webglAvailable() pre-flight here that probed a throwaway
    canvas and, if it got a context, called WEBGL_lose_context.loseContext() to
@@ -285,6 +291,7 @@ function shelfBoardFor(surface, geometry, resolved){
    from one it did, and taken back. */
 function drawnSignature(){
   if(!view) return '';
+  if(view.signature) return view.signature();
   let n=0, sum=0;
   view.scene.traverse(o=>{
     if(!o.isMesh) return;
@@ -454,8 +461,96 @@ function queueRebuild(){
   rebuildTimer=setTimeout(rebuildScene,180);
 }
 
+/* Whether the plan on screen can be drawn front-on (js/wallView.js). */
+export function wallViewAvailable(){
+  return wallViewFits(state.space, currentLayout().type);
+}
+
+/* Build whichever view the mode asks for, into its own surface, and hand it
+   the same drop rules. The canvas's data-layout says a 3D scene assembled
+   and the wall's says the wall did; the other one is cleared. */
+function buildView({ geometry, map, resolved, placements }){
+  const canvas=document.getElementById('v3d-canvas');
+  const wallHost=document.getElementById('v3d-wall');
+  const wall=mode==='wall';
+  if(canvas) canvas.classList.toggle('hide', wall);
+  if(wallHost) wallHost.classList.toggle('hide', !wall);
+  const kids=state.household.kids.present==='yes';
+  if(wall){
+    if(canvas) delete canvas.dataset.layout;
+    view=buildWallView({ geometry, map, placements, host:wallHost, layout:resolved, organizerPlan:organizerPlan(), readOnly:!!state.shareView });
+    wallHost.dataset.layout=resolved.type;
+    detach=attachWallDrag(view, dragOptions(kids));
+  }else{
+    if(wallHost) delete wallHost.dataset.layout;
+    view=_buildScene({ geometry, map, placements, canvas, layout:resolved, organizerPlan:organizerPlan() });
+    canvas.dataset.layout=resolved.type;
+    detach=_attachDrag(view, dragOptions(kids));
+  }
+  updateModeButton();
+}
+
+function updateModeButton(){
+  const btn=document.getElementById('v3d-mode-btn');
+  if(!btn) return;
+  const fits=wallViewAvailable();
+  btn.classList.toggle('hide', !fits);
+  btn.textContent=mode==='wall'?'See it in 3D':'Back to wall view';
+  btn.dataset.mode=mode==='wall'?'3d':'wall';
+}
+
+async function loadScene(){
+  if(_buildScene) return;
+  const [{ buildScene }, { attachDrag }]=await Promise.all([
+    import('../three/scene.js'),
+    import('../three/interact.js'),
+  ]);
+  _buildScene=buildScene;
+  _attachDrag=attachDrag;
+}
+
+/* Wall view to 3D and back. What was moved is carried across, saved or not,
+   so the preview shows the arrangement being worked on. */
+async function switchMode(next){
+  if(next===mode||!view) return;
+  const carried=view.placements();
+  closeShelfBar();
+  if(detach){ detach(); detach=null; showMoveBar(null); showPlaceBar(''); }
+  view.dispose(); view=null;
+  mode=next; lastMode=next;
+  const canvas=document.getElementById('v3d-canvas');
+  const wallHost=document.getElementById('v3d-wall');
+  if(canvas) canvas.classList.toggle('hide', next==='wall');
+  if(wallHost) wallHost.classList.toggle('hide', next!=='wall');
+  if(next==='3d'){
+    const status=document.getElementById('v3d-status');
+    if(status) status.textContent='Loading 3D view…';
+    try{ await loadScene(); }
+    catch(e){
+      if(status) status.textContent='The 3D view could not load. The wall view has everything you need.';
+      mode='wall'; lastMode='wall';
+      placementsCarried=carried;
+      try{ rebuildScene(); } finally{ placementsCarried=null; }
+      return;
+    }
+    const hasWidth=()=>!!(canvas&&canvas.clientWidth);
+    for(let i=0;i<20 && !hasWidth();i++) await new Promise(r=>requestAnimationFrame(r));
+    if(getCurrentScreen()!=='viewer3d') return;
+  }
+  placementsCarried=carried;
+  try{ rebuildScene(); } finally{ placementsCarried=null; }
+  updateHeading();
+}
+
+function initModeButton(){
+  const btn=document.getElementById('v3d-mode-btn');
+  if(!btn||btn.dataset.wired) return;
+  btn.dataset.wired='1';
+  btn.addEventListener('click', ()=>{ switchMode(btn.dataset.mode); });
+}
+
 function rebuildScene(){
-  if(!_buildScene) return;
+  if(mode==='3d'&&!_buildScene) return;
   const canvas=document.getElementById('v3d-canvas');
   if(!canvas) return;
   const placements=placementsCarried||(view?view.placements():
@@ -464,10 +559,7 @@ function rebuildScene(){
   if(view){ view.dispose(); view=null; }
 
   const {geometry,map,resolved,sourceGeometry}=currentSceneInput();
-  view=_buildScene({ geometry, map, placements, canvas, layout:resolved, organizerPlan:organizerPlan() });
-  canvas.dataset.layout=resolved.type;
-  const kids=state.household.kids.present==='yes';
-  detach=_attachDrag(view, dragOptions(kids));
+  buildView({ geometry, map, resolved, placements });
   view.setSize();
   exposeView();
   populateZones(map, resolved, geometry);
@@ -492,7 +584,8 @@ function rebuildScene(){
    An open that is no longer the latest, or whose screen was left, stops
    before it builds, so the next open builds at the real size. */
 let openTicket=0;
-export async function openViewer3d(){
+export async function openViewer3d(opts={}){
+  const asked=opts&&typeof opts==='object'?opts:{};
   go('viewer3d');
   /* A share-link visitor can look but not write. The report already hides its
      owner-only controls this way; the viewer had no equivalent, so Save
@@ -503,32 +596,37 @@ export async function openViewer3d(){
   const status=document.getElementById('v3d-status');
   if(view) return;
   restoreArrangementOptions();
+  /* The wall view where it fits and was asked for (openPlanView, the plan's
+     own buttons); 3D otherwise, which is also what a bare openViewer3d()
+     gets. Back or Forward onto the screen reopens the view last shown. */
+  const wanted=asked.resume?lastMode:(asked.mode||'3d');
+  mode=wanted==='wall'&&wallViewAvailable()?'wall':'3d';
+  lastMode=mode;
+  initModeButton();
   // Every fresh open lands on View, whatever panel was up when the screen
   // was last left; a rebuild (rebuildScene) never touches the tabs.
   initPanelTabs();
   initKeysButton();
   selectPanel('view');
   const canvas=document.getElementById('v3d-canvas');
-  status.textContent='Loading 3D view…';
+  status.textContent=mode==='wall'?'':'Loading 3D view…';
   const ticket=++openTicket;
   const abandoned=()=>ticket!==openTicket || getCurrentScreen()!=='viewer3d';
   try{
-    const [{ buildScene }, { attachDrag }]=await Promise.all([
-      import('../three/scene.js'),
-      import('../three/interact.js'),
-    ]);
-    _buildScene=buildScene;
-    _attachDrag=attachDrag;
-    for(let i=0;i<20 && !canvas.clientWidth;i++){
-      await new Promise(r=>requestAnimationFrame(r));
+    canvas.classList.toggle('hide', mode==='wall');
+    const wallHost=document.getElementById('v3d-wall');
+    if(wallHost) wallHost.classList.toggle('hide', mode!=='wall');
+    if(mode==='3d'){
+      await loadScene();
+      for(let i=0;i<20 && !canvas.clientWidth;i++){
+        await new Promise(r=>requestAnimationFrame(r));
+      }
     }
     if(abandoned()) return;
     const {geometry,map,resolved,sourceGeometry}=currentSceneInput();
     const placements=(state.arrangement && state.arrangement.placements)||[];
-    view=buildScene({ geometry, map, placements, canvas, layout:resolved, organizerPlan:organizerPlan() });
-    canvas.dataset.layout=resolved.type;
-    const kids=state.household.kids.present==='yes';
-    detach=attachDrag(view, dragOptions(kids));
+    buildView({ geometry, map, resolved, placements });
+    if(mode==='wall') view.setSize();
     initMoveBar();
     initShelfBar();
     resizeHandler=()=>view && view.setSize();
@@ -593,15 +691,20 @@ function updateHeading(){
   const kind=provenance();
   const name=midSentence((state.ai&&state.ai.spaceType)||state.space||'space');
   const title=document.getElementById('v3d-title');
-  if(title) title.textContent = kind==='shared' ? `The ${name}, standing up`
-    : kind==='sample' ? `The sample ${name}, standing up`
-    : `Your ${name}, standing up`;
+  const tail=mode==='wall'?'shelf by shelf':'standing up';
+  if(title) title.textContent = kind==='shared' ? `The ${name}, ${tail}`
+    : kind==='sample' ? `The sample ${name}, ${tail}`
+    : `Your ${name}, ${tail}`;
   // The drawing's accessible name says whose space it is, the way the title does.
   const canvas=document.getElementById('v3d-canvas');
   if(canvas) canvas.setAttribute('aria-label', 'Three-dimensional drawing of '
     + (kind==='shared' ? `the ${name}` : kind==='sample' ? `the sample ${name}` : `your ${name}`));
   const intro=document.getElementById('v3d-intro');
-  if(intro) intro.textContent = (noHover()
+  if(intro) intro.textContent = (mode==='wall'
+    ? (noHover()
+      ? 'Drag anything to another shelf or along one, and it snaps into place. Tap an item to move it with the arrows. '
+      : 'Drag anything to another shelf or along one, and it snaps into place. Click an item to move it with the arrows. ')
+    : noHover()
     ? 'Drag to spin it around, pinch to zoom. Tap an item to choose it, then drag it or use the arrows to move it. '
     : 'Drag to spin it around, scroll to zoom. Drag an item to move it, or click it to use the arrows. ')
     + (shelfEditAllowed(currentLayout())?`${noHover()?'Tap':'Click'} a shelf to raise, lower, add or remove it. `:'') + {
@@ -704,7 +807,7 @@ export function resetArrangement(){
   lSideChoice='auto';
   shelfPlacement='center';
   disposeViewer3d();
-  openViewer3d();
+  openViewer3d({ mode:lastMode });
   toast('Back to the recommended arrangement');
 }
 
@@ -720,6 +823,17 @@ export function disposeViewer3d(){
   }
   if(view){ view.dispose(); view=null; }
   dirty=false;
+}
+
+/* The plan's own way in: the wall view for a layout it draws, 3D for the
+   rest (main.js exposes it to the buttons). */
+export function openPlanView(){
+  if(!view) restoreArrangementOptions();
+  return openViewer3d({ mode:wallViewAvailable()?'wall':'3d' });
+}
+
+export function openViewer3dResume(){
+  return openViewer3d({ resume:true });
 }
 
 const ZONE_COLORS=['var(--honey)','var(--primary-bg)','var(--sage-bg)','var(--surface-3)','var(--primary-line)'];
@@ -1106,6 +1220,7 @@ const spotlightHint=()=>noHover()?'Tap a zone to spotlight it.':'Hover a zone to
    shelf come up, and the zone's own label is left to the toggle. */
 function spotlightShelf(shelfIndex, on){
   if(!view) return;
+  if(view.spotlight){ view.spotlight(shelfIndex, on); return; }
   view.items.filter(item=>item.userData.shelfIndex===shelfIndex).forEach(item=>{
     item.material.emissive.setHex(on?0x26372c:0x000000);
     if(item.userData.label) item.userData.label.visible=on;

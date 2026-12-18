@@ -332,3 +332,50 @@
 .v3d-organizer-chip[data-type="divider"] i{background:var(--stock)}
 .v3d-organizer-chip[data-type="turntable"] i{border-radius:50%;background:var(--tint-2)}
 .v3d-organizer-chip[data-type="riser"] i{background:var(--ink)}
+
+/* ---------- wall view (js/wallView.js) ----------
+   The space front-on. The SVG draws the unit; the items are buttons laid
+   over it, so each one is a real target for a finger, a mouse and a key. */
+.v3d-wrap:has(.v3d-wall:not(.hide)){display:flex;flex-direction:column}
+.v3d-wrap:has(.v3d-wall:not(.hide)) .v3d-tools{position:static;order:-1;max-width:calc(100% - 64px);padding:10px 10px 0}
+.v3d-mode-btn{background:var(--ink);color:var(--stock);border-color:var(--ink)}
+.v3d-mode-btn:hover{background:var(--primary-2);border-color:var(--primary-2)}
+.v3d-wall{position:relative;padding:4px 0 14px;touch-action:pan-y;
+  background:radial-gradient(120% 80% at 50% 30%,var(--stock),var(--tint))}
+.wv-stage{position:relative;margin:0 auto;user-select:none;-webkit-user-select:none}
+.wv-svg{position:absolute;inset:0;display:block}
+.wv-items{position:absolute;inset:0}
+.wv-case{fill:#f3efe6;stroke:#d9cfbd;stroke-width:1.2}
+.wv-lip{fill:#e3cfa9}
+.wv-door{fill:#ece6da;stroke:#d2c8b6;stroke-width:1}
+.wv-door-in{fill:#e4ddcf}
+.wv-bin{fill:#cfc6b6;stroke:#b8ad99;stroke-width:.8}
+.wv-target{fill:rgba(58,115,80,.10);stroke:var(--primary,#3a7350);stroke-width:2;stroke-dasharray:6 4}
+.wv-zone{position:absolute;z-index:4;pointer-events:none;
+  padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.92);box-shadow:0 1px 2px rgba(30,30,20,.12);
+  font-family:var(--sans);font-size:var(--fs-2xs);font-weight:700;line-height:1.5;color:#3b4237;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wv-zone[hidden]{display:none}
+.wv-item{position:absolute;padding:0;margin:0;border:0;background:none;cursor:grab;touch-action:none;
+  border-radius:4px;transition:left .22s cubic-bezier(.2,.8,.2,1),top .22s cubic-bezier(.2,.8,.2,1),transform .18s ease;
+  filter:drop-shadow(0 2px 1.5px rgba(50,40,20,.22))}
+.wv-item-svg{display:block;overflow:visible}
+.wv-item-svg text{font-family:var(--sans);font-weight:700;fill:#2f342c}
+.wv-item:hover{filter:drop-shadow(0 3px 3px rgba(50,40,20,.28)) brightness(1.03)}
+.wv-item:focus-visible,.wv-item.wv-selected{outline:2px solid var(--spot,#3a7350);outline-offset:3px}
+.wv-item.wv-spot{filter:drop-shadow(0 0 6px rgba(58,115,80,.7))}
+.wv-item.wv-lifted{transition:transform .12s ease;z-index:20 !important;cursor:grabbing;
+  filter:drop-shadow(0 18px 14px rgba(40,30,10,.32))}
+.wv-dragging .wv-item:not(.wv-lifted){cursor:grabbing}
+.wv-picking .wv-stage{cursor:copy}
+.wv-picking .wv-item{pointer-events:none}
+.wv-item.wv-settle{animation:wv-settle .42s cubic-bezier(.3,1.6,.5,1)}
+@keyframes wv-settle{0%{transform:translateY(-10px) scale(1.06)}60%{transform:translateY(1px) scale(.99)}100%{transform:none}}
+@media (prefers-reduced-motion: reduce){
+  .wv-item{transition:none}
+  .wv-item.wv-settle{animation:none}
+}
+/* On a tall wall the foot of the drawing can be a screen away from the item
+   just chosen, so the bars ride the bottom of the window instead. */
+.v3d-wrap:has(.v3d-wall:not(.hide)){overflow:clip}
+.v3d-wrap:has(.v3d-wall:not(.hide)) .v3d-move{position:sticky;bottom:8px;left:auto;right:auto;margin:0 8px 8px;z-index:30}

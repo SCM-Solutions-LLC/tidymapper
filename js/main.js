@@ -31,6 +31,10 @@ async function openViewer3d(...args){
   const m = await import('./screens/viewer3d.js');
   return m.openViewer3d(...args);
 }
+async function openPlanView(...args){
+  const m = await import('./screens/viewer3d.js');
+  return m.openPlanView(...args);
+}
 async function saveArrangement(...args){
   const m = await import('./screens/viewer3d.js');
   return m.saveArrangement(...args);
@@ -55,7 +59,7 @@ Object.assign(window, {
   // module loads (js/planScreens.js).
   ...planScreenGlobals(),
   openAuth, closeAuth, sendAuthCode, verifyAuthCode, dashSignOut,
-  openViewer3d, saveArrangement, resetArrangement,
+  openViewer3d, openPlanView, saveArrangement, resetArrangement,
   // Answers "is telemetry actually running?" from the console. See
   // telemetryStatus() for why this exists.
   telemetryStatus,

@@ -57,14 +57,14 @@ test('the report actions keep their names when they shrink to icons', async ({ p
 
   // Wide: both labels are drawn.
   await page.setViewportSize({ width: 1280, height: 800 });
-  await expect(page.getByRole('button', { name: 'View in 3D' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Arrange shelves' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Edit answers' })).toBeVisible();
 
   /* Narrow: the label is visually hidden, not removed. A button whose text
      were simply dropped would still pass a visibility check while losing its
      accessible name, so assert the name and the collapse separately. */
   await page.setViewportSize({ width: 360, height: 800 });
-  await expect(page.getByRole('button', { name: 'View in 3D' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Arrange shelves' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Edit answers' })).toBeVisible();
   const labelWidth = await page.locator('.appbar .results-only .btn-label').first()
     .evaluate((el) => el.getBoundingClientRect().width);

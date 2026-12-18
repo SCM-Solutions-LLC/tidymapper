@@ -226,7 +226,7 @@ export function go(id, opts={}){
      left, and openViewer3d (the only way in) was never called again, so the
      screen came back frozen on its last frame with nothing listening. It calls
      go('viewer3d') itself; that lands on the current entry and pushes none. */
-  if(id==='viewer3d' && popping && from!=='viewer3d') import('./screens/viewer3d.js').then(m=>m.openViewer3d());
+  if(id==='viewer3d' && popping && from!=='viewer3d') import('./screens/viewer3d.js').then(m=>m.openViewer3dResume());
   if(id==='customize') loadCustomize().then(m=>{ if(current==='customize') m.buildCustomize(); },
     ()=>toast('Could not load these options. Check your connection and try again.'));
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active','entering'));

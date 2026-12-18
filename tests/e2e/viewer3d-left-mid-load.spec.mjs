@@ -12,13 +12,15 @@ test('a 3D view left while loading draws at the canvas size when reopened', asyn
   let release;
   const held = new Promise((r) => { release = r; });
   await page.route('**/js/three/scene.js', async (route) => { await held; await route.continue(); });
-  await page.locator('#res-actions').getByRole('button', { name: 'Open the 3D view' }).click();
+  // openViewer3d itself: the sample pantry's buttons open the wall view,
+  // which loads no three.js, and this is about the 3D load.
+  await page.evaluate(() => { window.openViewer3d(); });
   await expect(page.locator('#screen-viewer3d')).toHaveClass(/active/);
   await page.getByRole('button', { name: '‹ Back to plan' }).click();
   await expect(page.locator('#screen-results')).toHaveClass(/active/);
   release();
   await page.waitForTimeout(1500);   // the abandoned load finishes behind the report
-  await page.locator('#res-actions').getByRole('button', { name: 'Open the 3D view' }).click();
+  await page.evaluate(() => { window.openViewer3d(); });
   await page.locator('#v3d-canvas[data-layout]').waitFor({ state: 'attached', timeout: 20_000 });
   await page.waitForTimeout(500);
   const size = await page.evaluate(() => {

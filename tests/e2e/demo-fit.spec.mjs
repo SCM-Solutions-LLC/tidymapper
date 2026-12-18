@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures.mjs';
+import { openPlan3d } from './helpers.mjs';
 
 /* The sample plan is the one plan every visitor can open, and its 3D view
    opened with a warning: "2 organizers from your list have no spot in this
@@ -16,8 +17,7 @@ test('the sample plan opens in 3D with every organizer placed and fitting', asyn
   await page.getByRole('button', { name: 'View a sample plan' }).click();
   await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 40_000 });
 
-  await page.getByRole('button', { name: 'Open the 3D view' }).first().click();
-  await expect(page.locator('#screen-viewer3d')).toHaveClass(/active/);
+  await openPlan3d(page);
   // The organizer panel and the fit note are written together, once the scene
   // is built, so a visible chip means the note has been decided.
   await expect(page.locator('#v3d-organizer-list .v3d-organizer-chip').first()).toBeVisible({ timeout: 15_000 });
@@ -60,8 +60,7 @@ async function walkWizardTo3d(page, space, label) {
     await next.click();
   }
   await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 40_000 });
-  await page.getByRole('button', { name: 'Open the 3D view' }).first().click();
-  await expect(page.locator('#screen-viewer3d')).toHaveClass(/active/);
+  await openPlan3d(page);
   await expect(page.locator('#v3d-organizer-list .v3d-organizer-chip').first()).toBeVisible({ timeout: 15_000 });
 }
 
