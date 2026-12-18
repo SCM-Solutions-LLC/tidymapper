@@ -429,7 +429,7 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
      And a line of the plan that names several ("Beer bottles") is that many
      separate things, each moved on its own. A group an organizer holds (a
      bin of snacks, cans on a riser) still moves as the organizer does. */
-  const roomOf=sf=>sf.kind==='door'?sf.gap-1:sf.kind==='drawer'?sf.gap-0.4:Math.max(2,sf.gap-T-1.2);
+  const roomOf=sf=>sf.kind==='door'?sf.gap-1:sf.kind==='drawer'?sf.gap-1.2:Math.max(2,sf.gap-T-1.2);
   const liftFor=(item,room)=>{
     const org=item.organizer&&item.organizer.type;
     return item.riserKind==='shelf'?clamp(room*0.42,3,7):org==='riser'?Math.min(3.5,room*0.3):org==='turntable'?0.9:0;
@@ -622,13 +622,24 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
       out+=`<polygon fill="rgba(190,226,232,.42)" points="${pts([f(bd.x0,bd.y),f(bd.x1,bd.y),b(bd.x1,bd.y),b(bd.x0,bd.y)])}"/>`
         +`<rect x="${X(bd.x0)}" y="${Y(bd.y)}" width="${(bd.x1-bd.x0)*s}" height="${Math.max(2.5,s*0.35)}" fill="rgba(120,176,186,.85)"/>`;
     });
+    /* One row of the plan is one drawer here. fridgePlan draws a lone
+       crisper row as two fronts, and its things were packed straight across
+       the wall between them. */
+    const rowsAt=yy=>[...fridge.slots.values()].filter(q=>q.kind==='drawer'&&q.part==='drawer'&&q.y===yy);
+    const fronts=[];
     fridge.drawers.forEach(dr=>{
+      const rows=rowsAt(dr.y), n=fridge.drawers.filter(q=>q.y===dr.y).length;
+      if(rows.length&&rows.length<n){
+        if(!fronts.some(q=>q.y===dr.y)) rows.forEach(q=>fronts.push({ x:q.x, w:q.length+1, y:dr.y, h:dr.h }));
+      } else fronts.push(dr);
+    });
+    fronts.forEach(dr=>{
       const w=dr.w-1;
-      out+=R(dr.x-w/2,dr.y+0.3,dr.x+w/2,dr.y+dr.h-0.8,'rx="3" fill="rgba(214,236,240,.34)" stroke="rgba(120,160,170,.8)" stroke-width="1"')
+      out+=R(dr.x-w/2,dr.y+0.3,dr.x+w/2,dr.y+dr.h-0.8,'class="wv-drawer" rx="3" fill="rgba(214,236,240,.34)" stroke="rgba(120,160,170,.8)" stroke-width="1"')
         +R(dr.x-Math.min(3,w*0.2),dr.y+dr.h-2,dr.x+Math.min(3,w*0.2),dr.y+dr.h-1.5,'rx="1.5" fill="#b5b8b2"');
     });
     fridge.freezerBaskets.forEach(bk=>{
-      out+=R(bk.x0+0.4,bk.y,bk.x1-0.4,bk.y+bk.h,'rx="3" fill="rgba(206,224,238,.30)" stroke="rgba(130,160,185,.75)" stroke-width="1"');
+      out+=R(bk.x0+0.4,bk.y,bk.x1-0.4,bk.y+bk.h,'class="wv-drawer" rx="3" fill="rgba(206,224,238,.30)" stroke="rgba(130,160,185,.75)" stroke-width="1"');
       for(let k=1;k<bk.splits;k++){
         const x=bk.x0+(bk.x1-bk.x0)*k/bk.splits;
         out+=`<line x1="${X(x)}" y1="${Y(bk.y+bk.h)}" x2="${X(x)}" y2="${Y(bk.y)}" stroke="rgba(130,160,185,.75)"/>`;
@@ -771,7 +782,11 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
     const { wIn, hIn, lift, tall }=box||itemBox(item, sf);
     item.wIn=wIn;
     item.cell={ cx, w:wIn, lift, sf };
-    const [, by]=sf.kind==='door'?[0,Y(sf.y+(sf.lip||Math.min(2.4,sf.gap*0.35))*0.4)]:project(cx, sf.y, ITEM_Z);
+    /* A drawer is looked into through its clear front, so what is in it
+       stands on the front plane with no top or side showing. Set back like
+       a shelf's things, it rose out over the drawer's rim. */
+    const [, by]=sf.kind==='door'?[0,Y(sf.y+(sf.lip||Math.min(2.4,sf.gap*0.35))*0.4)]
+      :sf.kind==='drawer'?[0,Y(sf.y)]:project(cx, sf.y, ITEM_Z);
     const wPx=Math.round(wIn*s), hPx=Math.round(hIn*s);
     const sig=`${wPx}x${hPx}:${item.organizer&&item.organizer.type}`;
     if(el.dataset.sig!==sig){
@@ -784,7 +799,7 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
     el.style.top=Math.round(by-hPx)+'px';
     el.style.zIndex=under?'4':sf.kind==='door'?'3':'2';
     el.classList.toggle('wv-tall', !!tall);
-    item.base=sf.kind==='door'?null:{ cx, y:sf.y, h:hIn };
+    item.base=sf.kind==='door'||sf.kind==='drawer'?null:{ cx, y:sf.y, h:hIn };
     paintDepth(item);
     const where=sf.row&&(sf.row.lv||sf.row.level)||'';
     const count=items.filter(i=>i.sk===item.sk).length;

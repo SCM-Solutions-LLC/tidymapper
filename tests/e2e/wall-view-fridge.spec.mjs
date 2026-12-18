@@ -168,3 +168,35 @@ test('door bins are drawn on an open door each side of a French door, with their
   const beers = await page.locator('.wv-item[data-item-id*="beer-bottles"]').count();
   expect(beers).toBe(2);
 });
+
+/* Saawan, 12-18, on the first fridge wall view: the things in the crisper
+   and meat drawers stuck out over the drawer's front. They stood set back
+   like things on a shelf, which lifts them on screen, and one crisper row
+   was packed across the wall between two drawn drawers. */
+test('what is in a drawer is drawn inside that drawer', async ({ page }) => {
+  const served = validatePlan(structuredClone(PLAN_1218), { scan: SCAN_1218 });
+  await page.goto('/index.html');
+  await page.waitForFunction(() => typeof window.openPlanView === 'function');
+  await page.evaluate(async (plan) => {
+    const [{ normalizeAi }, { state }] = await Promise.all([import('/js/plan.js'), import('/js/state.js')]);
+    state.space = 'fridge'; state.setup = 'frenchdoor'; state.dims = null;
+    state.ai = normalizeAi(plan);
+    await window.openPlanView();
+  }, served.value);
+  await page.locator('#v3d-wall[data-layout="fridge"]').waitFor({ state: 'attached', timeout: 20_000 });
+  await page.waitForTimeout(550);
+  const held = await page.evaluate(() => {
+    const v = window.__v3dView;
+    const boxes = [...v.host.querySelectorAll('.wv-drawer')].map((d) => d.getBoundingClientRect());
+    const drawerKeys = new Set(v.surfaces.filter((s) => s.kind === 'drawer').map((s) => s.key));
+    return v.items.filter((i) => drawerKeys.has(i.sk)).map((i) => {
+      // The whole of the thing, its top and side faces too.
+      const r = i.el.getBoundingClientRect();
+      const g = i.el.querySelector('svg') ? i.el.querySelector('svg').getBBox() : null;
+      const top = g ? Math.min(r.y, r.y + g.y) : r.y;
+      return { name: i.name, inside: boxes.some((b) => top >= b.y - 1.5 && r.bottom <= b.bottom + 1.5 && r.x >= b.x - 1.5 && r.right <= b.right + 1.5) };
+    });
+  });
+  expect(held.length).toBeGreaterThan(3);
+  for (const h of held) expect(h.inside, `${h.name} sticks out of its drawer`).toBe(true);
+});
