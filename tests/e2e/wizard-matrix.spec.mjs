@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.mjs';
-import { expandChapters } from './helpers.mjs';
+import { expandChapters, openPlan3d } from './helpers.mjs';
 
 /* E2E matrix: drive the real wizard (space → setup → measure →
    photos → household → contents → goals → style → effort → shopping → review)
@@ -125,7 +125,7 @@ for (const [areaId, [, , label]] of Object.entries(MATRIX)) {
     for (const k of keys) expect(k).toMatch(/^[a-zA-Z]+-[a-z]+-[a-z]+$/);
 
     // (b) Measurements typed in feet round-trip into the 3D status line in inches.
-    await page.getByRole('button', { name: 'Open the 3D view' }).first().click();
+    await openPlan3d(page);
     await expect(page.locator('#v3d-status')).toContainText(
       `Built from your measurements: ${DIMS_IN.w}″w × ${DIMS_IN.h}″h × ${DIMS_IN.d}″d`,
       { timeout: 15_000 },
