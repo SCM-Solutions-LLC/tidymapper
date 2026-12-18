@@ -6,7 +6,7 @@
 const WIDTHS={
   garment:{s:7,m:9,l:11},shoe:{s:7,m:9,l:11},linen:{s:7,m:9,l:11},
   bottle:{s:3.5,m:4.25,l:5},can:{s:3.5,m:4.25,l:5},dish:{s:5,m:7,l:9},
-  tool:{s:4,m:6,l:8},food:{s:5,m:7,l:9},container:{s:8,m:10,l:13},
+  tool:{s:4,m:6,l:8},food:{s:5,m:7,l:9},produce:{s:3.5,m:4.5,l:6},container:{s:8,m:10,l:13},
   'small-item':{s:4,m:6,l:8},
 };
 

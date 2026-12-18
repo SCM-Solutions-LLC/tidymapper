@@ -28,12 +28,27 @@ import { naturalItemWidth, naturalOrganizerWidth } from './three/capacity.js';
 import { evenShelfFracs } from './three/viewerOptions.js';
 import { boardYsFromFracs, gapsAboveFor, doorRowsOf, shelfRowsOf, hangsDoorRows } from './three/roomBoards.js';
 import { openDoor, binOf } from './three/doorBins.js';
+import { fridgePlan } from './three/fridgePlan.js';
 
 /* The layouts this view draws: one stack of levels on one wall. A walk-in
    or an L is several walls and still opens in 3D. */
 export const WALL_VIEW_LAYOUTS=['shelves','cabinet'];
 export function wallViewFits(space, layoutType){
+  if(space==='fridge') return layoutType==='fridge';
   return space==='pantry' && WALL_VIEW_LAYOUTS.includes(layoutType);
+}
+
+/* How many of a thing the plan's one line stands for. "Beer bottles" is a
+   few bottles and each is its own thing to move; "Butter" is one. The plan
+   carries no count, so this reads the name: a plural of something small. It
+   never depends on the shelf, so a thing is the same things wherever it
+   goes. */
+const UNIT_COUNTS={ bottle:2, can:3, produce:3, food:2, dish:2 };
+export function unitCountFor(name, kind, size){
+  const text=String(name||'').trim();
+  if(!/[a-z]s$/i.test(text)||/ss$/i.test(text)) return 1;
+  const n=UNIT_COUNTS[kind]||1;
+  return size==='l'?Math.min(n,2):n;
 }
 
 const T=0.75;
@@ -45,6 +60,8 @@ const ACCENT={ eye:'#3a7350', 'kid-safe':'#7db894', 'keep-high':'#c9973d' };
 const FOCAL=64;            // inches from eye to front plane, for the depth
 const ITEM_D=5;            // how deep an item reads, in inches, for its side and top faces
 const ITEM_Z=2.2;          // how far back from the shelf's front edge things stand
+const NAME_MIN_PX=58;      // narrower than this, an item's name is a bubble, not a tag
+const PACK_GAP=0.3;        // inches between neighbours: touching, not spaced
 const LIFT_PX=4;           // how far past a tap a press must travel to be a drag
 
 export function slug(s){ return String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''); }
@@ -187,6 +204,13 @@ function unitShape(kind, x, w, top, h, color, uid, k){
     for(let i=0;i<n;i++) s+=`<rect x="${x}" y="${top+i*ph}" width="${w}" height="${ph-0.6}" rx="${ph*0.45}" fill="${g}"/>`;
     return s;
   }
+  case 'produce':{
+    // A loose vegetable or fruit: round, with a stem end.
+    const rx=w/2, ry=h/2;
+    return `<ellipse cx="${x+rx}" cy="${top+ry}" rx="${rx}" ry="${ry}" fill="${g}"/>`
+      +`<ellipse cx="${x+rx*0.72}" cy="${top+ry*0.62}" rx="${rx*0.28}" ry="${ry*0.2}" fill="#fff" opacity=".28"/>`
+      +`<path d="M${x+rx} ${top+1} q${rx*0.1} ${-Math.min(4,h*0.14)} ${rx*0.42} ${-Math.min(4,h*0.14)}" stroke="#5d7a4a" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
+  }
   default:{
     // A box or a bag: a lid band and a little give at the top for food.
     const bag=kind==='food'&&k%2===1;
@@ -230,7 +254,7 @@ function organizerLayer(type, w, h, lift, front){
 }
 
 function itemSvg(item, wPx, hPx, liftPx, uid){
-  const units=clamp(Math.floor((item.wIn+1)/(naturalItemWidth(item.kind,item.size)+1)),1,3);
+  const units=Math.max(1,item.count||1);
   const gap=units>1?Math.max(1.5,wPx*0.04):0;
   const uw=(wPx-gap*(units-1))/units;
   const body=hPx-liftPx;
@@ -268,6 +292,9 @@ function itemSvgWrap(item, wPx, hPx, liftPx, uid, shapes, tiered){
   const name=item.name.length>chars?item.name.slice(0,chars-1)+'…':item.name;
   const lw=Math.min(wPx-2,name.length*fs*0.56+8);
   const ly=Math.max(1,body*0.55-fs*0.65);
+  /* One bottle is too narrow to carry its name, so it wears it as a bubble
+     that comes up when it is pointed at, chosen or carried. */
+  const narrow=wPx<NAME_MIN_PX;
   return `<svg class="wv-item-svg" viewBox="0 0 ${wPx} ${hPx}" width="${wPx}" height="${hPx}" aria-hidden="true">`
     +`<defs><linearGradient id="${uid}-g" x1="0" x2="1"><stop offset="0" stop-color="${shade(item.color,0.86)}"/><stop offset=".42" stop-color="${shade(item.color,1.1)}"/><stop offset="1" stop-color="${shade(item.color,0.78)}"/></linearGradient></defs>`
     +`<ellipse cx="${wPx/2}" cy="${hPx-0.5}" rx="${wPx*0.56}" ry="${Math.max(1.5,hPx*0.035)}" fill="rgba(45,35,15,.22)"/>`
@@ -275,9 +302,9 @@ function itemSvgWrap(item, wPx, hPx, liftPx, uid, shapes, tiered){
     +`<g class="wv-depth"></g>`
     +shapes
     +(org?organizerLayer(org,wPx,hPx,liftPx,true):'')
-    +`<g class="wv-tag"><rect x="${(wPx-lw)/2}" y="${ly}" width="${lw}" height="${fs*1.35}" rx="2.5" fill="#fffdf7" stroke="rgba(40,40,30,.18)"/>`
-    +`<text x="${wPx/2}" y="${ly+fs*1.02}" font-size="${fs}" text-anchor="middle">${esc(name)}</text></g>`
-    +`</svg>`;
+    +(narrow?'':`<g class="wv-tag"><rect x="${(wPx-lw)/2}" y="${ly}" width="${lw}" height="${fs*1.35}" rx="2.5" fill="#fffdf7" stroke="rgba(40,40,30,.18)"/>`
+    +`<text x="${wPx/2}" y="${ly+fs*1.02}" font-size="${fs}" text-anchor="middle">${esc(name)}</text></g>`)
+    +`</svg>`+(narrow?`<span class="wv-name" aria-hidden="true">${esc(item.name)}</span>`:'');
 }
 
 /* ---------- the view ---------- */
@@ -295,19 +322,21 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
   /* The rows on a door, drawn as a door swung open beside the unit with a
      bin per row; the rest on boards, board j carrying the j-th of them, the
      way layouts/shelves.js and layouts/cabinet.js count them. */
-  const doorRows=hangsDoorRows(layout)?[...doorRowsOf(map, layout)].sort((a,b)=>a-b):[];
+  const fridge=layout&&layout.type==='fridge'
+    ?fridgePlan({ setup:layout.setup, map, layout, width:W, height:H, depth:D }):null;
+  const doorRows=!fridge&&hangsDoorRows(layout)?[...doorRowsOf(map, layout)].sort((a,b)=>a-b):[];
   const shelfRows=doorRows.length?shelfRowsOf(map, layout):null;
   const lastRow=Math.max(-1,...map.map((r,i)=>Number.isInteger(r&&r.shelfIndex)?r.shelfIndex:i));
   const boardRow=j=>!shelfRows?j:j<shelfRows.length?shelfRows[j]:lastRow+1+(j-shelfRows.length);
   const x0=-W/2+T+1, x1=W/2-T-1;
   const surfaces=[];
-  shelfYs.forEach((y,j)=>{
+  if(!fridge) shelfYs.forEach((y,j)=>{
     const index=boardRow(j);
     surfaces.push({ index, key:String(index), kind:'shelf', row:rowsByShelf.get(index)||null, y, gap:gapAbove[j], x0, x1, length:x1-x0, board:y<H-T*2&&y>T*1.6 });
   });
   const doorGap=2.2;
   const doorW=layout&&layout.type==='cabinet'?W/2:Math.min(W-2*T,24);
-  const doorDrawnW=doorW*0.62;   // swung toward the viewer, so foreshortened
+  const doorDrawnW=doorW*0.9;    // laid nearly flat, so its bins are wide enough to fill
   const doorX0=W/2+doorGap, doorX1=doorX0+doorDrawnW;
   /* Door racks the reader added from the inventory hang in the door's free
      bins, one each, as racks of the door's own row: things put there stay
@@ -330,6 +359,35 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
       surfaces.push({ index:home, key:`${home}:r${k}`, rack:k, kind:'door', row:rowsByShelf.get(home)||null, y:rack.binYs[b], gap:rack.binH+2.5,
         x0:doorX0+1.2, x1:doorX1-1.2, length:doorDrawnW-2.4,
         flash:!!flashNeedKey&&(need.productId===flashNeedKey||need.pickedProductId===flashNeedKey||needKeyFor(need)===flashNeedKey) });
+    });
+  }
+  /* A fridge: its shelves, drawers and freezer where fridgePlan puts them,
+     and each door laid open flat beside the box, on its hinge side, with
+     its bins facing out. */
+  const panels=[];
+  if(fridge){
+    fridge.doors.forEach(d=>{
+      const dw=d.width*0.78;
+      const left=d.hinge==='left';
+      const px0=left?-W/2-doorGap-dw:W/2+doorGap, px1=px0+dw;
+      panels.push({ d, px0, px1 });
+    });
+    fridge.slots.forEach(slot=>{
+      const row=rowsByShelf.get(slot.index)||null;
+      if(slot.kind==='door'){
+        const panel=panels.find(q=>q.d.role===slot.door&&q.d.hinge===slot.hinge&&q.d.binYs[slot.bin]===slot.y)||panels[0];
+        const d=panel.d, b=slot.bin;
+        // Open above up to the next bin, which is why a tall bottle stands in one.
+        const above=b>0?d.binYs[b-1]-d.binYs[b]-0.8:d.y1-d.binYs[b]-1.5;
+        surfaces.push({ index:slot.index, key:String(slot.index), kind:'door', part:'door', row, y:slot.y,
+          gap:Math.max(d.binH+2.5,Math.min(above,13)), lip:Math.min(2.4,d.binH*0.6),
+          x0:panel.px0+1.2, x1:panel.px1-1.2, length:panel.px1-panel.px0-2.4, panel });
+        (panel.used=panel.used||new Set()).add(b);
+        return;
+      }
+      const inset=slot.kind==='drawer'?0.5:0;
+      surfaces.push({ index:slot.index, key:String(slot.index), kind:slot.kind, part:slot.part, row,
+        y:slot.y+inset, gap:slot.gap, x0:slot.x-slot.length/2, x1:slot.x+slot.length/2, length:slot.length, board:false });
     });
   }
   surfaces.sort((a,b)=>a.index-b.index||b.y-a.y);
@@ -358,6 +416,65 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
   items.forEach(i=>{
     const o=i.organizer;
     i.riserKind=o&&o.type==='riser'?(o.needType==='can-riser'?'can':'shelf'):'';
+  });
+  /* ---------- one size per thing, one thing per unit ----------
+
+     A thing keeps one size wherever it stands. It used to be drawn as wide
+     as its share of the shelf and as tall as the shelf allowed, so the same
+     box grew and shrank from shelf to shelf (Saawan, 12-18). The size comes
+     from what it is; the height gives way only to the shelf the plan put it
+     on, since the plan says it fits there. Anywhere lower it is drawn as it
+     is and flagged too tall.
+
+     And a line of the plan that names several ("Beer bottles") is that many
+     separate things, each moved on its own. A group an organizer holds (a
+     bin of snacks, cans on a riser) still moves as the organizer does. */
+  const roomOf=sf=>sf.kind==='door'?sf.gap-1:sf.kind==='drawer'?sf.gap-0.4:Math.max(2,sf.gap-T-1.2);
+  const liftFor=(item,room)=>{
+    const org=item.organizer&&item.organizer.type;
+    return item.riserKind==='shelf'?clamp(room*0.42,3,7):org==='riser'?Math.min(3.5,room*0.3):org==='turntable'?0.9:0;
+  };
+  items.forEach(i=>{
+    const home=surfaceOf(i.row.shelfIndex);
+    const room=home?roomOf(home):60;
+    i.lift=liftFor(i, room);
+    i.hFix=Math.max(1.6,Math.min(i.hIn, room-i.lift));
+    i.nat=naturalItemWidth(i.kind,i.size);
+    i.count=unitCountFor(i.name,i.kind,i.size);
+  });
+  const groupW=i=>i.organizer
+    ?Math.max(i.count*i.nat+(i.count-1)*0.8+1.2, i.riserKind==='shelf'?9:7)
+    :i.count*(i.nat+PACK_GAP)-PACK_GAP;
+  /* Fewer of a thing rather than a shelf drawn over full: the count gives
+     way to the shelf the plan chose, once, before anything is moved. */
+  surfaces.forEach(sf=>{
+    if(sf.rack!=null) return;
+    const here=items.filter(i=>i.row.shelfIndex===sf.index);
+    const used=()=>here.reduce((a,i)=>a+groupW(i)+PACK_GAP,-PACK_GAP);
+    for(let guard=0;guard<40&&used()>sf.length;guard++){
+      const most=here.filter(i=>i.count>1).sort((a,b)=>b.count-a.count)[0];
+      if(!most) break;
+      most.count--;
+    }
+    /* Still too wide with one of each: the plan put them all here, so they
+       fit here, and it is the guessed widths that are off. They narrow
+       together, once, and keep that width wherever they go. */
+    const fit=Math.min(1,Math.max(0.55,(sf.length-PACK_GAP*(here.length-1))/Math.max(1,here.reduce((a,i)=>a+groupW(i),0))));
+    here.forEach(i=>{ i.wFix=(i.organizer?groupW(i):i.nat)*fit; });
+  });
+  items.forEach(i=>{ if(i.wFix==null) i.wFix=i.organizer?groupW(i):i.nat; });
+  items.slice().forEach(i=>{
+    if(i.organizer||i.count<2) return;
+    const n=i.count;
+    i.count=1;
+    for(let k=1;k<n;k++){
+      const id=`${i.id}~${k}`;
+      const placed=placements.find(q=>q.itemId===id);
+      const at=placed&&surfaceOf(placed.shelfIndex)?placed:null;
+      items.push({ ...i, id, unitOf:i.id, unitK:k,
+        shelfIndex:at?at.shelfIndex:i.shelfIndex, slot:at?at.slot:i.slot+k*0.01,
+        spot:at&&typeof at.spot==='string'?at.spot:'' });
+    }
   });
   const unders=items.filter(i=>i.riserKind==='shelf').map(host=>({ key:`u:${host.id}`, kind:'under', host, index:host.shelfIndex, active:false, x0:0, x1:0, y:0, gap:0 }));
   const underOf=k=>unders.find(u=>u.key===k)||null;
@@ -395,7 +512,17 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
   stage.appendChild(layer);
   host.appendChild(stage);
 
-  const minX=-W/2-1.5, maxX=(doorRows.length?doorX1:W/2)+1.5;
+  /* On a narrow screen a fridge door with nothing planned on it is left
+     out: two empty doors took 40% of a phone's width and left the fridge
+     itself five pixels to the inch. */
+  let shown=panels;
+  let minX=0, maxX=0;
+  function extents(avail){
+    shown=avail<600?panels.filter(q=>q.d.rows.length):panels;
+    minX=Math.min(-W/2,...shown.map(q=>q.px0))-1.5;
+    maxX=Math.max(doorRows.length?doorX1:W/2,...shown.map(q=>q.px1))+1.5;
+  }
+  extents(Math.max(240, host.clientWidth||600));
   const minY=-4, maxY=H+1.5;
   let s=6, ox=0, oy=0, pxW=0, pxH=0;
   const X=x=>ox+(x-minX)*s;
@@ -408,10 +535,13 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
 
   function measure(){
     const avail=Math.max(240, host.clientWidth||600);
+    extents(avail);
     const tall=typeof innerHeight==='number'?innerHeight:800;
     const maxPxH=avail<600?Math.max(520,tall*0.86):clamp(tall*0.98,480,920);
     s=Math.min((avail-24)/(maxX-minX), maxPxH/(maxY-minY));
     pxW=(maxX-minX)*s; pxH=(maxY-minY)*s;
+    // Small drawing, small tags: at phone scale a full-size tag covers a shelf.
+    host.classList.toggle('wv-compact', s<6.5);
     ox=(avail-pxW)/2; oy=10;
     stage.style.height=(pxH+20)+'px';
     svg.setAttribute('width', String(avail));
@@ -422,6 +552,15 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
   /* The static frame is drawn once per size; the perspective parts are
      repainted as the eye moves. */
   let dyn=null, zoneEls=[], highlight=null, labelsOn=true;
+  /* A fridge door laid open: the panel, its liner, and the hinge side's
+     edge against the box. */
+  function fridgeDoors(){
+    return shown.map(({ d, px0, px1 })=>{
+      const y0=Math.max(0,d.y0), y1=Math.min(H,d.y1);
+      return `<rect class="wv-door wv-door-fridge" x="${X(px0)}" y="${Y(y1)}" width="${(px1-px0)*s}" height="${(y1-y0)*s}" rx="${Math.min(6,s)}"/>`
+        +`<rect class="wv-door-in wv-door-in-fridge" x="${X(px0+0.9)}" y="${Y(y1-0.9)}" width="${(px1-px0-1.8)*s}" height="${(y1-y0-1.8)*s}" rx="${Math.min(4,s*0.7)}"/>`;
+    }).join('');
+  }
   function drawFrame(){
     const doorPart=doorRows.length?(()=>{
       const yb=T, yt=H-T, grow=H*0.035;
@@ -440,8 +579,8 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
         <pattern id="wv-weave" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="3" height="6" fill="rgba(255,240,210,.22)"/></pattern>
       </defs>
       <ellipse cx="${X((minX+maxX)/2)}" cy="${Y(0)}" rx="${pxW*0.55}" ry="${Math.max(10,s*3)}" fill="url(#wv-floor)"/>
-      ${doorPart}
-      <rect class="wv-case" x="${X(-W/2)}" y="${Y(H)}" width="${W*s}" height="${H*s}" rx="${Math.min(6,s)}"/>
+      ${doorPart}${fridgeDoors()}
+      <rect class="wv-case${fridge?' wv-case-fridge':''}" x="${X(-W/2)}" y="${Y(H)}" width="${W*s}" height="${H*s}" rx="${Math.min(6,s)}"/>
       <g class="wv-dyn"></g>`;
     dyn=svg.querySelector('.wv-dyn');
     // Zone tags hang under each board's front edge, as in the 3D view.
@@ -449,16 +588,84 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
     zoneEls=surfaces.filter(sf=>sf.row).map(sf=>{
       const el=document.createElement('span');
       el.className='wv-zone'+(sf.kind==='door'?' wv-zone-door':'');
-      el.textContent=sf.rack!=null?'Added rack':zoneLabelText(sf.row);
+      const text=sf.rack!=null?'Added rack':zoneLabelText(sf.row);
+      el.textContent=text;
       el.dataset.shelfIndex=String(sf.index);
       el.hidden=!labelsOn;
       stage.appendChild(el);
-      return { el, sf };
+      sf.full=false;
+      return { el, sf, text };
+    });
+  }
+
+  /* The fridge's inside: a cool liner going back, glass shelves, clear
+     drawers, the freezer where this model keeps it, and the bins on each
+     open door. Items are drawn over it, so a drawer is looked into from the
+     front. */
+  function paintFridge(){
+    const ix0=-W/2+T, ix1=W/2-T, iy0=T, iy1=H-T;
+    const b=(x,y)=>project(x,y,D-T);
+    const f=(x,y)=>[X(x),Y(y)];
+    const R=(x0,y0,x1,y1,attrs)=>`<rect x="${X(x0)}" y="${Y(y1)}" width="${(x1-x0)*s}" height="${(y1-y0)*s}" ${attrs}/>`;
+    let out=`<polygon fill="#eef3f3" points="${pts([b(ix0,iy1),b(ix1,iy1),b(ix1,iy0),b(ix0,iy0)])}"/>`
+      +`<polygon fill="#f6f9f9" points="${pts([f(ix0,iy1),b(ix0,iy1),b(ix0,iy0),f(ix0,iy0)])}"/>`
+      +`<polygon fill="#e6eded" points="${pts([f(ix1,iy1),b(ix1,iy1),b(ix1,iy0),f(ix1,iy0)])}"/>`
+      +`<polygon fill="#e9efef" points="${pts([f(ix0,iy1),f(ix1,iy1),b(ix1,iy1),b(ix0,iy1)])}"/>`
+      +`<polygon fill="#dfe7e7" points="${pts([f(ix0,iy0),f(ix1,iy0),b(ix1,iy0),b(ix0,iy0)])}"/>`;
+    const fz=fridge.freezer;
+    if(fz) out+=R(fz.x0,fz.y0,fz.x1,fz.y1,'fill="rgba(170,200,225,.22)"');
+    fridge.dividers.forEach(d=>{
+      out+=d.axis==='y'?R(ix0,d.at-T,ix1,d.at+T,'fill="#f4f5f2" stroke="#d5dad8" stroke-width=".8"')
+        :R(d.at-T/2,iy0,d.at+T/2,iy1,'fill="#f4f5f2" stroke="#d5dad8" stroke-width=".8"');
+    });
+    fridge.boards.forEach(bd=>{
+      out+=`<polygon fill="rgba(190,226,232,.42)" points="${pts([f(bd.x0,bd.y),f(bd.x1,bd.y),b(bd.x1,bd.y),b(bd.x0,bd.y)])}"/>`
+        +`<rect x="${X(bd.x0)}" y="${Y(bd.y)}" width="${(bd.x1-bd.x0)*s}" height="${Math.max(2.5,s*0.35)}" fill="rgba(120,176,186,.85)"/>`;
+    });
+    fridge.drawers.forEach(dr=>{
+      const w=dr.w-1;
+      out+=R(dr.x-w/2,dr.y+0.3,dr.x+w/2,dr.y+dr.h-0.8,'rx="3" fill="rgba(214,236,240,.34)" stroke="rgba(120,160,170,.8)" stroke-width="1"')
+        +R(dr.x-Math.min(3,w*0.2),dr.y+dr.h-2,dr.x+Math.min(3,w*0.2),dr.y+dr.h-1.5,'rx="1.5" fill="#b5b8b2"');
+    });
+    fridge.freezerBaskets.forEach(bk=>{
+      out+=R(bk.x0+0.4,bk.y,bk.x1-0.4,bk.y+bk.h,'rx="3" fill="rgba(206,224,238,.30)" stroke="rgba(130,160,185,.75)" stroke-width="1"');
+      for(let k=1;k<bk.splits;k++){
+        const x=bk.x0+(bk.x1-bk.x0)*k/bk.splits;
+        out+=`<line x1="${X(x)}" y1="${Y(bk.y+bk.h)}" x2="${X(x)}" y2="${Y(bk.y)}" stroke="rgba(130,160,185,.75)"/>`;
+      }
+    });
+    if(fz&&fz.kind==='drawer') out+=R(-Math.min(8,W*0.25),fz.y1-1.4,Math.min(8,W*0.25),fz.y1-0.7,'rx="2" fill="#b5b8b2"');
+    shown.forEach(({ d, px0, px1 })=>{
+      d.binYs.forEach(y=>{
+        const lip=Math.min(2.4,d.binH*0.6);
+        out+=R(px0+0.6,y,px1-0.6,y+lip,'class="wv-bin wv-bin-fridge" rx="2"');
+      });
+    });
+    surfaces.forEach(sf=>{
+      if(highlight!==sf.key) return;
+      out+=R(sf.x0-0.4,sf.y,sf.x1+0.4,sf.y+sf.gap,'class="wv-target" rx="4"');
+    });
+    dyn.innerHTML=out;
+    zoneEls.forEach(({el,sf})=>{
+      const inside=sf.kind==='drawer';
+      /* A shelf's tag hangs under its edge and a door bin's under the bin,
+         as on a pantry shelf. A drawer's would hang into the drawer below,
+         and the tag of the shelf over the drawers into them, so those two
+         sit at the right instead, where things packed from the left come
+         last: a drawer's inside its top, that shelf's just above its edge. */
+      const overDrawer=sf.kind==='shelf'&&fridge.drawers.some(dr=>Math.abs(dr.y+dr.h-sf.y)<1.5);
+      const right=inside||overDrawer;
+      el.style.left=right?'auto':(X(sf.x0)+(sf.kind==='door'?0:4))+'px';
+      el.style.right=right?Math.max(0,stage.clientWidth-X(sf.x1)+4)+'px':'auto';
+      el.style.top=(inside?Y(sf.y+sf.gap)+3:overDrawer?Y(sf.y)-(s<6.5?19:25)
+        :Y(sf.y)+(sf.kind==='door'?3:Math.max(2.5,s*0.35)+2))+'px';
+      el.style.maxWidth=Math.max(40,sf.length*s-(sf.kind==='door'?0:8))+'px';
     });
   }
 
   function paint(){
     if(!dyn) return;
+    if(fridge) return paintFridge();
     const ix0=-W/2+T, ix1=W/2-T, iy0=T, iy1=H-T;
     const b=(x,y)=>project(x,y,D-T);
     const f=(x,y)=>[X(x),Y(y)];
@@ -524,36 +731,47 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
     item.uid=`wv${n}`;
   });
 
-  /* Where each item on a surface goes: equal cells along it, in slot order,
-     as scene.js reflow does. `ghost` leaves a gap for an item being dragged. */
+  /* Where each thing on a surface goes: side by side from the left edge,
+     touching, in slot order. Equal cells used to space them out, which left
+     air between things on a shelf someone is trying to fill. `ghost` holds
+     a place open for the thing being carried. More than the surface is wide
+     and they overlap evenly, and the zone's tag says the shelf is full. */
   function layoutSurface(sf, ghost=null){
     const here=items.filter(i=>i.sk===sf.key&&i!==dragging).sort((a,b)=>a.slot-b.slot);
     here.forEach((i,k)=>{ i.slot=k; i.shelfIndex=sf.index; });
-    const n=here.length+(ghost&&ghost.key===sf.key?1:0);
-    if(!n) return;
-    const cell=sf.length/n;
-    let k=0;
-    here.forEach(i=>{
-      if(ghost&&ghost.key===sf.key&&k===ghost.slot) k++;
-      placeItem(i, sf, sf.x0+cell*(k+0.5), cell);
-      k++;
+    const hold=ghost&&ghost.key===sf.key?ghost:null;
+    const seq=here.map(i=>({ item:i, w:i.wFix }));
+    if(hold) seq.splice(clamp(hold.slot,0,seq.length),0,{ item:null, w:hold.w||4 });
+    const total=seq.reduce((a,e)=>a+e.w+PACK_GAP,-PACK_GAP);
+    const over=!hold&&total>sf.length+0.05;
+    const last=seq.length?seq[seq.length-1].w:0;
+    const squeeze=total>sf.length&&seq.length>1?Math.max(0.15,(sf.length-last)/(total-last)):1;
+    let x=sf.x0;
+    seq.forEach(e=>{
+      if(e.item) placeItem(e.item, sf, x+e.w/2);
+      x+=(e.w+PACK_GAP)*squeeze;
     });
+    if(!hold) markFull(sf, over);
   }
-  function itemBox(item, sf, cell){
-    const org=item.organizer&&item.organizer.type;
-    const room=sf.kind==='door'?sf.gap-1:Math.max(2,sf.gap-T-1.2);
-    const lift=item.riserKind==='shelf'?clamp(room*0.42,3,7):org==='riser'?Math.min(3.5,room*0.3):org==='turntable'?0.9:0;
-    const hIn=Math.max(1.6,Math.min(item.hIn, room-lift));
-    const natural=naturalItemWidth(item.kind,item.size);
-    const wIn=Math.max(2.4,Math.min(cell*0.86, Math.max(natural, Math.min(cell*0.86, natural*3+2))));
-    item.wIn=wIn;
-    return { wIn, hIn:hIn+lift, lift };
+  function markFull(sf, over){
+    if(sf.full===over) return;
+    sf.full=over;
+    const z=zoneEls.find(q=>q.sf===sf);
+    if(!z) return;
+    z.el.classList.toggle('wv-zone-full', over);
+    z.el.textContent=z.text+(over?' · full':'');
   }
-  function placeItem(item, sf, cx, cell, box=null){
+  function itemBox(item, sf){
+    const tall=item.hFix+item.lift>roomOf(sf)+0.05;
+    return { wIn:item.wFix, hIn:item.hFix+item.lift, lift:item.lift, tall };
+  }
+  function placeItem(item, sf, cx, box=null){
     const el=item.el;
-    const { wIn, hIn, lift }=box||itemBox(item, sf, cell);
+    const under=!!box;
+    const { wIn, hIn, lift, tall }=box||itemBox(item, sf);
+    item.wIn=wIn;
     item.cell={ cx, w:wIn, lift, sf };
-    const [, by]=sf.kind==='door'?[0,Y(sf.y+Math.min(2.4,sf.gap*0.35)*0.4)]:project(cx, sf.y, ITEM_Z);
+    const [, by]=sf.kind==='door'?[0,Y(sf.y+(sf.lip||Math.min(2.4,sf.gap*0.35))*0.4)]:project(cx, sf.y, ITEM_Z);
     const wPx=Math.round(wIn*s), hPx=Math.round(hIn*s);
     const sig=`${wPx}x${hPx}:${item.organizer&&item.organizer.type}`;
     if(el.dataset.sig!==sig){
@@ -564,12 +782,14 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
     el.style.height=hPx+'px';
     el.style.left=Math.round(X(cx)-wPx/2)+'px';
     el.style.top=Math.round(by-hPx)+'px';
-    el.style.zIndex=box?'4':sf.kind==='door'?'3':'2';
+    el.style.zIndex=under?'4':sf.kind==='door'?'3':'2';
+    el.classList.toggle('wv-tall', !!tall);
     item.base=sf.kind==='door'?null:{ cx, y:sf.y, h:hIn };
     paintDepth(item);
     const where=sf.row&&(sf.row.lv||sf.row.level)||'';
     const count=items.filter(i=>i.sk===item.sk).length;
-    el.setAttribute('aria-label', box?`${item.name}, ${where}, under the riser`:`${item.name}, ${where}, ${item.slot+1} of ${count}`+(item.organizer?`, in a ${String(item.organizer.type).replace('-',' ')}`:''));
+    el.setAttribute('aria-label', under?`${item.name}, ${where}, under the riser`:`${item.name}, ${where}, ${item.slot+1} of ${count}`
+      +(item.organizer?`, in a ${String(item.organizer.type).replace('-',' ')}`:'')+(tall?', too tall for this spot':''));
   }
   /* What stands under a shelf riser: in the riser's own cell, below its
      top, and it goes where the riser goes. */
@@ -588,9 +808,8 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
     if(!ghost||u.bx0==null){ u.bx0=u.x0; u.bx1=u.x1; }
     if(!occ) return;
     occ.shelfIndex=host.shelfIndex; occ.slot=host.slot;
-    const wIn=Math.max(2,c.w*0.76), hIn=Math.max(1.4,Math.min(occ.hIn, c.lift-0.7));
-    occ.wIn=wIn;
-    placeItem(occ, c.sf, c.cx, c.w, { wIn, hIn, lift:0 });
+    const wIn=Math.min(occ.wFix,Math.max(2,c.w*0.76)), hIn=Math.max(1.4,Math.min(occ.hFix, c.lift-0.7));
+    placeItem(occ, c.sf, c.cx, { wIn, hIn, lift:0, tall:occ.hFix>c.lift-0.7+0.05 });
   }
   function relayout(ghost=null){
     surfaces.forEach(sf=>layoutSurface(sf, ghost));
@@ -600,7 +819,7 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
   /* Each item's top and the side that faces the eye, so it reads as a solid
      thing on the shelf rather than a cut-out. Cans and bottles are round and
      keep their own shading. Repainted as the eye moves. */
-  const ROUND=new Set(['can','bottle']);
+  const ROUND=new Set(['can','bottle','produce']);
   function paintDepth(item){
     const el=item.el, g=el&&el.querySelector('.wv-depth');
     if(!g) return;
@@ -680,8 +899,12 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
     });
     if(!bestSf) return null;
     const others=items.filter(i=>i!==item&&i.sk===bestSf.key).sort((a,b)=>a.slot-b.slot);
-    const n=others.length+1, cell=bestSf.length/n;
-    const slot=clamp(Math.floor((xIn-bestSf.x0)/cell),0,others.length);
+    // Before every neighbour whose middle is right of the hand.
+    let slot=0, at=bestSf.x0;
+    for(const o of others){
+      if(xIn>at+o.wFix/2) slot++;
+      at+=o.wFix+PACK_GAP;
+    }
     return { index:bestSf.index, key:bestSf.key, slot, sf:bestSf };
   }
 
@@ -755,7 +978,7 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
       highlight=next.key;
       paint();
       // Going under a riser, the shelf keeps the gap the item left, so nothing shifts.
-      relayout(next.under?{ key:press.from.key, slot:press.from.slot }:{ key:next.key, slot:next.slot });
+      relayout(next.under?{ key:press.from.key, slot:press.from.slot, w:item.wFix }:{ key:next.key, slot:next.slot, w:item.wFix });
     }
   }
   function onUp(e){
@@ -794,7 +1017,7 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
     if(skipClick){ skipClick=false; return; }
     if(e.target.closest('.wv-item')||picking) return;
     if(selected) select(null,false);
-    if(!handlers.onSurfaceTap||readOnly) return;
+    if(!handlers.onSurfaceTap||readOnly||fridge) return;
     const r=stage.getBoundingClientRect();
     const yIn=maxY-(e.clientY-r.top-oy)/s, xIn=minX+(e.clientX-r.left-ox)/s;
     const sf=surfaces.find(x=>x.kind==='shelf'&&xIn>=x.x0-1&&xIn<=x.x1+1&&yIn>=x.y-1.2&&yIn<=x.y+1.6);
@@ -875,7 +1098,7 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
       cancelAnimationFrame(raf);
       stage.removeEventListener('pointermove', onHover);
       host.innerHTML='';
-      host.classList.remove('wv','wv-dragging');
+      host.classList.remove('wv','wv-dragging','wv-compact');
     },
   };
   /* A product just added from the inventory drops onto its item and glows
