@@ -67,7 +67,7 @@ test('the scene carries one zone label per plan row, drawn by default', async ({
   expect(found.every((l) => l.hasNormal), 'a label with no facing cannot be culled').toBe(true);
 });
 
-test('a zone label names the shelf and the job, not just the shelf', async ({ page }) => {
+test('a zone label names the job only, not the place it hangs under', async ({ page }) => {
   await openSettled(page);
 
   /* The sidebar is the reference: whatever it calls zone 1, the drawing has to
@@ -89,6 +89,18 @@ test('a zone label names the shelf and the job, not just the shelf', async ({ pa
   });
   expect(texts.some((t) => t.includes(zoneHead)),
     `no label mentions the zone "${zoneHead}" — labels were: ${texts.join(' | ')}`).toBe(true);
+
+  /* The place ("Top shelf", "Left door: top bin") is said by where the label
+     hangs. Spelling it out too made eleven long pills on a fridge, which read
+     as clutter on the landing's sample (2026-12-18). */
+  const places = await page.evaluate(() => {
+    const out = [];
+    window.__v3dView.scene.traverse((n) => {
+      if (n.userData && n.userData.isZoneLabel) out.push(n.userData.labelText || '');
+    });
+    return out.filter((t) => / · /.test(t.replace(/ · (kid safe|keep high|[a-z ]+)$/, '')));
+  });
+  expect(places, `labels still join place and job: ${places.join(' | ')}`).toEqual([]);
 });
 
 test('the toggle turns every label off and back on, and survives a rebuild', async ({ page }) => {
