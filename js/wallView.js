@@ -54,10 +54,10 @@ function zoneLabelText(row){
   const place=String(row.lv||'').trim();
   const zone=String(row.zone||'').split(/[:·]/)[0].trim();
   const flag=row.safety&&row.safety.flag?` · ${row.safety.flag.replace(/-/g,' ')}`:'';
-  if(!zone) return place+flag;
-  if(!place) return zone+flag;
-  const joined=`${place} · ${zone}`;
-  return (joined.length>38?joined.slice(0,37)+'…':joined)+flag;
+  /* The job only, as in the 3D view (js/three/layouts/helpers.js says why):
+     the label already sits on its shelf. */
+  const name=zone||place;
+  return (name.length>28?name.slice(0,27)+'…':name)+flag;
 }
 
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
