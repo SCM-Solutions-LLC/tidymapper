@@ -514,17 +514,28 @@ async function loadScene(){
    shelf riser, in an added door rack. The 3D view keeps an item's shelf and
    slot, so the spot rides along while the shelf is the same one. */
 let wallSpots=new Map();
+let wallUnits=[];
+const isUnitId=id=>/~\d+$/.test(String(id||''));
 function placementsWithSpots(){
   const list=view.placements();
   if(view.kind==='wall'){
     wallSpots=new Map(list.filter(p=>p.spot).map(p=>[p.itemId,p]));
+    /* The 3D view renumbers the slots of what it does draw, so a unit keeps
+       its place by what stood before it: just ahead of the next drawn thing. */
+    wallUnits=list.filter(p=>isUnitId(p.itemId)).map((u,k)=>({ ...u,
+      slot:list.filter(p=>!isUnitId(p.itemId)&&p.shelfIndex===u.shelfIndex&&p.slot<u.slot).length-0.5+k*0.001 }));
     return list;
   }
   const saved=new Map(((state.arrangement&&state.arrangement.placements)||[]).filter(p=>p&&p.spot).map(p=>[p.itemId,p]));
+  /* The wall view moves each bottle of "Beer bottles" on its own, as
+     entries named `<itemId>~<n>`. The 3D view draws the line as one thing
+     and knows nothing of them, so they are carried past it untouched. */
+  const units=wallUnits.length?wallUnits
+    :((state.arrangement&&state.arrangement.placements)||[]).filter(p=>p&&isUnitId(p.itemId));
   return list.map(p=>{
     const w=wallSpots.get(p.itemId)||saved.get(p.itemId);
     return w&&w.shelfIndex===p.shelfIndex?{ ...p, spot:w.spot }:p;
-  });
+  }).concat(units);
 }
 
 /* Wall view to 3D and back. What was moved is carried across, saved or not,
@@ -604,7 +615,7 @@ function rebuildScene(){
 let openTicket=0;
 export async function openViewer3d(opts={}){
   const asked=opts&&typeof opts==='object'?opts:{};
-  if(!asked.resume) wallSpots=new Map();
+  if(!asked.resume){ wallSpots=new Map(); wallUnits=[]; }
   go('viewer3d');
   /* A share-link visitor can look but not write. The report already hides its
      owner-only controls this way; the viewer had no equivalent, so Save
@@ -721,8 +732,8 @@ function updateHeading(){
   const intro=document.getElementById('v3d-intro');
   if(intro) intro.textContent = (mode==='wall'
     ? (noHover()
-      ? 'Drag anything to another shelf or along one, and it snaps into place. Tap an item to move it with the arrows. '
-      : 'Drag anything to another shelf or along one, and it snaps into place. Click an item to move it with the arrows. ')
+      ? 'Drag any one thing to another shelf or along one. Things sit side by side with no gaps. Tap an item to move it with the arrows. '
+      : 'Drag any one thing to another shelf or along one. Things sit side by side with no gaps. Click an item to move it with the arrows. ')
     : noHover()
     ? 'Drag to spin it around, pinch to zoom. Tap an item to choose it, then drag it or use the arrows to move it. '
     : 'Drag to spin it around, scroll to zoom. Drag an item to move it, or click it to use the arrows. ')

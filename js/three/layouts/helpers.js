@@ -72,30 +72,26 @@ export function accentFor(row){
   return null;
 }
 
-/* The name a shelf goes by, and the job it does, on one line.
+/* The job a shelf does, and nothing else.
 
-   This used to read `row.lv` alone — the place ("top shelf") — while the
-   sidebar beside it listed `row.zone`, the purpose ("Bulk overflow: extra
-   paper goods"). One row of the plan, two names, and nothing on screen saying
-   they were the same row: the controls called them shelves, the sidebar called
-   them zones, and a reader had to work out that a zone IS what a shelf is for.
-   The report already says so in as many words — "Each shelf is a labeled
-   zone" — so the label says both, joined.
+   This used to say both the place and the job ("Left door: top bin · Butter")
+   so the drawing and the sidebar visibly named the same row. On a fridge that
+   is eleven long pills over a small drawing, and Saawan found the landing's
+   "View in 3D" overwhelming (2026-12-18). The place is already said by where
+   the label hangs, under its own shelf, so only the job stays. That is also
+   the sidebar's heading for the row, which keeps the two tied by the same
+   word rather than by a longer label.
 
-   Only the head of the zone goes on the sprite; the rest is already in the
-   sidebar, and a paragraph floating in a 3D scene is not a label. Two shapes
-   turn up and both have to be cut: the model writes "Name: the detail", and
-   the demo scenarios write "Name · detail · detail". Splitting on only the
-   colon left the demo labels as a truncated run-on ("Bulk overflow · Backup
-   pa…") — the detail crowding out the name it was meant to qualify. */
+   Only the head of the zone goes on the sprite; the rest is in the sidebar.
+   Two shapes turn up and both have to be cut: the model writes "Name: the
+   detail", and the demo scenarios write "Name · detail · detail". A row with
+   no zone falls back to its place, so no shelf goes unnamed. */
 function zoneLabelText(row){
   const place=String(row.lv||'').trim();
   const zone=String(row.zone||'').split(/[:·]/)[0].trim();
   const flag=row.safety&&row.safety.flag?` · ${row.safety.flag.replace(/-/g,' ')}`:'';
-  if(!zone) return place+flag;
-  if(!place) return zone+flag;
-  const joined=`${place} · ${zone}`;
-  return (joined.length>38?joined.slice(0,37)+'…':joined)+flag;
+  const name=zone||place;
+  return (name.length>28?name.slice(0,27)+'…':name)+flag;
 }
 
 /* Inches from where a builder asks for its label down to the shelf it names. */

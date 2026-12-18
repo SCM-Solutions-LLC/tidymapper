@@ -33,7 +33,9 @@ for (const device of [null, 'iPhone 13']) {
       await expect(page.locator('#v3d-title')).toContainText('shelf by shelf');
       await expect(page.locator('.wv-item')).toHaveCount(14);
       await expect(page.locator('.wv-zone')).toHaveCount(5);
-      await expect(page.locator('.wv-zone').first()).toContainText('Top shelf');
+      await expect(page.locator('.wv-zone').first()).toContainText('Bulk overflow');
+      // The job only: the place is where the tag hangs (the 3D view does the same).
+      await expect(page.locator('.wv-zone').first()).not.toContainText('Top shelf');
       expect(three).toEqual([]);
     });
   });
@@ -92,9 +94,9 @@ test('a shelf tapped in the wall view opens its bar, and raising it moves the bo
   await openWall(page);
   const before = await page.evaluate(() => window.__v3dView.surfaces.map((s) => [s.index, s.y]));
   // A point on the middle shelf's front edge, clear of the items.
-  await page.locator('.wv-zone', { hasText: 'Middle shelf' }).scrollIntoViewIfNeeded();
+  await page.locator('.wv-zone', { hasText: 'Canned goods' }).scrollIntoViewIfNeeded();
   const at = await page.evaluate(() => {
-    const zone = [...document.querySelectorAll('.wv-zone')].find((z) => z.textContent.startsWith('Middle shelf'));
+    const zone = [...document.querySelectorAll('.wv-zone')].find((z) => z.textContent.startsWith('Canned goods'));
     const r = zone.getBoundingClientRect();
     return { x: r.right + 6, y: r.top - 5 };
   });

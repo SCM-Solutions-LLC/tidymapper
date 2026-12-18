@@ -356,6 +356,18 @@
   font-family:var(--sans);font-size:var(--fs-2xs);font-weight:700;line-height:1.5;color:#3b4237;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wv-zone[hidden]{display:none}
+.wv-compact .wv-zone{padding:0 6px;line-height:1.35;background:rgba(255,255,255,.84)}
+.wv-zone-full{background:#fff3d6;color:#7a5200}
+.wv-case-fridge{fill:#f7f8f6;stroke:#cfd5d2}
+.wv-door-fridge{fill:#f4f5f2;stroke:#cfd5d2}
+.wv-door-in-fridge{fill:#fbfcfa}
+.wv-bin-fridge{fill:rgba(205,228,235,.7);stroke:rgba(120,160,172,.9)}
+.wv-name{display:none;position:absolute;left:50%;bottom:calc(100% + 4px);transform:translateX(-50%);z-index:30;pointer-events:none;
+  padding:2px 7px;border-radius:6px;background:#2f342c;color:#fff;white-space:nowrap;
+  font-family:var(--sans);font-size:var(--fs-2xs);font-weight:700;line-height:1.5}
+.wv-item:hover .wv-name,.wv-item:focus-visible .wv-name,.wv-item.wv-selected .wv-name,.wv-item.wv-lifted .wv-name,.wv-item.wv-spot .wv-name{display:block}
+.wv-dragging .wv-item:not(.wv-lifted) .wv-name{display:none}
+.wv-item.wv-tall{outline:2px dashed #c9973d;outline-offset:2px}
 .wv-item{position:absolute;padding:0;margin:0;border:0;background:none;cursor:grab;touch-action:none;
   border-radius:4px;transition:left .22s cubic-bezier(.2,.8,.2,1),top .22s cubic-bezier(.2,.8,.2,1),transform .18s ease;
   filter:drop-shadow(0 2px 1.5px rgba(50,40,20,.22))}
