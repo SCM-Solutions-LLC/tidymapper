@@ -257,7 +257,7 @@ function itemSvg(item, wPx, hPx, liftPx, uid){
 
 /* ---------- the view ---------- */
 
-export function buildWallView({ geometry, map, placements=[], host, layout, organizerPlan={}, readOnly=false }){
+export function buildWallView({ geometry, map, placements=[], host, layout, organizerPlan={}, readOnly=false, flashNeedKey='' }){
   const W=Math.max(8, Number(geometry.width)||30);
   const H=Math.max(10, Number(geometry.height)||60);
   const D=Math.max(4, Number(geometry.depth)||14);
@@ -556,8 +556,8 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
     if(reduce) return;
     const r=stage.getBoundingClientRect();
     const u=clamp((clientX-r.left)/r.width-0.5,-0.5,0.5), v=clamp((clientY-r.top)/r.height-0.5,-0.5,0.5);
-    aim.x=u*W*0.9;
-    aim.y=H*(0.58-v*0.35);
+    aim.x=u*W*1.25;
+    aim.y=H*(0.58-v*0.5);
     if(!raf) raf=requestAnimationFrame(tick);
   }
   function lookHome(){ aim.x=0; aim.y=H*0.58; if(!reduce&&!raf) raf=requestAnimationFrame(tick); }
@@ -767,6 +767,14 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
       host.classList.remove('wv','wv-dragging');
     },
   };
+  /* A product just added from the inventory drops onto its item and glows
+     for a moment, so the change is seen where it happened. */
+  if(flashNeedKey){
+    items.filter(i=>i.organizer&&i.organizer.needKey===flashNeedKey).forEach(i=>{
+      i.el.classList.add('wv-settle','wv-added');
+      setTimeout(()=>i.el&&i.el.classList.remove('wv-settle','wv-added'), 1600);
+    });
+  }
   return view;
 }
 

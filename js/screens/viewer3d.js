@@ -10,7 +10,7 @@ import { addProductNeed } from './results.js';
 import { getSession } from '../auth.js';
 import { updateSpacePatch } from '../db.js';
 import { resolveLayout, chipArchetypesFor, ARCHETYPE_LABELS } from '../layout.js';
-import { selectedProductNeeds, groupOrganizers, visualTypeFor, isMountedOrganizer } from '../three/organizerKinds.js';
+import { selectedProductNeeds, groupOrganizers, visualTypeFor, isMountedOrganizer, needKeyFor } from '../three/organizerKinds.js';
 import { planFromPhotos, planIsSample } from '../planProvenance.js';
 import { placementFor, wallGroups, levelLabel } from '../placement.js';
 import { fridgeParts, fridgeRowRun } from '../three/fridgePlan.js';
@@ -478,7 +478,8 @@ function buildView({ geometry, map, resolved, placements }){
   const kids=state.household.kids.present==='yes';
   if(wall){
     if(canvas) delete canvas.dataset.layout;
-    view=buildWallView({ geometry, map, placements, host:wallHost, layout:resolved, organizerPlan:organizerPlan(), readOnly:!!state.shareView });
+    view=buildWallView({ geometry, map, placements, host:wallHost, layout:resolved, organizerPlan:organizerPlan(), readOnly:!!state.shareView, flashNeedKey });
+    flashNeedKey='';
     wallHost.dataset.layout=resolved.type;
     detach=attachWallDrag(view, dragOptions(kids));
   }else{
@@ -1046,8 +1047,10 @@ function needFor(entry, level, idx){
   };
 }
 
+let flashNeedKey='';
 function commitInventoryNeed(entry, need){
   if(!addProductNeed(need)) return false;
+  flashNeedKey=need.pickedProductId||needKeyFor(need);
   markDirty();
   queueRebuild();
   populateAddOrganizer();

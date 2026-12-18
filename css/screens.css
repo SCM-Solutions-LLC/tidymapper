@@ -370,6 +370,7 @@
 .wv-picking .wv-stage{cursor:copy}
 .wv-picking .wv-item{pointer-events:none}
 .wv-item.wv-settle{animation:wv-settle .42s cubic-bezier(.3,1.6,.5,1)}
+.wv-item.wv-added{filter:drop-shadow(0 0 7px rgba(58,115,80,.85))}
 @keyframes wv-settle{0%{transform:translateY(-10px) scale(1.06)}60%{transform:translateY(1px) scale(.99)}100%{transform:none}}
 @media (prefers-reduced-motion: reduce){
   .wv-item{transition:none}
