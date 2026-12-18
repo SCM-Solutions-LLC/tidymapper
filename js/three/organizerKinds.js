@@ -125,6 +125,7 @@ export function organizerSpecFor({surface,row,itemKind,space,styles,prefs,produc
       productDims:need.productDims||null,fit:need.fit||'unknown',
       targetZone:need.targetZone||'',
       needKey:needKeyFor(need),
+      needType:need.type||'',
       /* Carried so the viewer's summary can say "you added" against the
          organizers the user put on the list themselves, the way the report
          does. */

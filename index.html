@@ -143,7 +143,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     <span class="step-counter" id="appbar-step"></span>
     <button class="restart" onclick="restart()">Start over</button>
     <button class="navlink results-only" onclick="go('space')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg><span class="btn-label">Edit answers</span></button>
-    <button class="btn btn-primary btn-sm results-only" onclick="openViewer3d()"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px" aria-hidden="true"><path d="M12 3 2 9l10 6 10-6-10-6Z"/><path d="m2 15 10 6 10-6"/><path d="m2 9 10 6 10-6"/></svg><span class="btn-label">View in 3D</span></button>
+    <button class="btn btn-primary btn-sm results-only" onclick="openPlanView()"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px" aria-hidden="true"><path d="M12 3 2 9l10 6 10-6-10-6Z"/><path d="m2 15 10 6 10-6"/><path d="m2 9 10 6 10-6"/></svg><span class="btn-label" data-plan-view-wall="Arrange shelves">View in 3D</span></button>
     <button class="navlink viewer3d-only" onclick="go('results')">&lsaquo; Back to plan</button>
     <button class="btn btn-primary btn-sm" id="nav-cta" onclick="go('space')"><span class="cta-full">Plan my space</span><span class="cta-short">Start</span></button>
   </div>
@@ -636,7 +636,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     </div>
     <figure class="plan-hero-photo">
       <img id="plan-hero-img" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Your illustrated organization plan" onerror="this.closest('.plan-hero-photo').classList.add('hide')">
-      <button class="plan-3d-badge" onclick="openViewer3d()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 9l10 6 10-6-10-6Z"/><path d="m2 15 10 6 10-6"/><path d="m2 9 10 6 10-6"/></svg> Walk through it in 3D</button>
+      <button class="plan-3d-badge" onclick="openPlanView()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 9l10 6 10-6-10-6Z"/><path d="m2 15 10 6 10-6"/><path d="m2 9 10 6 10-6"/></svg> <span data-plan-view-wall="Arrange it shelf by shelf">Walk through it in 3D</span></button>
     </figure>
     <div id="res-share-note" class="callout hide" style="margin-top:18px;grid-column:1/-1"></div>
     <div id="res-fallback-note" class="callout warn hide" style="margin-top:18px;grid-column:1/-1"></div>
@@ -785,10 +785,10 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
 
         <div class="card pad v3d-cta" style="margin-top:18px;display:flex;gap:16px;align-items:center;flex-wrap:wrap">
           <div style="flex:1;min-width:220px">
-            <div style="font-weight:600">Walk around it in 3D</div>
-            <p class="small muted" style="margin:4px 0 0">Rotate, zoom, and drag items between shelves to test a different arrangement before you touch a thing.</p>
+            <div style="font-weight:600" data-plan-view-wall="Arrange it shelf by shelf">Walk around it in 3D</div>
+            <p class="small muted" style="margin:4px 0 0" data-plan-view-wall="Drag items between shelves to test a different arrangement before you touch a thing, then see it in 3D.">Rotate, zoom, and drag items between shelves to test a different arrangement before you touch a thing.</p>
           </div>
-          <button class="btn btn-primary" onclick="openViewer3d()">Open the 3D view</button>
+          <button class="btn btn-primary" onclick="openPlanView()" data-plan-view-wall="Arrange your shelves">Open the 3D view</button>
         </div>
       </section>
 
@@ -849,7 +849,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
       </section>
 
       <div class="report-actions" id="res-actions">
-        <button class="btn btn-primary" onclick="openViewer3d()">Open the 3D view</button>
+        <button class="btn btn-primary" onclick="openPlanView()" data-plan-view-wall="Arrange your shelves">Open the 3D view</button>
         <button class="btn btn-ghost" data-owner-only onclick="go('customize')">Adjust this plan</button>
         <button class="btn btn-ghost" data-owner-only onclick="go('save')">Save &amp; share</button>
         <!-- No data-owner-only: someone reading a shared plan is exactly who
@@ -944,6 +944,10 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
              (js/three/interact.js), and each step is read into the live
              region below. The label names whose space it is (updateHeading). -->
         <canvas id="v3d-canvas" role="application" tabindex="0" aria-label="Three-dimensional drawing of the space" aria-describedby="v3d-keys"></canvas>
+        <!-- The wall view (js/wallView.js): the space front-on, for arranging
+             it. Shown in place of the canvas for the layouts it draws; the
+             3D view is a tap away on the button below. -->
+        <div id="v3d-wall" class="v3d-wall hide" role="group" aria-label="The space seen front-on. Each item is a button: choose one, then use the arrow keys or the move buttons."></div>
         <!-- The sidebar's "Show zone names" switch, on the drawing itself: on a
              phone the sidebar is below the drawing behind a tab, and the names
              are what is in the way when you are looking at it. -->
@@ -953,6 +957,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
                on the shelf the pick is for. Hidden with the add control, for
                "use what I have" and for a share link. -->
           <button type="button" class="v3d-labels-btn hide" id="v3d-inv-btn" data-owner-only>Add a product</button>
+          <button type="button" class="v3d-labels-btn v3d-mode-btn hide" id="v3d-mode-btn" data-mode="3d">See it in 3D</button>
         </div>
         <!-- A shelf chosen for editing (js/screens/viewer3d.js openShelfBar):
              the Adjust tab's count and height sliders, on the shelf itself. -->

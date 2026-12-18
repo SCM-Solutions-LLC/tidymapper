@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures.mjs';
+import { openPlan3d } from './helpers.mjs';
 
 /* The camera distance framed the cabinet body, and for a seven-foot pantry
    that put the top of the cabinet on the top edge of the canvas. Labels sit
@@ -35,7 +36,7 @@ test('the sample plan opens with every label inside the frame', async ({ page })
   await page.goto('/index.html');
   await page.getByRole('button', { name: 'View a sample plan' }).click();
   await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 40_000 });
-  await page.getByRole('button', { name: 'Open the 3D view' }).first().click();
+  await openPlan3d(page);
   await page.locator('#v3d-organizer-list .v3d-organizer-chip').first().waitFor({ timeout: 15_000 });
 
   // The helper is defined in this file, so it goes over as source and runs

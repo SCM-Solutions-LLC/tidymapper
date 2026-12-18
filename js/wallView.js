@@ -1,0 +1,904 @@
+/* ============================================================
+   Wall view: the space drawn front-on, for arranging it.
+
+   Saawan, 12-17: the 3D viewer "is a little clunky and hard to move around,
+   rotate, and move the objects within it". People organize one wall at a
+   time, standing in front of it, so the editing screen is that: the unit
+   seen straight on, every shelf at its real height, and things dragged from
+   shelf to shelf and snapped into place. The depth is drawn, not orbited:
+   the inside of the unit is a one-point perspective whose vanishing point
+   follows the pointer a little, and an item picked up lifts off the shelf
+   and leans with the drag. The 3D view stays one tap away as a preview.
+
+   No three.js. Plain DOM over one SVG, so it opens at once on a phone and
+   needs no WebGL. It reads the same input as js/three/scene.js buildScene
+   (the viewer's geometry, rows and layout) and keeps placements in the same
+   shape ({ itemId, shelfIndex, slot }), so a move made here is where the 3D
+   preview draws it and Save arrangement stores one thing.
+
+   The returned object answers the parts of the 3D view's interface the
+   viewer screen reads (surfaces, items, organizers, placements(),
+   setZoneLabels, dispose), so js/screens/viewer3d.js drives either one.
+   ============================================================ */
+
+import { semanticItemKind, semanticItemHeight } from './three/itemKinds.js';
+import { organizerSpecFor, needKeyFor, isVisualNeed, targetScore, visualTypeFor,
+  surfaceAcceptsOrganizer, isMountedOrganizer } from './three/organizerKinds.js';
+import { naturalItemWidth, naturalOrganizerWidth } from './three/capacity.js';
+import { evenShelfFracs } from './three/viewerOptions.js';
+import { boardYsFromFracs, gapsAboveFor, doorRowsOf, shelfRowsOf, hangsDoorRows } from './three/roomBoards.js';
+import { openDoor, binOf } from './three/doorBins.js';
+
+/* The layouts this view draws: one stack of levels on one wall. A walk-in
+   or an L is several walls and still opens in 3D. */
+export const WALL_VIEW_LAYOUTS=['shelves','cabinet'];
+export function wallViewFits(space, layoutType){
+  return space==='pantry' && WALL_VIEW_LAYOUTS.includes(layoutType);
+}
+
+const T=0.75;
+const SVGNS='http://www.w3.org/2000/svg';
+/* The same item colours as the 3D view (js/three/layouts/helpers.js
+   ITEM_PALETTE), so a thing is the same colour in both. */
+const PALETTE=['#c98f6b','#dcb56c','#8fb393','#86a6c4','#b29bc4','#d29a9a'];
+const ACCENT={ eye:'#3a7350', 'kid-safe':'#7db894', 'keep-high':'#c9973d' };
+const FOCAL=64;            // inches from eye to front plane, for the depth
+const ITEM_D=5;            // how deep an item reads, in inches, for its side and top faces
+const ITEM_Z=2.2;          // how far back from the shelf's front edge things stand
+const LIFT_PX=4;           // how far past a tap a press must travel to be a drag
+
+export function slug(s){ return String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''); }
+export function itemIdFor(shelfIndex, idx, name){ return `${shelfIndex}-${idx}-${slug(name)}`; }
+
+function zoneLabelText(row){
+  const place=String(row.lv||'').trim();
+  const zone=String(row.zone||'').split(/[:·]/)[0].trim();
+  const flag=row.safety&&row.safety.flag?` · ${row.safety.flag.replace(/-/g,' ')}`:'';
+  if(!zone) return place+flag;
+  if(!place) return zone+flag;
+  const joined=`${place} · ${zone}`;
+  return (joined.length>38?joined.slice(0,37)+'…':joined)+flag;
+}
+
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+function shade(hex, f){
+  const n=parseInt(hex.slice(1),16);
+  const ch=s=>clamp(Math.round(((n>>s)&255)*f),0,255);
+  return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
+}
+
+/* ---------- organizers ----------
+
+   Which item gets which organizer, by the 3D view's rules (scene.js, both
+   passes) without its meshes: a plan purchase goes to the row its target
+   names, as many as the row is wide enough for, and what is still owed goes
+   to the best other row that can take it. The organizer travels with its
+   item, as it does in 3D. */
+function assignOrganizers({ map, layout, organizerPlan, items, surfaceLength }){
+  const needs=organizerPlan.productNeeds||[];
+  const rowSurfaceKind=row=>(row&&row.surface)||(layout&&layout.surfaceFor&&layout.surfaceFor(row.shelfIndex))||'shelf';
+  const remaining=new Map();
+  needs.forEach(need=>{
+    if(!isVisualNeed(need)) return;
+    const key=needKeyFor(need);
+    if(key&&!remaining.has(key)) remaining.set(key,Math.max(1,Number(need.qty)||1));
+  });
+  const best=new Map();
+  needs.forEach(need=>{
+    const type=visualTypeFor(need);
+    if(!type) return;
+    let b=0;
+    map.forEach(row=>{ if(surfaceAcceptsOrganizer(rowSurfaceKind(row),type)) b=Math.max(b,targetScore(need.targetZone,row)); });
+    best.set(needKeyFor(need),b);
+  });
+  const claimedPlan=new Set(), claimedRow=new Set();
+  items.forEach(item=>{
+    const row=item.row;
+    const surfaceKind=rowSurfaceKind(row);
+    const available=needs.filter(n=>(remaining.get(needKeyFor(n))||0)>0)
+      .filter(n=>targetScore(n.targetZone,row)>=(best.get(needKeyFor(n))||0));
+    let spec=organizerSpecFor({ surface:surfaceKind,row,itemKind:item.kind,space:organizerPlan.space,
+      styles:organizerPlan.styles,prefs:organizerPlan.prefs,productNeeds:available,existingText:organizerPlan.existingText });
+    if(spec&&spec.source==='plan'){
+      const key=spec.needKey||spec.productId||`${spec.type}:${spec.label||''}`;
+      const claim=`${row.shelfIndex}:${key}`;
+      if(claimedPlan.has(claim)) spec=null;
+      else{
+        claimedPlan.add(claim);
+        if(!remaining.has(key)) remaining.set(key,Math.max(1,Number(spec.qty)||1));
+        const naturalW=Number(spec.productDims&&spec.productDims.w)||naturalOrganizerWidth(spec.type,spec.maxDims||{});
+        const capacity=Math.max(1,Math.floor((surfaceLength(row.shelfIndex)+1)/(naturalW+1)));
+        const left=remaining.get(key);
+        const assigned=Math.min(left,capacity);
+        remaining.set(key,left-assigned);
+        spec=assigned<1?null:{...spec,qty:assigned,requestedTotal:Math.max(1,Number(spec.qty)||1)};
+      }
+    }else if(spec){
+      if(claimedRow.has(row.shelfIndex)) spec=null; else claimedRow.add(row.shelfIndex);
+    }
+    item.organizer=spec;
+  });
+  /* Second pass: what the named level could not hold. */
+  const mountedElsewhere=[];
+  needs.forEach(need=>{
+    const type=visualTypeFor(need), key=needKeyFor(need);
+    if(!type||!key||(remaining.get(key)||0)<=0) return;
+    const naturalW=Number(need.productDims&&need.productDims.w)||naturalOrganizerWidth(type,need.maxDims||{});
+    const rows=map.filter(row=>surfaceAcceptsOrganizer(rowSurfaceKind(row),type))
+      .sort((a,b)=>targetScore(need.targetZone,b)-targetScore(need.targetZone,a)||a.shelfIndex-b.shelfIndex);
+    for(const row of rows){
+      const left=remaining.get(key)||0;
+      if(left<=0) break;
+      const claim=`${row.shelfIndex}:${key}`;
+      if(claimedPlan.has(claim)) continue;
+      const free=items.find(m=>m.row===row&&!m.organizer)||items.find(m=>m.row===row&&m.organizer&&m.organizer.source!=='plan');
+      if(!free) continue;
+      const capacity=Math.floor((surfaceLength(row.shelfIndex)+1)/(naturalW+1));
+      if(capacity<1) continue;
+      const assigned=Math.min(left,capacity);
+      claimedPlan.add(claim);
+      remaining.set(key,left-assigned);
+      free.organizer={ type,source:'plan',maxDims:need.maxDims||null,qty:assigned,requestedTotal:Math.max(1,Number(need.qty)||1),
+        label:need.purpose||'',productId:need.productId||null,productName:need.productName||null,productDims:need.productDims||null,
+        fit:need.fit||'unknown',targetZone:need.targetZone||'',needKey:key,needType:need.type||'',spilled:true,addedByUser:!!need.addedByUser };
+    }
+    const left=remaining.get(key)||0;
+    if(left>0&&isMountedOrganizer(type)){
+      mountedElsewhere.push({ type,qty:left,label:need.productName||need.purpose||'' });
+      remaining.set(key,0);
+    }
+  });
+  let unplaced=0;
+  remaining.forEach(v=>{ unplaced+=Math.max(0,v); });
+  return { mountedElsewhere, unplaced };
+}
+
+/* ---------- drawing one item ----------
+
+   An item is a few of the thing it names, side by side, at the size the
+   3D view gives it: cans as cylinders, bottles with a neck, boxes with a
+   lid. A label strip carries its name, in the plan's own words. */
+function unitShape(kind, x, w, top, h, color, uid, k){
+  const dark=shade(color,0.72), light=shade(color,1.12);
+  const g=`url(#${uid}-g)`;
+  switch(kind){
+  case 'can':{
+    const ry=Math.min(w*0.14,4);
+    return `<rect x="${x}" y="${top+ry}" width="${w}" height="${h-ry}" rx="${Math.min(3,w*0.12)}" fill="${g}"/>`
+      +`<ellipse cx="${x+w/2}" cy="${top+ry}" rx="${w/2}" ry="${ry}" fill="${light}" stroke="${dark}" stroke-width=".6"/>`
+      +`<rect x="${x}" y="${top+h*0.42}" width="${w}" height="${h*0.28}" fill="#fffdf7" opacity=".78"/>`;
+  }
+  case 'bottle':{
+    const neck=w*0.34, nx=x+(w-neck)/2, sh=h*0.3;
+    return `<path d="M${nx} ${top+h*0.1} h${neck} v${sh*0.35} q${(w-neck)/2} ${sh*0.25} ${(w-neck)/2} ${sh*0.7} V${top+h-2} q0 2 -2 2 H${x+2} q-2 0 -2 -2 V${top+h*0.1+sh*1.05} q0 ${-sh*0.45} ${(w-neck)/2} ${-sh*0.7} Z" fill="${g}"/>`
+      +`<rect x="${nx-0.5}" y="${top}" width="${neck+1}" height="${h*0.11}" rx="1.2" fill="${dark}"/>`;
+  }
+  case 'dish':{
+    const n=Math.max(2,Math.round(h/5)), ph=h/n;
+    let s='';
+    for(let i=0;i<n;i++) s+=`<rect x="${x+(i%2)*0.6}" y="${top+i*ph}" width="${w-0.6}" height="${ph-0.8}" rx="${ph/2}" fill="${i%2?light:g}" stroke="${dark}" stroke-width=".5"/>`;
+    return s;
+  }
+  case 'linen':{
+    const n=Math.max(2,Math.round(h/6)), ph=h/n;
+    let s='';
+    for(let i=0;i<n;i++) s+=`<rect x="${x}" y="${top+i*ph}" width="${w}" height="${ph-0.6}" rx="${ph*0.45}" fill="${g}"/>`;
+    return s;
+  }
+  default:{
+    // A box or a bag: a lid band and a little give at the top for food.
+    const bag=kind==='food'&&k%2===1;
+    const lid=Math.min(h*0.16,5);
+    return (bag
+      ?`<path d="M${x+1} ${top+lid*0.6} L${x+w-1} ${top+lid*0.6} L${x+w} ${top+h} L${x} ${top+h} Z" fill="${g}"/>`
+        +`<path d="M${x+1} ${top+lid*0.6} q${w/4} ${-lid*0.8} ${w/2-1} 0 q${w/4} ${-lid*0.8} ${w/2-1} 0" fill="${dark}"/>`
+      :`<rect x="${x}" y="${top}" width="${w}" height="${h}" rx="${Math.min(2.5,w*0.08)}" fill="${g}"/>`
+        +`<rect x="${x}" y="${top}" width="${w}" height="${lid}" rx="${Math.min(2.5,w*0.08)}" fill="${dark}" opacity=".55"/>`);
+  }
+  }
+}
+
+function organizerLayer(type, w, h, lift, front){
+  switch(type){
+  case 'clear-bin':
+    return front
+      ?`<rect x="0.5" y="${h*0.34}" width="${w-1}" height="${h*0.66-0.5}" rx="3" fill="rgba(214,236,240,.38)" stroke="rgba(110,150,160,.85)" stroke-width="1"/>`
+        +`<line x1="2" y1="${h*0.34+1.5}" x2="${w-2}" y2="${h*0.34+1.5}" stroke="#fff" stroke-opacity=".9" stroke-width="1.2"/>`
+      :'';
+  case 'basket':
+    return front
+      ?`<rect x="0.5" y="${h*0.48}" width="${w-1}" height="${h*0.52-0.5}" rx="3" fill="#b98a55" stroke="#8a6238" stroke-width="1"/>`
+        +`<rect x="0.5" y="${h*0.48}" width="${w-1}" height="${h*0.52-0.5}" rx="3" fill="url(#wv-weave)"/>`
+      :'';
+  case 'turntable':
+    return front?'':`<ellipse cx="${w/2}" cy="${h-lift/2}" rx="${w/2}" ry="${Math.max(2,lift/2)}" fill="#e7e2d8" stroke="#9c958a" stroke-width="1"/>`;
+  case 'riser':
+    return front?`<rect x="0" y="${h-lift}" width="${w}" height="4" rx="1" fill="#8f9893"/>`
+      +`<rect x="0" y="${h-lift}" width="${w}" height="1" fill="#dfe5e1"/>`
+      +`<rect x="1" y="${h-lift+3}" width="2.4" height="${lift-3}" fill="#8c958f"/>`
+      +`<rect x="${w-3.4}" y="${h-lift+3}" width="2.4" height="${lift-3}" fill="#8c958f"/>`
+      :`<rect x="4.5" y="${h-lift+5}" width="${w-9}" height="${lift-6}" rx="2" fill="rgba(70,60,40,.05)" stroke="rgba(70,60,40,.28)" stroke-dasharray="3 3"/>`;
+  case 'door-rack':
+    return '';
+  case 'divider':
+    return front?`<g stroke="rgba(90,110,100,.55)" stroke-width="1.4"><line x1="${w*0.33}" y1="${h*0.45}" x2="${w*0.33}" y2="${h}"/><line x1="${w*0.66}" y1="${h*0.45}" x2="${w*0.66}" y2="${h}"/></g>`:'';
+  default:
+    return front?`<rect x="0.5" y="${h*0.55}" width="${w-1}" height="${h*0.45-0.5}" rx="3" fill="rgba(200,190,170,.5)" stroke="rgba(120,110,95,.7)"/>`:'';
+  }
+}
+
+function itemSvg(item, wPx, hPx, liftPx, uid){
+  const units=clamp(Math.floor((item.wIn+1)/(naturalItemWidth(item.kind,item.size)+1)),1,3);
+  const gap=units>1?Math.max(1.5,wPx*0.04):0;
+  const uw=(wPx-gap*(units-1))/units;
+  const body=hPx-liftPx;
+  let shapes='';
+  item.units=[];
+  const org0=item.organizer&&item.organizer.type;
+  if(org0==='riser'&&item.riserKind==='can'){
+    // Stepped: three rows of cans, the back row highest, each step's front
+    // edge showing under the row it carries.
+    const uh=body*0.62, steps=[hPx-liftPx, hPx-liftPx/2, hPx];
+    steps.forEach((base,r)=>{
+      if(r<2) shapes+=`<rect x="0" y="${base}" width="${wPx}" height="${hPx-base}" fill="${r?'#a3aba6':'#959e98'}"/><rect x="0" y="${base}" width="${wPx}" height="1.2" fill="#dfe5e1"/>`;
+      for(let k=0;k<units;k++){
+        const x=k*(uw+gap)+(r===1?uw*0.08:0);
+        shapes+=unitShape(item.kind, x, uw*(r===1?0.84:1), base-uh, uh, item.color, uid, k);
+      }
+    });
+    item.units=null;
+    return itemSvgWrap(item, wPx, hPx, liftPx, uid, shapes, true);
+  }
+  for(let k=0;k<units;k++){
+    // A little variety in height, so a row of three reads as three things.
+    const uh=body*(units>1?[1,0.88,0.95][k]:1);
+    shapes+=unitShape(item.kind, k*(uw+gap), uw, body-uh, uh, item.color, uid, k);
+    item.units.push({ x:k*(uw+gap), w:uw, top:body-uh, h:uh });
+  }
+  return itemSvgWrap(item, wPx, hPx, liftPx, uid, shapes, false);
+}
+
+function itemSvgWrap(item, wPx, hPx, liftPx, uid, shapes, tiered){
+  const org=tiered?'':item.organizer&&item.organizer.type;
+  const body=hPx-liftPx;
+  const fs=clamp(Math.min(hPx*0.2,wPx/6.4),7.5,11);
+  const chars=Math.max(3,Math.floor(wPx/(fs*0.56)));
+  const name=item.name.length>chars?item.name.slice(0,chars-1)+'…':item.name;
+  const lw=Math.min(wPx-2,name.length*fs*0.56+8);
+  const ly=Math.max(1,body*0.55-fs*0.65);
+  return `<svg class="wv-item-svg" viewBox="0 0 ${wPx} ${hPx}" width="${wPx}" height="${hPx}" aria-hidden="true">`
+    +`<defs><linearGradient id="${uid}-g" x1="0" x2="1"><stop offset="0" stop-color="${shade(item.color,0.86)}"/><stop offset=".42" stop-color="${shade(item.color,1.1)}"/><stop offset="1" stop-color="${shade(item.color,0.78)}"/></linearGradient></defs>`
+    +`<ellipse cx="${wPx/2}" cy="${hPx-0.5}" rx="${wPx*0.56}" ry="${Math.max(1.5,hPx*0.035)}" fill="rgba(45,35,15,.22)"/>`
+    +(org?organizerLayer(org,wPx,hPx,liftPx,false):'')
+    +`<g class="wv-depth"></g>`
+    +shapes
+    +(org?organizerLayer(org,wPx,hPx,liftPx,true):'')
+    +`<g class="wv-tag"><rect x="${(wPx-lw)/2}" y="${ly}" width="${lw}" height="${fs*1.35}" rx="2.5" fill="#fffdf7" stroke="rgba(40,40,30,.18)"/>`
+    +`<text x="${wPx/2}" y="${ly+fs*1.02}" font-size="${fs}" text-anchor="middle">${esc(name)}</text></g>`
+    +`</svg>`;
+}
+
+/* ---------- the view ---------- */
+
+export function buildWallView({ geometry, map, placements=[], host, layout, organizerPlan={}, readOnly=false, flashNeedKey='' }){
+  const W=Math.max(8, Number(geometry.width)||30);
+  const H=Math.max(10, Number(geometry.height)||60);
+  const D=Math.max(4, Number(geometry.depth)||14);
+  const NSH=Math.max(1, Math.round(Number(geometry.shelfCount))||(map?map.length:5)||5);
+  const fracs=(Array.isArray(geometry.shelfYFracs)?geometry.shelfYFracs:[]).map(Number).filter(n=>Number.isFinite(n)&&n>=0&&n<=1);
+  const shelfYs=boardYsFromFracs(fracs.length?fracs:evenShelfFracs(NSH), H);
+  const gapAbove=gapsAboveFor(shelfYs, H);
+  const rowsByShelf=new Map(map.map(row=>[row.shelfIndex,row]));
+
+  /* The rows on a door, drawn as a door swung open beside the unit with a
+     bin per row; the rest on boards, board j carrying the j-th of them, the
+     way layouts/shelves.js and layouts/cabinet.js count them. */
+  const doorRows=hangsDoorRows(layout)?[...doorRowsOf(map, layout)].sort((a,b)=>a-b):[];
+  const shelfRows=doorRows.length?shelfRowsOf(map, layout):null;
+  const lastRow=Math.max(-1,...map.map((r,i)=>Number.isInteger(r&&r.shelfIndex)?r.shelfIndex:i));
+  const boardRow=j=>!shelfRows?j:j<shelfRows.length?shelfRows[j]:lastRow+1+(j-shelfRows.length);
+  const x0=-W/2+T+1, x1=W/2-T-1;
+  const surfaces=[];
+  shelfYs.forEach((y,j)=>{
+    const index=boardRow(j);
+    surfaces.push({ index, key:String(index), kind:'shelf', row:rowsByShelf.get(index)||null, y, gap:gapAbove[j], x0, x1, length:x1-x0, board:y<H-T*2&&y>T*1.6 });
+  });
+  const doorGap=2.2;
+  const doorW=layout&&layout.type==='cabinet'?W/2:Math.min(W-2*T,24);
+  const doorDrawnW=doorW*0.62;   // swung toward the viewer, so foreshortened
+  const doorX0=W/2+doorGap, doorX1=doorX0+doorDrawnW;
+  /* Door racks the reader added from the inventory hang in the door's free
+     bins, one each, as racks of the door's own row: things put there stay
+     in that zone. */
+  const rackNeeds=(organizerPlan.productNeeds||[]).filter(n=>n&&n.addedByUser&&visualTypeFor(n)==='door-rack');
+  if(doorRows.length){
+    const addedRacks=rackNeeds.reduce((a,n)=>a+Math.max(1,Number(n.qty)||1),0);
+    const rack=openDoor({ role:layout.type, hinge:'right', x0:0, x1:doorW, y0:T, y1:H-T, bins:Math.min(5,Math.max(3,doorRows.length+addedRacks)) });
+    const used=new Set();
+    doorRows.forEach((index,t)=>{
+      const b=binOf(t, doorRows.length, rack.bins);
+      used.add(b);
+      surfaces.push({ index, key:String(index), kind:'door', row:rowsByShelf.get(index)||null, y:rack.binYs[b], gap:rack.binH+2.5,
+        x0:doorX0+1.2, x1:doorX1-1.2, length:doorDrawnW-2.4 });
+    });
+    const home=doorRows[doorRows.length-1];
+    const owners=rackNeeds.flatMap(n=>Array(Math.max(1,Number(n.qty)||1)).fill(n));
+    [...Array(rack.bins).keys()].filter(b=>!used.has(b)).slice(0, addedRacks).forEach((b,k)=>{
+      const need=owners[k];
+      surfaces.push({ index:home, key:`${home}:r${k}`, rack:k, kind:'door', row:rowsByShelf.get(home)||null, y:rack.binYs[b], gap:rack.binH+2.5,
+        x0:doorX0+1.2, x1:doorX1-1.2, length:doorDrawnW-2.4,
+        flash:!!flashNeedKey&&(need.productId===flashNeedKey||need.pickedProductId===flashNeedKey||needKeyFor(need)===flashNeedKey) });
+    });
+  }
+  surfaces.sort((a,b)=>a.index-b.index||b.y-a.y);
+  const surfaceOf=i=>surfaces.find(s=>s.index===i&&s.rack==null)||null;
+  const surfaceByKey=k=>surfaces.find(s=>s.key===k)||null;
+
+  /* ---------- the items, as data ---------- */
+  const items=[];
+  let colorI=0;
+  map.forEach(row=>{
+    (row.items||[]).forEach((it,idx)=>{
+      const id=itemIdFor(row.shelfIndex, idx, it.name);
+      const placed=placements.find(p=>p.itemId===id);
+      const surfaceKind=row.surface||(layout&&layout.surfaceFor&&layout.surfaceFor(row.shelfIndex))||'shelf';
+      const kind=semanticItemKind(it.name, surfaceKind);
+      const at=placed&&surfaceOf(placed.shelfIndex)?placed:null;
+      items.push({ id, row, kind, name:it.name, size:it.size||'m', flags:it.flags||[],
+        hIn:semanticItemHeight(kind, it.size), color:PALETTE[(colorI++)%PALETTE.length],
+        shelfIndex:at?at.shelfIndex:row.shelfIndex, slot:at?at.slot:idx, spot:at&&typeof at.spot==='string'?at.spot:'' });
+    });
+  });
+  const { mountedElsewhere, unplaced }=assignOrganizers({ map, layout, organizerPlan, items,
+    surfaceLength:i=>{ const s=surfaceOf(i); return s?s.length:W; } });
+  /* A shelf riser is two spots: one thing on top, one underneath. A can
+     riser is stepped, its cans in rows that climb toward the back. */
+  items.forEach(i=>{
+    const o=i.organizer;
+    i.riserKind=o&&o.type==='riser'?(o.needType==='can-riser'?'can':'shelf'):'';
+  });
+  const unders=items.filter(i=>i.riserKind==='shelf').map(host=>({ key:`u:${host.id}`, kind:'under', host, index:host.shelfIndex, active:false, x0:0, x1:0, y:0, gap:0 }));
+  const underOf=k=>unders.find(u=>u.key===k)||null;
+  items.forEach(i=>{
+    i.sk=String(i.shelfIndex);
+    const sp=i.spot;
+    if(sp.startsWith('rack:')){
+      const k=`${i.shelfIndex}:r${sp.slice(5)}`;
+      if(surfaceByKey(k)) i.sk=k;
+    }else if(sp.startsWith('under:')&&!i.riserKind){
+      const u=underOf(`u:${sp.slice(6)}`);
+      if(u&&!items.some(o=>o!==i&&o.sk===u.key)){ i.sk=u.key; i.shelfIndex=u.host.shelfIndex; }
+    }
+  });
+  /* The viewer screen reads item.userData (name, flags, shelfIndex, slot),
+     the way it reads a 3D item. */
+  items.forEach(item=>{
+    item.userData=item;
+    item.itemId=item.id;
+  });
+  const organizers=items.filter(i=>i.organizer).map(i=>({ userData:{ type:i.organizer.type, spec:i.organizer,
+    source:i.organizer.source, shelfIndex:i.row.shelfIndex, addedByUser:!!i.organizer.addedByUser, requestedQty:i.organizer.qty } }));
+
+  /* ---------- the DOM ---------- */
+  host.innerHTML='';
+  host.classList.add('wv');
+  const stage=document.createElement('div');
+  stage.className='wv-stage';
+  const svg=document.createElementNS(SVGNS,'svg');
+  svg.setAttribute('class','wv-svg');
+  svg.setAttribute('aria-hidden','true');
+  stage.appendChild(svg);
+  const layer=document.createElement('div');
+  layer.className='wv-items';
+  stage.appendChild(layer);
+  host.appendChild(stage);
+
+  const minX=-W/2-1.5, maxX=(doorRows.length?doorX1:W/2)+1.5;
+  const minY=-4, maxY=H+1.5;
+  let s=6, ox=0, oy=0, pxW=0, pxH=0;
+  const X=x=>ox+(x-minX)*s;
+  const Y=y=>oy+(maxY-y)*s;
+  /* The vanishing point, in inches: centred on the unit at a standing eye,
+     eased toward the pointer. */
+  const eye={ x:0, y:H*0.58 }, aim={ x:0, y:H*0.58 };
+  const project=(x,y,z)=>{ const f=FOCAL/(FOCAL+z); return [X(eye.x+(x-eye.x)*f), Y(eye.y+(y-eye.y)*f)]; };
+  const pts=a=>a.map(p=>p.map(n=>n.toFixed(1)).join(',')).join(' ');
+
+  function measure(){
+    const avail=Math.max(240, host.clientWidth||600);
+    const tall=typeof innerHeight==='number'?innerHeight:800;
+    const maxPxH=avail<600?Math.max(520,tall*0.86):clamp(tall*0.98,480,920);
+    s=Math.min((avail-24)/(maxX-minX), maxPxH/(maxY-minY));
+    pxW=(maxX-minX)*s; pxH=(maxY-minY)*s;
+    ox=(avail-pxW)/2; oy=10;
+    stage.style.height=(pxH+20)+'px';
+    svg.setAttribute('width', String(avail));
+    svg.setAttribute('height', String(pxH+20));
+    svg.setAttribute('viewBox', `0 0 ${avail} ${pxH+20}`);
+  }
+
+  /* The static frame is drawn once per size; the perspective parts are
+     repainted as the eye moves. */
+  let dyn=null, zoneEls=[], highlight=null, labelsOn=true;
+  function drawFrame(){
+    const doorPart=doorRows.length?(()=>{
+      const yb=T, yt=H-T, grow=H*0.035;
+      return `<polygon class="wv-door" points="${pts([[X(doorX0),Y(yt)],[X(doorX1),Y(yt+grow)],[X(doorX1),Y(yb-grow)],[X(doorX0),Y(yb)]])}"/>`
+        +`<polygon class="wv-door-in" points="${pts([[X(doorX0+0.8),Y(yt-0.8)],[X(doorX1-0.8),Y(yt+grow-1)],[X(doorX1-0.8),Y(yb-grow+1)],[X(doorX0+0.8),Y(yb+0.8)]])}"/>`;
+    })():'';
+    svg.innerHTML=`<defs>
+        <linearGradient id="wv-back" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9e1d1"/><stop offset="1" stop-color="#ddd3c0"/></linearGradient>
+        <linearGradient id="wv-sideL" x1="0" x2="1"><stop offset="0" stop-color="#f2ece0"/><stop offset="1" stop-color="#e3dac9"/></linearGradient>
+        <linearGradient id="wv-sideR" x1="1" x2="0"><stop offset="0" stop-color="#e6ddcc"/><stop offset="1" stop-color="#d9cfbc"/></linearGradient>
+        <linearGradient id="wv-board" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8d6b4"/><stop offset="1" stop-color="#d4bd95"/></linearGradient>
+        <linearGradient id="wv-shadow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(70,52,25,.26)"/><stop offset="1" stop-color="rgba(70,52,25,0)"/></linearGradient>
+        <linearGradient id="wv-aoL" x1="0" x2="1"><stop offset="0" stop-color="rgba(70,52,25,.16)"/><stop offset="1" stop-color="rgba(70,52,25,0)"/></linearGradient>
+        <linearGradient id="wv-aoR" x1="1" x2="0"><stop offset="0" stop-color="rgba(70,52,25,.16)"/><stop offset="1" stop-color="rgba(70,52,25,0)"/></linearGradient>
+        <radialGradient id="wv-floor" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="rgba(60,50,30,.22)"/><stop offset="1" stop-color="rgba(60,50,30,0)"/></radialGradient>
+        <pattern id="wv-weave" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="3" height="6" fill="rgba(255,240,210,.22)"/></pattern>
+      </defs>
+      <ellipse cx="${X((minX+maxX)/2)}" cy="${Y(0)}" rx="${pxW*0.55}" ry="${Math.max(10,s*3)}" fill="url(#wv-floor)"/>
+      ${doorPart}
+      <rect class="wv-case" x="${X(-W/2)}" y="${Y(H)}" width="${W*s}" height="${H*s}" rx="${Math.min(6,s)}"/>
+      <g class="wv-dyn"></g>`;
+    dyn=svg.querySelector('.wv-dyn');
+    // Zone tags hang under each board's front edge, as in the 3D view.
+    host.querySelectorAll('.wv-zone').forEach(el=>el.remove());
+    zoneEls=surfaces.filter(sf=>sf.row).map(sf=>{
+      const el=document.createElement('span');
+      el.className='wv-zone'+(sf.kind==='door'?' wv-zone-door':'');
+      el.textContent=sf.rack!=null?'Added rack':zoneLabelText(sf.row);
+      el.dataset.shelfIndex=String(sf.index);
+      el.hidden=!labelsOn;
+      stage.appendChild(el);
+      return { el, sf };
+    });
+  }
+
+  function paint(){
+    if(!dyn) return;
+    const ix0=-W/2+T, ix1=W/2-T, iy0=T, iy1=H-T;
+    const b=(x,y)=>project(x,y,D-T);
+    const f=(x,y)=>[X(x),Y(y)];
+    let out=`<polygon fill="url(#wv-back)" points="${pts([b(ix0,iy1),b(ix1,iy1),b(ix1,iy0),b(ix0,iy0)])}"/>`
+      +`<polygon fill="url(#wv-sideL)" points="${pts([f(ix0,iy1),b(ix0,iy1),b(ix0,iy0),f(ix0,iy0)])}"/>`
+      +`<polygon fill="url(#wv-sideR)" points="${pts([f(ix1,iy1),b(ix1,iy1),b(ix1,iy0),f(ix1,iy0)])}"/>`
+      +`<polygon fill="#e2d9c7" points="${pts([f(ix0,iy1),f(ix1,iy1),b(ix1,iy1),b(ix0,iy1)])}"/>`
+      +`<polygon fill="#d8ceba" points="${pts([f(ix0,iy0),f(ix1,iy0),b(ix1,iy0),b(ix0,iy0)])}"/>`
+      +`<polygon fill="url(#wv-aoL)" points="${pts([b(ix0,iy1),b(ix0+2.5,iy1),b(ix0+2.5,iy0),b(ix0,iy0)])}"/>`
+      +`<polygon fill="url(#wv-aoR)" points="${pts([b(ix1-2.5,iy1),b(ix1,iy1),b(ix1,iy0),b(ix1-2.5,iy0)])}"/>`
+      +`<polygon fill="url(#wv-shadow)" points="${pts([b(ix0,iy1),b(ix1,iy1),b(ix1,iy1-4),b(ix0,iy1-4)])}"/>`;
+    surfaces.forEach(sf=>{
+      const hl=highlight===sf.key;
+      if(sf.kind==='door'){
+        const lipH=Math.min(2.4,sf.gap*0.35);
+        out+=`<rect class="wv-bin${hl?' wv-hl':''}${sf.flash?' wv-bin-new':''}" x="${X(sf.x0-0.6)}" y="${Y(sf.y+lipH)}" width="${(sf.x1-sf.x0+1.2)*s}" height="${lipH*s}" rx="2"/>`;
+        if(hl) out+=`<rect class="wv-target" x="${X(sf.x0-0.6)}" y="${Y(sf.y+sf.gap)}" width="${(sf.x1-sf.x0+1.2)*s}" height="${sf.gap*s}" rx="4"/>`;
+        return;
+      }
+      const y=sf.y;
+      if(hl) out+=`<polygon class="wv-target" points="${pts([f(ix0,y+Math.min(sf.gap,H)-T),f(ix1,y+Math.min(sf.gap,H)-T),f(ix1,y),f(ix0,y)])}"/>`;
+      if(!sf.board) return;
+      // The board's top, going back to the wall, then its front edge.
+      out+=`<polygon fill="url(#wv-shadow)" points="${pts([b(ix0,y),b(ix1,y),b(ix1,y-Math.min(3.5,y-iy0)),b(ix0,y-Math.min(3.5,y-iy0))])}"/>`
+        +`<polygon fill="url(#wv-board)" points="${pts([f(ix0,y),f(ix1,y),b(ix1,y),b(ix0,y)])}"/>`
+        +`<rect class="wv-lip" x="${X(ix0)}" y="${Y(y)}" width="${(ix1-ix0)*s}" height="${Math.max(4,T*s)}"/>`
+        +`<rect x="${X(ix0)}" y="${Y(y)}" width="${(ix1-ix0)*s}" height="1" fill="#fff6e4" opacity=".8"/>`;
+      const flag=sf.row&&(sf.row.eye?'eye':sf.row.safety&&sf.row.safety.flag);
+      if(flag&&ACCENT[flag]) out+=`<rect x="${X(ix0)}" y="${Y(y)+Math.max(4,T*s)-2}" width="${(ix1-ix0)*s}" height="2" fill="${ACCENT[flag]}"/>`;
+      out+=`<rect x="${X(ix0)}" y="${Y(y)+Math.max(4,T*s)}" width="${(ix1-ix0)*s}" height="${Math.max(3,s*0.5)}" fill="rgba(60,45,20,.10)"/>`;
+    });
+    unders.forEach(u=>{
+      if(u.active&&highlight===u.key) out+=`<rect class="wv-target" x="${X(u.x0)}" y="${Y(u.y+u.gap)}" width="${(u.x1-u.x0)*s}" height="${u.gap*s}" rx="3"/>`;
+    });
+    dyn.innerHTML=out;
+    zoneEls.forEach(({el,sf})=>{
+      if(sf.kind==='door'){
+        // Under its bin, ending at the door's free edge.
+        el.style.left='auto';
+        el.style.right=Math.max(0,stage.clientWidth-X(doorX1)-4)+'px';
+        el.style.top=(Y(sf.y)+4)+'px';
+        el.style.maxWidth=Math.max(120,X(doorX1)-X(-W/2)-8)+'px';
+      }else{
+        el.style.left=(X(-W/2+T)+6)+'px';
+        el.style.top=(Y(sf.y)+Math.max(4,T*s)+2)+'px';
+        el.style.maxWidth=Math.max(80,(W-2*T)*s-12)+'px';
+      }
+    });
+  }
+
+  /* ---------- items, laid out ---------- */
+  const els=new Map();
+  const reduce=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  items.forEach((item,n)=>{
+    const el=document.createElement('button');
+    el.type='button';
+    el.className='wv-item';
+    el.dataset.itemId=item.id;
+    if(readOnly) el.tabIndex=-1;
+    layer.appendChild(el);
+    els.set(item,el);
+    item.el=el;
+    item.uid=`wv${n}`;
+  });
+
+  /* Where each item on a surface goes: equal cells along it, in slot order,
+     as scene.js reflow does. `ghost` leaves a gap for an item being dragged. */
+  function layoutSurface(sf, ghost=null){
+    const here=items.filter(i=>i.sk===sf.key&&i!==dragging).sort((a,b)=>a.slot-b.slot);
+    here.forEach((i,k)=>{ i.slot=k; i.shelfIndex=sf.index; });
+    const n=here.length+(ghost&&ghost.key===sf.key?1:0);
+    if(!n) return;
+    const cell=sf.length/n;
+    let k=0;
+    here.forEach(i=>{
+      if(ghost&&ghost.key===sf.key&&k===ghost.slot) k++;
+      placeItem(i, sf, sf.x0+cell*(k+0.5), cell);
+      k++;
+    });
+  }
+  function itemBox(item, sf, cell){
+    const org=item.organizer&&item.organizer.type;
+    const room=sf.kind==='door'?sf.gap-1:Math.max(2,sf.gap-T-1.2);
+    const lift=item.riserKind==='shelf'?clamp(room*0.42,3,7):org==='riser'?Math.min(3.5,room*0.3):org==='turntable'?0.9:0;
+    const hIn=Math.max(1.6,Math.min(item.hIn, room-lift));
+    const natural=naturalItemWidth(item.kind,item.size);
+    const wIn=Math.max(2.4,Math.min(cell*0.86, Math.max(natural, Math.min(cell*0.86, natural*3+2))));
+    item.wIn=wIn;
+    return { wIn, hIn:hIn+lift, lift };
+  }
+  function placeItem(item, sf, cx, cell, box=null){
+    const el=item.el;
+    const { wIn, hIn, lift }=box||itemBox(item, sf, cell);
+    item.cell={ cx, w:wIn, lift, sf };
+    const [, by]=sf.kind==='door'?[0,Y(sf.y+Math.min(2.4,sf.gap*0.35)*0.4)]:project(cx, sf.y, ITEM_Z);
+    const wPx=Math.round(wIn*s), hPx=Math.round(hIn*s);
+    const sig=`${wPx}x${hPx}:${item.organizer&&item.organizer.type}`;
+    if(el.dataset.sig!==sig){
+      el.innerHTML=itemSvg(item, wPx, hPx, Math.round(lift*s), item.uid);
+      el.dataset.sig=sig;
+    }
+    el.style.width=wPx+'px';
+    el.style.height=hPx+'px';
+    el.style.left=Math.round(X(cx)-wPx/2)+'px';
+    el.style.top=Math.round(by-hPx)+'px';
+    el.style.zIndex=box?'4':sf.kind==='door'?'3':'2';
+    item.base=sf.kind==='door'?null:{ cx, y:sf.y, h:hIn };
+    paintDepth(item);
+    const where=sf.row&&(sf.row.lv||sf.row.level)||'';
+    const count=items.filter(i=>i.sk===item.sk).length;
+    el.setAttribute('aria-label', box?`${item.name}, ${where}, under the riser`:`${item.name}, ${where}, ${item.slot+1} of ${count}`+(item.organizer?`, in a ${String(item.organizer.type).replace('-',' ')}`:''));
+  }
+  /* What stands under a shelf riser: in the riser's own cell, below its
+     top, and it goes where the riser goes. */
+  function layoutUnder(u, ghost=null){
+    const host=u.host, c=host.cell;
+    u.active=!!(c&&c.sf.kind==='shelf'&&host!==dragging&&host.organizer);
+    const occ=items.find(i=>i.sk===u.key&&i!==dragging);
+    if(!u.active){
+      if(occ&&host!==dragging){ occ.sk=host.sk; occ.slot=host.slot+0.5; layoutSurface(c?c.sf:surfaceOf(host.shelfIndex)); }
+      return;
+    }
+    u.index=host.shelfIndex;
+    u.x0=c.cx-c.w/2; u.x1=c.cx+c.w/2; u.y=c.sf.y; u.gap=c.lift;
+    // Where it stood before a drag began: the drop test aims at this, so the
+    // riser does not slide away from the hand as the shelf makes room.
+    if(!ghost||u.bx0==null){ u.bx0=u.x0; u.bx1=u.x1; }
+    if(!occ) return;
+    occ.shelfIndex=host.shelfIndex; occ.slot=host.slot;
+    const wIn=Math.max(2,c.w*0.76), hIn=Math.max(1.4,Math.min(occ.hIn, c.lift-0.7));
+    occ.wIn=wIn;
+    placeItem(occ, c.sf, c.cx, c.w, { wIn, hIn, lift:0 });
+  }
+  function relayout(ghost=null){
+    surfaces.forEach(sf=>layoutSurface(sf, ghost));
+    unders.forEach(u=>layoutUnder(u, ghost));
+  }
+
+  /* Each item's top and the side that faces the eye, so it reads as a solid
+     thing on the shelf rather than a cut-out. Cans and bottles are round and
+     keep their own shading. Repainted as the eye moves. */
+  const ROUND=new Set(['can','bottle']);
+  function paintDepth(item){
+    const el=item.el, g=el&&el.querySelector('.wv-depth');
+    if(!g) return;
+    if(!item.units||!item.base){ g.innerHTML=''; g.dataset.k=''; return; }
+    const { cx, y, h }=item.base;
+    const q=v=>Math.round(v*2)/2;
+    const off=yy=>{ const [x0,y0]=project(cx, yy, ITEM_Z), [x1,y1]=project(cx, yy, ITEM_Z+ITEM_D); return [q(x1-x0), q(y1-y0)]; };
+    const [dx,dy]=off(y+h), [, dyB]=off(y);
+    const key=`${dx},${dy},${dyB}`;
+    if(g.dataset.k===key) return;
+    g.dataset.k=key;
+    if(ROUND.has(item.kind)){ g.innerHTML=''; return; }
+    const top=shade(item.color,1.16), side=shade(item.color,0.66);
+    g.innerHTML=item.units.map(u=>{
+      const a=u.x, b=u.x+u.w, t=u.top, bt=u.top+u.h;
+      const sx=dx>0?b:a;
+      return (dy<0?`<polygon fill="${top}" points="${a},${t} ${b},${t} ${b+dx},${t+dy} ${a+dx},${t+dy}"/>`:'')
+        +(Math.abs(dx)>0.4?`<polygon fill="${side}" points="${sx},${t} ${sx+dx},${t+dy} ${sx+dx},${bt+dyB} ${sx},${bt}"/>`:'');
+    }).join('');
+  }
+  function paintAllDepth(){ items.forEach(paintDepth); }
+
+  function setSize(){
+    measure();
+    drawFrame();
+    paint();
+    relayout();
+  }
+
+  /* ---------- the eye follows the pointer ---------- */
+  let raf=0;
+  function tick(){
+    raf=0;
+    const dx=aim.x-eye.x, dy=aim.y-eye.y;
+    eye.x+=dx*0.16; eye.y+=dy*0.16;
+    paint();
+    paintAllDepth();
+    if(Math.abs(dx)>0.02||Math.abs(dy)>0.02) raf=requestAnimationFrame(tick);
+  }
+  function lookAt(clientX, clientY){
+    if(reduce) return;
+    const r=stage.getBoundingClientRect();
+    const u=clamp((clientX-r.left)/r.width-0.5,-0.5,0.5), v=clamp((clientY-r.top)/r.height-0.5,-0.5,0.5);
+    aim.x=u*W*1.25;
+    aim.y=H*(0.58-v*0.5);
+    if(!raf) raf=requestAnimationFrame(tick);
+  }
+  function lookHome(){ aim.x=0; aim.y=H*0.58; if(!reduce&&!raf) raf=requestAnimationFrame(tick); }
+  const onHover=e=>{ if(e.pointerType==='mouse'&&!dragging) lookAt(e.clientX,e.clientY); };
+  stage.addEventListener('pointermove', onHover);
+  stage.addEventListener('pointerleave', ()=>{ if(!dragging) lookHome(); });
+
+  /* ---------- dragging ---------- */
+  let dragging=null, press=null, target=null, lastX=0, tilt=0;
+  const handlers={ onDrop:null, canDrop:null, onSelect:null, onSurfaceTap:null, announce:null };
+  let selected=null;
+
+  function surfaceAt(clientX, clientY, item){
+    const r=stage.getBoundingClientRect();
+    const xIn=minX+(clientX-r.left-ox)/s, yIn=maxY-(clientY-r.top-oy)/s;
+    // Under a shelf riser, when the spot is free.
+    if(!item.riserKind) for(const u of unders){
+      if(!u.active||u.host===item) continue;
+      if(xIn<u.bx0-0.5||xIn>u.bx1+0.5||yIn<u.y-0.5||yIn>u.y+u.gap) continue;
+      const base=surfaceOf(u.index);
+      if(handlers.canDrop&&base&&!handlers.canDrop(item, base)) break;
+      if(!items.some(i=>i!==item&&i.sk===u.key)) return { index:u.index, key:u.key, slot:0, sf:base, under:u };
+    }
+    let bestSf=null, bestD=Infinity;
+    surfaces.forEach(sf=>{
+      if(handlers.canDrop&&!handlers.canDrop(item, sf)) return;
+      const top=sf.y+(sf.kind==='door'?sf.gap:Math.min(sf.gap,H-sf.y));
+      const dy=yIn<sf.y?sf.y-yIn:yIn>top?yIn-top:0;
+      const dx=xIn<sf.x0?sf.x0-xIn:xIn>sf.x1?xIn-sf.x1:0;
+      const d=dx*1.4+dy;
+      if(d<bestD){ bestD=d; bestSf=sf; }
+    });
+    if(!bestSf) return null;
+    const others=items.filter(i=>i!==item&&i.sk===bestSf.key).sort((a,b)=>a.slot-b.slot);
+    const n=others.length+1, cell=bestSf.length/n;
+    const slot=clamp(Math.floor((xIn-bestSf.x0)/cell),0,others.length);
+    return { index:bestSf.index, key:bestSf.key, slot, sf:bestSf };
+  }
+
+  function select(item, announce=true){
+    if(selected&&selected!==item) selected.el.classList.remove('wv-selected');
+    selected=item;
+    if(item) item.el.classList.add('wv-selected');
+    if(handlers.onSelect) handlers.onSelect(item, item?whereOf(item):'');
+    if(item&&announce&&handlers.announce) handlers.announce(`${item.name}, on ${whereOf(item)}. The arrows move it.`);
+  }
+  const whereOf=item=>{
+    const sf=surfaceOf(item.shelfIndex);
+    const name=sf&&sf.row&&(sf.row.lv||sf.row.level)||'this level';
+    return item.sk&&item.sk.startsWith('u:')?`${name}, under the riser`:/:r\d+$/.test(item.sk||'')?`${name}, added rack`:name;
+  };
+
+  function commit(item, key, slot){
+    const sf=surfaceByKey(key), u=sf?null:underOf(key);
+    if(!sf&&!u) return;
+    const others=items.filter(i=>i!==item&&i.sk===key).sort((a,b)=>a.slot-b.slot);
+    others.forEach((m,k)=>{ m.slot=k>=slot?k+1:k; });
+    item.sk=key; item.shelfIndex=sf?sf.index:u.index; item.slot=slot;
+    relayout();
+  }
+
+  /* Between choosing a product to add and tapping where it goes, a press
+     anywhere on a level names that level (the inventory, viewer3d.js). */
+  let picking=null, skipClick=false;
+  function surfaceUnder(clientX, clientY){
+    const r=stage.getBoundingClientRect();
+    const xIn=minX+(clientX-r.left-ox)/s, yIn=maxY-(clientY-r.top-oy)/s;
+    return surfaces.find(sf=>xIn>=sf.x0-1.5&&xIn<=sf.x1+1.5&&yIn>=sf.y-1.5&&yIn<=sf.y+(sf.kind==='door'?sf.gap:Math.min(sf.gap,H-sf.y)))||null;
+  }
+  function onDown(e){
+    if(picking){
+      const sf=surfaceUnder(e.clientX, e.clientY);
+      if(sf){ e.preventDefault(); skipClick=true; const keep=picking(sf)===false; if(!keep) picking=null; }
+      return;
+    }
+    const el=e.target.closest('.wv-item');
+    if(!el||readOnly||e.button>0) return;
+    const item=items.find(i=>i.el===el);
+    if(!item) return;
+    press={ item, x:e.clientX, y:e.clientY, id:e.pointerId, dx:e.clientX-el.getBoundingClientRect().left, dy:e.clientY-el.getBoundingClientRect().top };
+    el.setPointerCapture&&el.setPointerCapture(e.pointerId);
+  }
+  function onMove(e){
+    if(!press||e.pointerId!==press.id) return;
+    const item=press.item;
+    if(!dragging){
+      if(Math.hypot(e.clientX-press.x,e.clientY-press.y)<LIFT_PX) return;
+      dragging=item;
+      press.from={ key:item.sk, slot:item.slot };
+      item.el.classList.add('wv-lifted');
+      host.classList.add('wv-dragging');
+      lastX=e.clientX;
+      if(selected&&selected!==item) select(null,false);
+    }
+    e.preventDefault();
+    const r=stage.getBoundingClientRect();
+    item.el.style.left=(e.clientX-r.left-press.dx)+'px';
+    item.el.style.top=(e.clientY-r.top-press.dy)+'px';
+    // It leans into the drag and settles when the hand stops.
+    tilt=clamp(tilt*0.6+(e.clientX-lastX)*0.9,-14,14);
+    lastX=e.clientX;
+    if(!reduce) item.el.style.transform=`translateZ(0) scale(1.08) rotate(${(tilt*0.5).toFixed(1)}deg) perspective(400px) rotateY(${(-tilt).toFixed(1)}deg)`;
+    lookAt(e.clientX, e.clientY);
+    const next=surfaceAt(e.clientX, e.clientY, item);
+    if(next&&(!target||next.key!==target.key||next.slot!==target.slot)){
+      target=next;
+      highlight=next.key;
+      paint();
+      // Going under a riser, the shelf keeps the gap the item left, so nothing shifts.
+      relayout(next.under?{ key:press.from.key, slot:press.from.slot }:{ key:next.key, slot:next.slot });
+    }
+  }
+  function onUp(e){
+    if(!press||e.pointerId!==press.id) return;
+    const item=press.item;
+    const was=dragging;
+    press=null;
+    if(!was){ select(selected===item?null:item); return; }
+    dragging=null;
+    item.el.classList.remove('wv-lifted');
+    host.classList.remove('wv-dragging');
+    item.el.style.transform='';
+    highlight=null;
+    const to=target; target=null;
+    if(to) commit(item, to.key, to.slot); else relayout();
+    paint();
+    lookHome();
+    if(!reduce){ item.el.classList.remove('wv-settle'); void item.el.offsetWidth; item.el.classList.add('wv-settle'); }
+    if(to&&handlers.onDrop) handlers.onDrop(item, to.sf);
+    if(handlers.announce) handlers.announce(`${item.name} on ${whereOf(item)}, position ${item.slot+1}.`);
+  }
+  function onCancel(e){
+    if(!press||e.pointerId!==press.id) return;
+    const item=press.item;
+    const from=press.from;
+    press=null;
+    if(!dragging) return;
+    dragging=null; target=null; highlight=null;
+    item.el.classList.remove('wv-lifted'); host.classList.remove('wv-dragging');
+    item.el.style.transform='';
+    if(from) commit(item, from.key, from.slot); else relayout();
+    paint();
+  }
+  /* A tap on a shelf, not on an item: the viewer opens that shelf's bar. */
+  function onStageClick(e){
+    if(skipClick){ skipClick=false; return; }
+    if(e.target.closest('.wv-item')||picking) return;
+    if(selected) select(null,false);
+    if(!handlers.onSurfaceTap||readOnly) return;
+    const r=stage.getBoundingClientRect();
+    const yIn=maxY-(e.clientY-r.top-oy)/s, xIn=minX+(e.clientX-r.left-ox)/s;
+    const sf=surfaces.find(x=>x.kind==='shelf'&&xIn>=x.x0-1&&xIn<=x.x1+1&&yIn>=x.y-1.2&&yIn<=x.y+1.6);
+    handlers.onSurfaceTap(sf||null);
+  }
+  function onKey(e){
+    const el=e.target.closest&&e.target.closest('.wv-item');
+    if(!el||readOnly) return;
+    const item=items.find(i=>i.el===el);
+    const steps={ ArrowUp:[-1,0], ArrowDown:[1,0], ArrowLeft:[0,-1], ArrowRight:[0,1] };
+    if(e.key==='Escape'){ select(null,false); return; }
+    if(steps[e.key]){
+      e.preventDefault();
+      if(selected!==item) select(item,false);
+      moveSelected(...steps[e.key]);
+    }
+  }
+  stage.addEventListener('pointerdown', onDown);
+  stage.addEventListener('pointermove', onMove);
+  stage.addEventListener('pointerup', onUp);
+  stage.addEventListener('pointercancel', onCancel);
+  stage.addEventListener('click', onStageClick);
+  stage.addEventListener('keydown', onKey);
+
+  function moveSelected(dShelf, dSlot){
+    const item=selected;
+    if(!item) return;
+    const order=surfaces;
+    const here=surfaceByKey(item.sk)||surfaceOf(item.shelfIndex);
+    let to=here;
+    if(dShelf){
+      let k=order.indexOf(here)+dShelf;
+      while(order[k]&&handlers.canDrop&&!handlers.canDrop(item, order[k])) k+=dShelf;
+      to=order[k];
+      if(!to){ if(handlers.announce) handlers.announce(`Nothing ${dShelf<0?'above':'below'} ${whereOf(item)}.`); return; }
+    }
+    const others=items.filter(i=>i!==item&&i.sk===to.key);
+    const slot=dShelf?others.length:clamp(item.slot+dSlot,0,others.length);
+    if(!dShelf&&slot===item.slot&&item.sk===to.key){
+      if(handlers.announce) handlers.announce(`${item.name} is already at the ${dSlot<0?'start':'end'} of ${whereOf(item)}.`);
+      return;
+    }
+    commit(item, to.key, slot);
+    if(!reduce){ item.el.classList.remove('wv-settle'); void item.el.offsetWidth; item.el.classList.add('wv-settle'); }
+    if(handlers.onDrop) handlers.onDrop(item, to);
+    if(handlers.onSelect) handlers.onSelect(item, whereOf(item));
+    if(handlers.announce) handlers.announce(`${item.name} on ${whereOf(item)}, position ${slot+1} of ${others.length+1}.`);
+    item.el.focus({ preventScroll:true });
+  }
+
+  setSize();
+
+  const view={
+    kind:'wall', host, items, organizers, surfaces, shelves:surfaces,
+    unplacedOrganizerQty:unplaced, mountedElsewhere,
+    placements(){
+      return items.map(i=>{
+        const p={ itemId:i.id, shelfIndex:i.shelfIndex, slot:i.slot };
+        const m=/:r(\d+)$/.exec(i.sk);
+        if(i.sk.startsWith('u:')) p.spot=`under:${i.sk.slice(2)}`;
+        else if(m) p.spot=`rack:${m[1]}`;
+        return p;
+      });
+    },
+    setSize,
+    requestRender(){},
+    setZoneLabels(on){ labelsOn=!!on; zoneEls.forEach(({el})=>{ el.hidden=!labelsOn; }); },
+    spotlight(shelfIndex,on){ items.forEach(i=>{ if(i.shelfIndex===shelfIndex) i.el.classList.toggle('wv-spot',on); }); },
+    /* What the drawing shows, as a string: the viewer compares it before and
+       after a shelf edit to tell one the layout answered from one it did not. */
+    signature(){ return surfaces.map(sf=>`${sf.index}:${sf.y.toFixed(2)}`).join('|'); },
+    _attach(opts){ Object.assign(handlers, opts); },
+    _pick(fn){ picking=fn||null; host.classList.toggle('wv-picking',!!picking); },
+    _moveSelected:moveSelected,
+    _select:select,
+    _selected:()=>selected,
+    dispose(){
+      cancelAnimationFrame(raf);
+      stage.removeEventListener('pointermove', onHover);
+      host.innerHTML='';
+      host.classList.remove('wv','wv-dragging');
+    },
+  };
+  /* A product just added from the inventory drops onto its item and glows
+     for a moment, so the change is seen where it happened. */
+  // The glow on a new door rack plays once; paint() redraws it while it lasts.
+  if(surfaces.some(sf=>sf.flash)) setTimeout(()=>{ surfaces.forEach(sf=>{ sf.flash=false; }); }, 1600);
+  if(flashNeedKey){
+    items.filter(i=>i.organizer&&i.organizer.needKey===flashNeedKey).forEach(i=>{
+      i.el.classList.add('wv-settle','wv-added');
+      setTimeout(()=>i.el&&i.el.classList.remove('wv-settle','wv-added'), 1600);
+    });
+  }
+  return view;
+}
+
+/* The 3D view's attachDrag, for this view: the same callbacks (canDrop,
+   onDrop, onSelect, onSurfaceTap, announce), and the same handle back. */
+export function attachWallDrag(view, opts={}){
+  view._attach(opts);
+  const detach=()=>{ view._attach({ onDrop:null, canDrop:null, onSelect:null, onSurfaceTap:null, announce:null }); };
+  detach.moveSelected=(dShelf,dSlot)=>view._moveSelected(dShelf,dSlot);
+  detach.clearSelection=()=>view._select(null,false);
+  detach.selected=()=>view._selected();
+  detach.pickSurface=fn=>view._pick(fn);
+  return detach;
+}

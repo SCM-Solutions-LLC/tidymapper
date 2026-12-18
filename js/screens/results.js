@@ -2,7 +2,8 @@ import { MAP, EXISTING, STEPS, AFTER_MODES, DEMO_CATS } from '../data.js';
 import { SVG, ICON, iconFor } from '../icons.js';
 import { state, persistGuestDraft, isMetric, currentPlanInstance, planInstanceIsCurrent, householdAnswered } from '../state.js';
 import { escapeHtml, toast } from '../ui.js';
-import { activeSafetyNotes, activeProductNeeds, activeGeometry, renderZones, modelLabel } from '../plan.js';
+import { activeSafetyNotes, activeProductNeeds, activeGeometry, activeMapV2, renderZones, modelLabel } from '../plan.js';
+import { wallViewFits } from '../wallView.js';
 import { areaFor, fmtFt, fmtIn, optionsForHousehold, SPACE_CFG, midSentence } from '../wizard-data.js';
 import { planFromPhotos, planIsSample } from '../planProvenance.js';
 import { currentArchetype, loadCatalog, catalogFailed, catalogProducts, matchProducts, selectionFor, reconcileSelection, fitBadge, searchLinks, priceAsOf, fmtChecked, TYPE_LABEL, packsFor, lineCost, packNote, ILLUSTRATION_NOTE, isIllustration } from '../catalog.js';
@@ -23,7 +24,26 @@ import { runLoading } from './loading.js';
 import { buildRate } from './feedback.js';
 
 /* ---------- Results ---------- */
+/* The plan's buttons into the drawing name the view they open: the wall
+   view for a layout it draws (js/wallView.js), the 3D view for the rest.
+   Each label carries its wall wording in data-plan-view-wall; the 3D wording
+   is what the page was written with, kept aside the first time. */
+export function syncPlanViewLabels(){
+  let type='';
+  try{
+    type=resolveLayout({ ai:state.ai||{ map:activeMapV2() }, setup:state.setup, setupTouched:state.setupTouched,
+      aiFromPhotos:planFromPhotos(), scenarioKey:state.space,
+      override:(state.arrangement&&state.arrangement.layoutOverride)||null, map:activeMapV2() }).type;
+  }catch{ type=''; }
+  const wall=wallViewFits(state.space, type);
+  document.querySelectorAll('[data-plan-view-wall]').forEach(el=>{
+    if(!el.dataset.planView3d) el.dataset.planView3d=el.textContent;
+    el.textContent=wall?el.dataset.planViewWall:el.dataset.planView3d;
+  });
+}
+
 export function buildResults(){
+  syncPlanViewLabels();
   const A=state.ai;
   // The contents step is authoritative when the user engaged with it;
   // otherwise the plan's own detected categories stand.
