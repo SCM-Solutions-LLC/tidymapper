@@ -212,7 +212,9 @@ function dragOptions(kids){
     onSelect(item, where){
       if(item) closeShelfBar();
       showMoveBar(item, where);
+      showBinPanel(item&&item.userData&&item.userData.container?item.userData.id:null);
     },
+    onBinFull(bin){ toast(`“${bin.name}” is full. Take something out, or add another bin.`); },
     onSurfaceTap(surface){
       if(!surface||!openShelfBar(surface)) closeShelfBar();
     },
@@ -232,6 +234,77 @@ function showMoveBar(item, where){
   name.innerHTML=`${escapeHtml(item.userData.name||'Item')}`+(editable
     ?`<button type="button" class="v3d-move-shelf" aria-label="Edit ${escapeHtml(where||'this level')}">${escapeHtml(where||'')}</button>`
     :`<span>${escapeHtml(where||'')}</span>`);
+}
+
+/* ---------- bins ----------
+
+   Saawan, 12-18: put small things into a container, label it, and see it in
+   the space. A bin is added from the bar over the drawing and a tap on a
+   shelf; things are dragged onto it, or tapped in and out on this panel,
+   which shows while the bin is the chosen thing. Its label is what the
+   owner types, or else a name offered from what is inside. The bins are
+   saved in the arrangement beside the placements (`containers`), and the
+   things in one carry `spot:'in:<bin id>'`. The 3D view does not draw bins:
+   there, what is in one stands on the bin's shelf. */
+let wallBins=null;          // the bins of the wall view last on screen, kept past a rebuild or the 3D view
+let openBin=null;
+function binsCarried(){
+  return wallBins||((state.arrangement&&state.arrangement.containers)||[]);
+}
+function keepBins(){ if(view&&view.kind==='wall'&&view.containers) wallBins=view.containers(); }
+function showBinPanel(id){
+  const panel=document.getElementById('v3d-bin');
+  if(!panel) return;
+  const info=id&&view&&view.bin&&!state.shareView?view.bin.info(id):null;
+  openBin=info?id:null;
+  panel.classList.toggle('hide',!info);
+  if(!info) return;
+  const input=document.getElementById('v3d-bin-name');
+  if(input&&document.activeElement!==input){ input.value=info.label; input.placeholder=info.suggestions[0]||'Name this bin'; }
+  const chip=(cls,data,text,off)=>`<button type="button" class="v3d-bin-chip" ${data}${off?' disabled':''}>${escapeHtml(text)}</button>`;
+  document.getElementById('v3d-bin-sugg').innerHTML=info.suggestions.filter(t=>t!==info.label)
+    .map(t=>chip('',`data-bin-label="${escapeHtml(t)}"`,`Call it “${t}”`)).join('');
+  document.getElementById('v3d-bin-in').innerHTML=info.inside.map(i=>chip('',`data-bin-take="${escapeHtml(i.id)}" aria-label="Take ${escapeHtml(i.name)} out"`,`${i.name} ×`)).join('');
+  document.getElementById('v3d-bin-near').innerHTML=info.nearby.map(i=>chip('',`data-bin-put="${escapeHtml(i.id)}" aria-label="Put ${escapeHtml(i.name)} in${i.fits?'':' (no room)'}"`,`+ ${i.name}`,!i.fits)).join('');
+}
+function initBins(){
+  const btn=document.getElementById('v3d-bin-btn');
+  if(!btn) return;
+  btn.classList.toggle('hide', mode!=='wall'||!!state.shareView||!view||!view.bin);
+  const panel=document.getElementById('v3d-bin');
+  if(!panel||btn.dataset.wired) return;
+  btn.dataset.wired='1';
+  btn.addEventListener('click',()=>{
+    if(!view||!view.bin||!detach||!detach.pickSurface) return;
+    if(detach.clearSelection) detach.clearSelection();
+    showPlaceBar(`${noHover()?'Tap':'Click'} the shelf for the bin.`);
+    announce3d('Choose where the bin goes: tap a shelf in the drawing.');
+    detach.pickSurface(surface=>{
+      showPlaceBar('');
+      const bin=view.bin.add(surface);
+      if(!bin) return;
+      markDirty();
+      view._select(bin);
+      announce3d('Bin added. Drag things onto it, or use the list under the drawing.');
+    });
+  });
+  const again=()=>{ markDirty(); if(openBin) showBinPanel(openBin); };
+  panel.addEventListener('click',e=>{
+    if(!view||!view.bin||!openBin) return;
+    const t=e.target.closest('button');
+    if(!t) return;
+    if(t.dataset.binTake){ view.bin.take(t.dataset.binTake); again(); }
+    else if(t.dataset.binPut){ view.bin.put(t.dataset.binPut, openBin); again(); }
+    else if(t.dataset.binLabel){
+      view.bin.label(openBin, t.dataset.binLabel);
+      const input=document.getElementById('v3d-bin-name');
+      if(input) input.value=t.dataset.binLabel;
+      again();
+    }
+    else if(t.id==='v3d-bin-remove'){ const id=openBin; showBinPanel(null); view.bin.remove(id); markDirty(); announce3d('Bin removed. What was in it is on the shelf.'); }
+  });
+  const input=document.getElementById('v3d-bin-name');
+  if(input) input.addEventListener('input',()=>{ if(view&&view.bin&&openBin){ view.bin.label(openBin, input.value); again(); } });
 }
 
 function initMoveBar(){
@@ -478,7 +551,7 @@ function buildView({ geometry, map, resolved, placements }){
   const kids=state.household.kids.present==='yes';
   if(wall){
     if(canvas) delete canvas.dataset.layout;
-    view=buildWallView({ geometry, map, placements, host:wallHost, layout:resolved, organizerPlan:organizerPlan(), readOnly:!!state.shareView, flashNeedKey });
+    view=buildWallView({ geometry, map, placements, containers:binsCarried(), host:wallHost, layout:resolved, organizerPlan:organizerPlan(), readOnly:!!state.shareView, flashNeedKey });
     flashNeedKey='';
     wallHost.dataset.layout=resolved.type;
     detach=attachWallDrag(view, dragOptions(kids));
@@ -519,6 +592,7 @@ const isUnitId=id=>/~\d+$/.test(String(id||''));
 function placementsWithSpots(){
   const list=view.placements();
   if(view.kind==='wall'){
+    keepBins();
     wallSpots=new Map(list.filter(p=>p.spot).map(p=>[p.itemId,p]));
     /* The 3D view renumbers the slots of what it does draw, so a unit keeps
        its place by what stood before it: just ahead of the next drawn thing. */
@@ -544,7 +618,7 @@ async function switchMode(next){
   if(next===mode||!view) return;
   const carried=placementsWithSpots();
   closeShelfBar();
-  if(detach){ detach(); detach=null; showMoveBar(null); showPlaceBar(''); }
+  if(detach){ detach(); detach=null; showMoveBar(null); showPlaceBar(''); showBinPanel(null); }
   view.dispose(); view=null;
   mode=next; lastMode=next;
   const canvas=document.getElementById('v3d-canvas');
@@ -584,7 +658,8 @@ function rebuildScene(){
   if(!canvas) return;
   const placements=placementsCarried||(view?view.placements():
     (state.arrangement&&state.arrangement.placements)||[]);
-  if(detach){ detach(); detach=null; showMoveBar(null); showPlaceBar(''); }
+  keepBins();
+  if(detach){ detach(); detach=null; showMoveBar(null); showPlaceBar(''); showBinPanel(null); }
   if(view){ view.dispose(); view=null; }
 
   const {geometry,map,resolved,sourceGeometry}=currentSceneInput();
@@ -597,6 +672,7 @@ function rebuildScene(){
   populateOrganizers();
   populateAddOrganizer();
   initInventory();
+  initBins();
   initDimSliders(geometry, resolved);
   initShelfBar();
   // A rebuild the bar did not ask for (a chip, a slider) may have renumbered
@@ -615,7 +691,7 @@ function rebuildScene(){
 let openTicket=0;
 export async function openViewer3d(opts={}){
   const asked=opts&&typeof opts==='object'?opts:{};
-  if(!asked.resume){ wallSpots=new Map(); wallUnits=[]; }
+  if(!asked.resume){ wallSpots=new Map(); wallUnits=[]; wallBins=null; }
   go('viewer3d');
   /* A share-link visitor can look but not write. The report already hides its
      owner-only controls this way; the viewer had no equivalent, so Save
@@ -679,6 +755,7 @@ export async function openViewer3d(opts={}){
     populateOrganizers();
     populateAddOrganizer();
     initInventory();
+    initBins();
     initLayoutChips(resolved);
     initDimSliders(geometry, resolved);
     initStructureControls(geometry,resolved);
@@ -817,7 +894,7 @@ export function saveArrangement(){
   if(state.shareView){ toast('This is a shared plan. Start your own to save changes.'); return; }
   const {geometry}=currentSceneInput();
   state.arrangement={
-    version:ARRANGEMENT_VERSION,geometry,placements:placementsWithSpots(),
+    version:ARRANGEMENT_VERSION,geometry,placements:placementsWithSpots(),containers:binsCarried(),
     layoutOverride,lSide:lSideChoice,shelfPlacement,
   };
   if(getSession()) updateSpacePatch({ arrangement: state.arrangement });
@@ -830,6 +907,7 @@ export function saveArrangement(){
 
 export function resetArrangement(){
   state.arrangement=null;
+  wallBins=null;
   layoutOverride=null;
   setLiveLayoutOverride(null);
   dimsPreview=null;
