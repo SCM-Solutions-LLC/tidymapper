@@ -169,3 +169,59 @@ export const SCAN_1217 = {
     ['Mustard or honey jar', 0, 1], ['Peanut butter or spread (jar)', 0, 1], ['Ice cream (Vanilla)', 0, 1],
   ].map(([name, shelf, count]) => ({ name, shelf, count, flags: [] })),
 };
+
+/* Re-run 2 on the live site (2026-12-18, after PR 297): 11 rows, door bins on
+   both doors, the bottle rack planned. Rebuilt from the browser's plan state;
+   the three things it still got wrong are kept as the model sent them:
+   "Beer bottles" on both the bottle rack (row 2) and the left door's bottom
+   bin (row 7), "Vanilla ice cream or frozen box" in spotted on row 0 (the top
+   shelf), and the invented group "Bread spreads" on the right door. */
+const map1218 = [
+  row('Top shelf', 'arrowUp', 'Dairy · Yogurt · Cheese', 'Dairy stays together where it is easy to see.', 'shelf',
+    [item('Greek yogurt'), item('Shredded cheese'), item('Dairy', 's')]),
+  row('Middle shelf: leftovers', 'eye', 'Leftovers · Bread · Eggs', 'Eye level is where leftovers get noticed and eaten.', 'shelf',
+    [item('Takeout containers'), item('Bread'), item('Eggs'), item('Mayonnaise or mustard jar', 's', ['fragile'])], { eye: true }),
+  row('Bottle rack under middle shelf', 'alignCenter', 'Drinks · Beer · Sparkling water', 'Cans and bottles lie on the built-in rack.', 'shelf',
+    [item('Modelo cans', 'm', ['heavy']), item('Sparkling water', 'm', ['heavy']), item('Beer bottles', 'm', ['fragile'])]),
+  row('Crisper drawers', 'archive', 'Potatoes · Carrots · Produce', 'Crispers hold humidity, so produce lasts longer.', 'drawer',
+    [item('Potatoes'), item('Carrots')]),
+  row('Bottom drawer: raw meat', 'archive', 'Raw meat & fish', 'Raw meat sits lowest, sealed, away from ready-to-eat food.', 'drawer',
+    [item('Raw meat & fish')]),
+  row('Left door: top bin', 'door', 'Butter · Cream cheese', 'Small dairy fits the top bin.', 'door',
+    [item('Butter', 's'), item('Cream cheese', 's')]),
+  row('Left door: middle bin', 'door', 'Salsa · Hot sauce', 'Sauces stay together.', 'door',
+    [item("Mateo's medium salsa", 'm', ['fragile']), item('Hot sauce bottles', 's', ['fragile'])]),
+  row('Left door: bottom bin', 'door', 'Canned drink · Beer bottles', 'Bottles stand upright low on the door.', 'door',
+    [item('Canned drink'), item('Beer bottles', 'm', ['fragile'])]),
+  row('Right door: top bin', 'door', 'Dressing · Spreads', 'Daily jars in easy reach.', 'door',
+    [item('Salad dressing or sauce jar', 's', ['fragile']), item('Bread spreads', 's')]),
+  row('Right door: middle bin', 'door', 'Ketchup · Pickled peppers · Olives', 'Jars grouped by use.', 'door',
+    [item('Ketchup', 's'), item('Pickled pepperoncini', 's', ['fragile']), item('Olives', 's', ['fragile'])]),
+  row('Freezer drawer', 'archive', 'Frozen meals · Frozen vegetables & fruit', 'Frozen food stays together.', 'drawer',
+    [item('Frozen meals'), item('Frozen vegetables & fruit')]),
+].map((r, i) => ({ ...r, shelfIndex: i }));
+
+export const PLAN_1218 = {
+  ...PLAN_1217,
+  map: map1218,
+  geometry: { unit: 'in', width: 36, height: 70, depth: 24, shelfCount: 11, shelfYFracs: map1218.map((_, i) => Number((0.08 * (i + 1)).toFixed(2))), estimated: true },
+  layout: { type: 'fridge', sections: [
+    { id: 'shelves', label: 'Fridge shelves', place: 'back', rows: [0, 1, 2] },
+    { id: 'drawers', label: 'Drawers', place: 'lower', rows: [3, 4] },
+    { id: 'left-door', label: 'Left door', place: 'left', rows: [5, 6, 7] },
+    { id: 'right-door', label: 'Right door', place: 'right', rows: [8, 9] },
+    { id: 'freezer', label: 'Freezer', place: 'lower', rows: [10] },
+  ] },
+  spotted: [{ name: 'Takeout sauce cups', row: 1 }, { name: 'Vanilla ice cream or frozen box', row: 0 }],
+  steps: [
+    step('Empty shelves and toss expired items', '20 min', 'A clean fridge shows what you have.', [0, 1, 2]),
+    step('Put leftovers front and center on the middle shelf', '10 min', 'One place to check.', [1], 'Leftovers get forgotten'),
+    step('Lay beer and cans on the bottle rack', '5 min', 'The rack frees shelf space.', [2]),
+    step('Sort jars and sauces into the door bins', '15 min', 'Jars show up and you stop rebuying.', [5, 6, 7, 8, 9]),
+  ],
+};
+
+export const SCAN_1218 = {
+  ...SCAN_1217,
+  containers: [], doorBins: 6, bottleRack: { shelf: 1 }, size: { w_in: 36, h_in: 70, d_in: 24 }, shelfCount: 3,
+};

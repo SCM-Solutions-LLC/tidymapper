@@ -1387,6 +1387,18 @@ export function moveFrozenOutOfFridge(plan) {
       else { dropItem(item, row); left.push(item.name); }
     }
   }
+  // A frozen thing in spotted is a chip that places it on its row when
+  // tapped. The 12-18 re-run listed "Vanilla ice cream or frozen box" there
+  // on row 0, so one tap put ice cream on the top fridge shelf. The chip now
+  // points at the freezer row, or leaves the list when there is none.
+  if (Array.isArray(plan.spotted)) {
+    const kept = [];
+    for (const s of plan.spotted) {
+      if (!s || !FROZEN_FOOD.test(String(s.name))) { kept.push(s); continue; }
+      if (freezer) { s.row = freezer.shelfIndex; kept.push(s); } else left.push(s.name);
+    }
+    if (kept.length) plan.spotted = kept; else delete plan.spotted;
+  }
   if (left.length) {
     addSafetyNotes(plan, [`${listOfNames(left)} ${left.length === 1 ? 'belongs' : 'belong'} in the freezer, so this plan keeps ${left.length === 1 ? 'it' : 'them'} off the fridge shelves.`]);
   }
@@ -1429,6 +1441,37 @@ export function dropDuplicatePlacements(plan, context = {}) {
     if (list.length < 2) continue;
     const keep = list.reduce((best, x) => (x.overlap > best.overlap ? x : best), list[0]);
     for (const x of list) if (x !== keep) dropItem(x.item, x.row);
+  }
+}
+
+/* The same thing, under the same name, on two rows of a fridge. The 12-18
+   re-run put "Beer bottles" on the bottle rack and in the left door's bottom
+   bin. The photo read counted more than one bottle, so dropDuplicatePlacements
+   (which acts only on things seen once) let it pass; but a plan that lists a
+   thing twice reads as two stashes, and the prompt asks for each thing once.
+   The copy kept is the one on the row whose own words share most with the
+   item's (the bottle rack, for bottles), else the first. */
+const rowWords = (row) => new Set(String(`${row.level} ${row.zone}`).toLowerCase().replace(/[^a-z0-9]+/g, ' ')
+  .split(' ').filter(Boolean).map((w) => (w.length > 3 && !w.endsWith('ss') ? w.replace(/s$/, '') : w)));
+const nameWords = (name) => String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ')
+  .split(' ').filter(Boolean).map((w) => (w.length > 3 && !w.endsWith('ss') ? w.replace(/s$/, '') : w));
+export function dropSameNameTwice(plan) {
+  if (!plan.layout || plan.layout.type !== 'fridge') return;
+  const groups = new Map();
+  for (const row of plan.map) {
+    for (const item of row.items || []) {
+      const key = nameWords(item && item.name).join(' ');
+      if (!key) continue;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push({ row, item });
+    }
+  }
+  for (const list of groups.values()) {
+    if (new Set(list.map((x) => x.row)).size < 2) continue;
+    const words = nameWords(list[0].item.name);
+    const score = (x) => { const rw = rowWords(x.row); return words.filter((w) => rw.has(w)).length; };
+    const keep = list.reduce((best, x) => (score(x) > score(best) ? x : best), list[0]);
+    for (const x of list) if (x.row !== keep.row) dropItem(x.item, x.row);
   }
 }
 
@@ -1561,6 +1604,7 @@ export function validatePlan(raw, context = {}) {
   dropItemsMovedOff(structural.data);
   moveFrozenOutOfFridge(structural.data);
   dropDuplicatePlacements(structural.data, context);
+  dropSameNameTwice(structural.data);
   dropUnfoundedMeatNote(structural.data, context);
   placeBuiltInRacks(structural.data);
   dropOrganizerItems(structural.data);
