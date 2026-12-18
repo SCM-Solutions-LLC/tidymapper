@@ -366,6 +366,13 @@
 .wv-compact .wv-zone{padding:0 6px;line-height:1.35;background:rgba(255,255,255,.84)}
 .wv-zone-full{background:#fff3d6;color:#7a5200}
 .wv-case-fridge{fill:#f7f8f6;stroke:#cfd5d2}
+/* A garage rack: steel posts and decks, the garage floor under it, no case. */
+.wv-case-rack{fill:none;stroke:none}
+.wv-post{fill:#8d918c}
+.wv-post-back{fill:#a9ada8}
+.wv-deck{fill:#cfcfc6}
+.wv-lip-rack{fill:#9da19b}
+.wv-ground{fill:#e4dfd4}
 .wv-door-fridge{fill:#f4f5f2;stroke:#cfd5d2}
 .wv-door-in-fridge{fill:#fbfcfa}
 .wv-bin-fridge{fill:rgba(205,228,235,.7);stroke:rgba(120,160,172,.9)}

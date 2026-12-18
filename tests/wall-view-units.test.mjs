@@ -30,9 +30,18 @@ test('a plural of something small is several things; a singular or a box is one'
   assert.equal(unitCountFor('Wine glass', 'dish', 'm'), 1);
 });
 
-test('the wall view draws a fridge and a pantry unit, and nothing else yet', () => {
+test('the wall view draws a fridge, and one wall of shelves in any space', () => {
   assert.equal(wallViewFits('fridge', 'fridge'), true);
   assert.equal(wallViewFits('pantry', 'shelves'), true);
-  assert.equal(wallViewFits('pantry', 'walk-in'), false);
-  assert.equal(wallViewFits('closet', 'shelves'), false);
+  // Shelves are shelves wherever they hang: a linen closet, a garage, a bathroom.
+  for (const space of ['linen', 'garage', 'bathroom', 'cabinet', 'workbench', 'closet']) {
+    assert.equal(wallViewFits(space, 'shelves'), true, space);
+    assert.equal(wallViewFits(space, 'cabinet'), true, space);
+  }
+  assert.equal(wallViewFits('garage', 'garage-rack'), true);
+  // Several walls, or no shelves at all: these still open in 3D.
+  for (const type of ['walkin-u', 'l-run', 'drawer-bank', 'closet-rod', 'closet-system', 'under-bed', 'under-sink', 'counter', 'overhead-rack', 'workbench']) {
+    assert.equal(wallViewFits('pantry', type), false, type);
+  }
+  assert.equal(wallViewFits('pantry', 'fridge'), false);
 });

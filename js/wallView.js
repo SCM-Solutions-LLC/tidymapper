@@ -32,10 +32,10 @@ import { fridgePlan } from './three/fridgePlan.js';
 
 /* The layouts this view draws: one stack of levels on one wall. A walk-in
    or an L is several walls and still opens in 3D. */
-export const WALL_VIEW_LAYOUTS=['shelves','cabinet'];
+export const WALL_VIEW_LAYOUTS=['shelves','cabinet','garage-rack'];
 export function wallViewFits(space, layoutType){
   if(space==='fridge') return layoutType==='fridge';
-  return space==='pantry' && WALL_VIEW_LAYOUTS.includes(layoutType);
+  return WALL_VIEW_LAYOUTS.includes(layoutType);
 }
 
 /* How many of a thing the plan's one line stands for. "Beer bottles" is a
@@ -349,6 +349,9 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
      way layouts/shelves.js and layouts/cabinet.js count them. */
   const fridge=layout&&layout.type==='fridge'
     ?fridgePlan({ setup:layout.setup, map, layout, width:W, height:H, depth:D }):null;
+  /* A garage rack is posts and decks with the garage around it: no case,
+     and its lowest row is the floor under it. */
+  const rack=!!layout&&layout.type==='garage-rack';
   const doorRows=!fridge&&hangsDoorRows(layout)?[...doorRowsOf(map, layout)].sort((a,b)=>a-b):[];
   const shelfRows=doorRows.length?shelfRowsOf(map, layout):null;
   const lastRow=Math.max(-1,...map.map((r,i)=>Number.isInteger(r&&r.shelfIndex)?r.shelfIndex:i));
@@ -686,7 +689,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
       </defs>
       <ellipse cx="${X((minX+maxX)/2)}" cy="${Y(0)}" rx="${pxW*0.55}" ry="${Math.max(10,s*3)}" fill="url(#wv-floor)"/>
       ${doorPart}${fridgeDoors()}
-      <rect class="wv-case${fridge?' wv-case-fridge':''}" x="${X(-W/2)}" y="${Y(H)}" width="${W*s}" height="${H*s}" rx="${Math.min(6,s)}"/>
+      <rect class="wv-case${fridge?' wv-case-fridge':''}${rack?' wv-case-rack':''}" x="${X(-W/2)}" y="${Y(H)}" width="${W*s}" height="${H*s}" rx="${Math.min(6,s)}"/>
       <g class="wv-dyn"></g>`;
     dyn=svg.querySelector('.wv-dyn');
     // Zone tags hang under each board's front edge, as in the 3D view.
@@ -793,7 +796,12 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     const ix0=-W/2+T, ix1=W/2-T, iy0=T, iy1=H-T;
     const b=(x,y)=>project(x,y,D-T);
     const f=(x,y)=>[X(x),Y(y)];
-    let out=`<polygon fill="url(#wv-back)" points="${pts([b(ix0,iy1),b(ix1,iy1),b(ix1,iy0),b(ix0,iy0)])}"/>`
+    const post=1.5;
+    const P=(x0,x1,back)=>`<polygon class="wv-post${back?' wv-post-back':''}" points="${pts(back?[b(x0,H),b(x1,H),b(x1,0),b(x0,0)]:[f(x0,H),f(x1,H),f(x1,0),f(x0,0)])}"/>`;
+    let out=rack
+      ?`<polygon class="wv-ground" points="${pts([f(-W/2-3,0),f(W/2+3,0),b(W/2+3,0),b(-W/2-3,0)])}"/>`
+        +P(-W/2,-W/2+post,true)+P(W/2-post,W/2,true)
+      :`<polygon fill="url(#wv-back)" points="${pts([b(ix0,iy1),b(ix1,iy1),b(ix1,iy0),b(ix0,iy0)])}"/>`
       +`<polygon fill="url(#wv-sideL)" points="${pts([f(ix0,iy1),b(ix0,iy1),b(ix0,iy0),f(ix0,iy0)])}"/>`
       +`<polygon fill="url(#wv-sideR)" points="${pts([f(ix1,iy1),b(ix1,iy1),b(ix1,iy0),f(ix1,iy0)])}"/>`
       +`<polygon fill="#e2d9c7" points="${pts([f(ix0,iy1),f(ix1,iy1),b(ix1,iy1),b(ix0,iy1)])}"/>`
@@ -813,14 +821,15 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
       if(hl) out+=`<polygon class="wv-target" points="${pts([f(ix0,y+Math.min(sf.gap,H)-T),f(ix1,y+Math.min(sf.gap,H)-T),f(ix1,y),f(ix0,y)])}"/>`;
       if(!sf.board) return;
       // The board's top, going back to the wall, then its front edge.
-      out+=`<polygon fill="url(#wv-shadow)" points="${pts([b(ix0,y),b(ix1,y),b(ix1,y-Math.min(3.5,y-iy0)),b(ix0,y-Math.min(3.5,y-iy0))])}"/>`
-        +`<polygon fill="url(#wv-board)" points="${pts([f(ix0,y),f(ix1,y),b(ix1,y),b(ix0,y)])}"/>`
-        +`<rect class="wv-lip" x="${X(ix0)}" y="${Y(y)}" width="${(ix1-ix0)*s}" height="${Math.max(4,T*s)}"/>`
+      out+=(rack?'':`<polygon fill="url(#wv-shadow)" points="${pts([b(ix0,y),b(ix1,y),b(ix1,y-Math.min(3.5,y-iy0)),b(ix0,y-Math.min(3.5,y-iy0))])}"/>`)
+        +`<polygon ${rack?'class="wv-deck"':'fill="url(#wv-board)"'} points="${pts([f(ix0,y),f(ix1,y),b(ix1,y),b(ix0,y)])}"/>`
+        +`<rect class="wv-lip${rack?' wv-lip-rack':''}" x="${X(ix0)}" y="${Y(y)}" width="${(ix1-ix0)*s}" height="${Math.max(4,T*s)}"/>`
         +`<rect x="${X(ix0)}" y="${Y(y)}" width="${(ix1-ix0)*s}" height="1" fill="#fff6e4" opacity=".8"/>`;
       const flag=sf.row&&(sf.row.eye?'eye':sf.row.safety&&sf.row.safety.flag);
       if(flag&&ACCENT[flag]) out+=`<rect x="${X(ix0)}" y="${Y(y)+Math.max(4,T*s)-2}" width="${(ix1-ix0)*s}" height="2" fill="${ACCENT[flag]}"/>`;
       out+=`<rect x="${X(ix0)}" y="${Y(y)+Math.max(4,T*s)}" width="${(ix1-ix0)*s}" height="${Math.max(3,s*0.5)}" fill="rgba(60,45,20,.10)"/>`;
     });
+    if(rack) out+=P(-W/2,-W/2+post,false)+P(W/2-post,W/2,false);
     unders.forEach(u=>{
       if(u.active&&highlight===u.key) out+=`<rect class="wv-target" x="${X(u.x0)}" y="${Y(u.y+u.gap)}" width="${(u.x1-u.x0)*s}" height="${u.gap*s}" rx="3"/>`;
     });
