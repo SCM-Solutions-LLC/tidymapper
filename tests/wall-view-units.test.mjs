@@ -39,8 +39,11 @@ test('the wall view draws a fridge, and one wall of shelves in any space', () =>
     assert.equal(wallViewFits(space, 'cabinet'), true, space);
   }
   assert.equal(wallViewFits('garage', 'garage-rack'), true);
-  // Several walls, or no shelves at all: these still open in 3D.
-  for (const type of ['walkin-u', 'l-run', 'drawer-bank', 'closet-rod', 'closet-system', 'under-bed', 'under-sink', 'counter', 'overhead-rack', 'workbench']) {
+  // Drawers are packed as shelves are (js/wallParts.js).
+  assert.equal(wallViewFits('dresser', 'drawer-bank'), true);
+  assert.equal(wallViewFits('dresser', 'under-bed'), true);
+  // Several walls, rods, counters: these still open in 3D.
+  for (const type of ['walkin-u', 'l-run', 'closet-rod', 'closet-system', 'under-sink', 'counter', 'overhead-rack', 'workbench']) {
     assert.equal(wallViewFits('pantry', type), false, type);
   }
   assert.equal(wallViewFits('pantry', 'fridge'), false);

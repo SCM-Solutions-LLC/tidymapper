@@ -286,7 +286,7 @@ export async function mockAnalyzeSpace(page, plan) {
    way on; every other plan's buttons open 3D directly. `scope` narrows the
    button search (the report's own actions, say). */
 export async function openPlan3d(page, scope = page) {
-  await scope.getByRole('button', { name: /^(Open the 3D view|Arrange your shelves)$/ }).first().click();
+  await scope.getByRole('button', { name: /^(Open the 3D view|Arrange your (shelves|drawers))$/ }).first().click();
   await expect(page.locator('#screen-viewer3d')).toHaveClass(/active/);
   await page.locator('#v3d-wall[data-layout], #v3d-canvas[data-layout]').first().waitFor({ state: 'attached', timeout: 20_000 });
   if (await page.locator('#v3d-wall[data-layout]').count()) await page.locator('#v3d-mode-btn').click();

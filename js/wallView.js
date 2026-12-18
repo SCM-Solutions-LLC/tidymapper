@@ -29,10 +29,11 @@ import { evenShelfFracs } from './three/viewerOptions.js';
 import { boardYsFromFracs, gapsAboveFor, doorRowsOf, shelfRowsOf, hangsDoorRows } from './three/roomBoards.js';
 import { openDoor, binOf } from './three/doorBins.js';
 import { fridgePlan } from './three/fridgePlan.js';
+import { wallParts, PART_LAYOUTS } from './wallParts.js';
 
 /* The layouts this view draws: one stack of levels on one wall. A walk-in
    or an L is several walls and still opens in 3D. */
-export const WALL_VIEW_LAYOUTS=['shelves','cabinet','garage-rack'];
+export const WALL_VIEW_LAYOUTS=['shelves','cabinet','garage-rack',...PART_LAYOUTS];
 export function wallViewFits(space, layoutType){
   if(space==='fridge') return layoutType==='fridge';
   return WALL_VIEW_LAYOUTS.includes(layoutType);
@@ -352,15 +353,21 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
   /* A garage rack is posts and decks with the garage around it: no case,
      and its lowest row is the floor under it. */
   const rack=!!layout&&layout.type==='garage-rack';
-  const doorRows=!fridge&&hangsDoorRows(layout)?[...doorRowsOf(map, layout)].sort((a,b)=>a-b):[];
+  /* Drawers and the like: the rows where js/wallParts.js puts them. */
+  const parts=fridge?null:wallParts(layout&&layout.type, { setup:layout&&layout.setup, W, H, D, T, NSH, shelfYs, gapAbove, rowsByShelf });
+  const doorRows=!fridge&&!parts&&hangsDoorRows(layout)?[...doorRowsOf(map, layout)].sort((a,b)=>a-b):[];
   const shelfRows=doorRows.length?shelfRowsOf(map, layout):null;
   const lastRow=Math.max(-1,...map.map((r,i)=>Number.isInteger(r&&r.shelfIndex)?r.shelfIndex:i));
   const boardRow=j=>!shelfRows?j:j<shelfRows.length?shelfRows[j]:lastRow+1+(j-shelfRows.length);
   const x0=-W/2+T+1, x1=W/2-T-1;
   const surfaces=[];
-  if(!fridge) shelfYs.forEach((y,j)=>{
+  if(!fridge&&!parts) shelfYs.forEach((y,j)=>{
     const index=boardRow(j);
     surfaces.push({ index, key:String(index), kind:'shelf', row:rowsByShelf.get(index)||null, y, gap:gapAbove[j], x0, x1, length:x1-x0, board:y<H-T*2&&y>T*1.6 });
+  });
+  if(parts) parts.slots.forEach(slot=>{
+    surfaces.push({ index:slot.index, key:String(slot.index), kind:slot.kind, part:slot.part, row:rowsByShelf.get(slot.index)||null,
+      y:slot.y, gap:slot.gap, x0:slot.x-slot.length/2, x1:slot.x+slot.length/2, length:slot.length, board:false, depth:slot.depth });
   });
   const doorGap=2.2;
   const doorW=layout&&layout.type==='cabinet'?W/2:Math.min(W-2*T,24);
@@ -467,7 +474,9 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
      And a line of the plan that names several ("Beer bottles") is that many
      separate things, each moved on its own. A group an organizer holds (a
      bin of snacks, cans on a riser) still moves as the organizer does. */
-  const roomOf=sf=>sf.kind==='door'?sf.gap-1:sf.kind==='drawer'?sf.gap-1.2:Math.max(2,sf.gap-T-1.2);
+  /* A drawer of a bank is a box to its brim: its slot is already the
+     inside of the box (js/wallParts.js), so only the lip comes off. */
+  const roomOf=sf=>sf.kind==='door'?sf.gap-1:sf.kind==='drawer'?sf.gap-(parts?0.6:1.2):Math.max(2,sf.gap-T-1.2);
   const liftFor=(item,room)=>{
     const org=item.organizer&&item.organizer.type;
     return item.riserKind==='shelf'?clamp(room*0.42,3,7):org==='riser'?Math.min(3.5,room*0.3):org==='turntable'?0.9:0;
@@ -632,7 +641,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     maxX=Math.max(doorRows.length?doorX1:W/2,...shown.map(q=>q.px1))+1.5;
   }
   extents(Math.max(240, host.clientWidth||600));
-  const minY=-4, maxY=H+1.5;
+  const minY=-4, maxY=(parts?parts.top:H)+1.5;
   let s=6, ox=0, oy=0, pxW=0, pxH=0;
   const X=x=>ox+(x-minX)*s;
   const Y=y=>oy+(maxY-y)*s;
@@ -689,7 +698,8 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
       </defs>
       <ellipse cx="${X((minX+maxX)/2)}" cy="${Y(0)}" rx="${pxW*0.55}" ry="${Math.max(10,s*3)}" fill="url(#wv-floor)"/>
       ${doorPart}${fridgeDoors()}
-      <rect class="wv-case${fridge?' wv-case-fridge':''}${rack?' wv-case-rack':''}" x="${X(-W/2)}" y="${Y(H)}" width="${W*s}" height="${H*s}" rx="${Math.min(6,s)}"/>
+      ${parts?`<rect class="wv-case wv-case-${parts.look}" x="${X(parts.body.x0)}" y="${Y(parts.body.y1)}" width="${(parts.body.x1-parts.body.x0)*s}" height="${(parts.body.y1-parts.body.y0)*s}" rx="${Math.min(6,s)}"/>`
+        :`<rect class="wv-case${fridge?' wv-case-fridge':''}${rack?' wv-case-rack':''}" x="${X(-W/2)}" y="${Y(H)}" width="${W*s}" height="${H*s}" rx="${Math.min(6,s)}"/>`}
       <g class="wv-dyn"></g>`;
     dyn=svg.querySelector('.wv-dyn');
     // Zone tags hang under each board's front edge, as in the 3D view.
@@ -790,9 +800,46 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     });
   }
 
+  /* A unit of drawers: each drawer looked into from the front, as a
+     fridge's are, in a box of its own. The top of a bank is a top that
+     things stand on; a bed's drawers lie side by side under the mattress. */
+  function paintParts(){
+    const R=(x0,y0,x1,y1,attrs)=>`<rect x="${X(x0)}" y="${Y(y1)}" width="${(x1-x0)*s}" height="${(y1-y0)*s}" ${attrs}/>`;
+    const bd=parts.body;
+    let out='';
+    if(parts.mattress) out+=R(bd.x0-1,parts.mattress.y0,bd.x1+1,parts.mattress.y1,`class="wv-mattress" rx="${Math.min(12,s*1.8).toFixed(1)}"`);
+    if(parts.look==='chest'){
+      for(const x of [bd.x0+W*0.14,bd.x1-W*0.14]) out+=`<circle class="wv-wheel" cx="${X(x)}" cy="${Y(-1.1)}" r="${(1.5*s).toFixed(1)}"/>`;
+    }
+    if(parts.worktop) out+=R(bd.x0-0.6,H-1.2,bd.x1+0.6,H,'class="wv-worktop" rx="2"');
+    parts.fronts.forEach(fr=>{
+      const sf=surfaceByKey(String(fr.index));
+      const x0=fr.x-fr.w/2, x1=fr.x+fr.w/2, pull=Math.min(2.4,fr.w*0.09);
+      out+=R(x0,fr.y,x1,fr.y+fr.h,'class="wv-well" rx="3"')
+        +R(x0,fr.y,x1,fr.y+fr.h,'class="wv-drawer wv-drawer-box" rx="3"')
+        +R(fr.x-pull,fr.y+fr.h-0.95,fr.x+pull,fr.y+fr.h-0.55,'class="wv-pull" rx="1.5"');
+      const flag=sf&&sf.row&&(sf.row.eye?'eye':sf.row.safety&&sf.row.safety.flag);
+      if(flag&&ACCENT[flag]) out+=`<rect x="${X(x0+0.6)}" y="${Y(fr.y)-2}" width="${(fr.w-1.2)*s}" height="2" fill="${ACCENT[flag]}"/>`;
+    });
+    surfaces.forEach(sf=>{
+      if(highlight===sf.key) out+=R(sf.x0-0.4,sf.y,sf.x1+0.4,sf.y+sf.gap,'class="wv-target" rx="4"');
+    });
+    dyn.innerHTML=out;
+    zoneEls.forEach(({el,sf})=>{
+      /* A drawer's tag sits inside its top, at the right, where things
+         packed from the left come last; the top's hangs under its edge. */
+      const inside=sf.kind==='drawer';
+      el.style.left=inside?'auto':(X(sf.x0)+4)+'px';
+      el.style.right=inside?Math.max(0,stage.clientWidth-X(sf.x1)+4)+'px':'auto';
+      el.style.top=(inside?Y(sf.y+sf.gap)+2:Y(sf.y)+Math.max(4,1.2*s)+2)+'px';
+      el.style.maxWidth=Math.max(40,sf.length*s-8)+'px';
+    });
+  }
+
   function paint(){
     if(!dyn) return;
     if(fridge) return paintFridge();
+    if(parts) return paintParts();
     const ix0=-W/2+T, ix1=W/2-T, iy0=T, iy1=H-T;
     const b=(x,y)=>project(x,y,D-T);
     const f=(x,y)=>[X(x),Y(y)];
@@ -1259,7 +1306,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     if(tag&&!picking){ topOpen(surfaceByKey(tag.dataset.key)); return; }
     if(e.target.closest('.wv-item')||picking) return;
     if(selected) select(null,false);
-    if(!handlers.onSurfaceTap||readOnly||fridge) return;
+    if(!handlers.onSurfaceTap||readOnly||fridge||parts) return;
     const r=stage.getBoundingClientRect();
     const yIn=maxY-(e.clientY-r.top-oy)/s, xIn=minX+(e.clientX-r.left-ox)/s;
     const sf=surfaces.find(x=>x.kind==='shelf'&&xIn>=x.x0-1&&xIn<=x.x1+1&&yIn>=x.y-1.2&&yIn<=x.y+1.6);
@@ -1494,6 +1541,10 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     tEls.clear();
     host.classList.add('wv-topped');
     topEl.hidden=false;
+    // A drawer has a back and a front like a shelf, and is named as one.
+    const edges=topEl.querySelectorAll('.wv-top-edge');
+    edges[0].textContent=sf.kind==='drawer'?'Back of the drawer':'Back of the shelf';
+    edges[1].textContent=sf.kind==='drawer'?'Front of the drawer':'Front edge';
     topSize();
     if(handlers.onTop) handlers.onTop(sf);
     if(handlers.announce) handlers.announce(`${levelName(sf)}, seen from above. The front edge is at the bottom.`);

@@ -36,9 +36,13 @@ export function syncPlanViewLabels(){
       override:(state.arrangement&&state.arrangement.layoutOverride)||null, map:activeMapV2() }).type;
   }catch{ type=''; }
   const wall=wallViewFits(state.space, type);
+  /* The wall wording is written for shelves; a unit of drawers is arranged
+     drawer by drawer. */
+  const drawers=type==='drawer-bank'||type==='under-bed';
+  const worded=text=>drawers?text.replace(/shelves/g,'drawers').replace(/shelf/g,'drawer'):text;
   document.querySelectorAll('[data-plan-view-wall]').forEach(el=>{
     if(!el.dataset.planView3d) el.dataset.planView3d=el.textContent;
-    el.textContent=wall?el.dataset.planViewWall:el.dataset.planView3d;
+    el.textContent=wall?worded(el.dataset.planViewWall):el.dataset.planView3d;
   });
 }
 
