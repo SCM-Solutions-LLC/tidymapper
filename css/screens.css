@@ -217,6 +217,11 @@
 .v3d-inv-list{overflow-y:auto;margin-top:12px;padding-right:4px;min-height:0}
 .v3d-inv-h{margin:14px 0 6px;font-family:var(--sans);font-size:var(--fs-sm);font-weight:700;color:var(--ink-2)}
 .v3d-inv-h:first-child{margin-top:0}
+/* Add an item: a box to type a name in, over the ready-made names. */
+.v3d-own-form{display:flex;gap:8px;margin-top:12px}
+.v3d-own-form input{flex:1 1 0;min-width:0;height:44px;padding:0 10px;border:var(--rule);border-radius:var(--radius);background:var(--paper,#fff);color:var(--ink);font-family:var(--sans);font-size:var(--fs-body)}
+.v3d-own-form .btn{min-height:44px;padding:0 18px}
+.v3d-own-chips{display:flex;flex-wrap:wrap;gap:6px}
 .v3d-inv-card{
   display:flex;align-items:center;gap:12px;width:100%;min-height:64px;margin:0 0 6px;padding:8px;
   border:var(--rule);border-radius:var(--radius);background:var(--stock);color:var(--ink);
