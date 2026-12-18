@@ -23,7 +23,7 @@ async function openSpace(page, space, setup) {
       import('/js/wizard-data.js'), import('/js/demo-scenarios.js'), import('/js/plan.js'), import('/js/state.js'),
     ]);
     state.space = sp; state.setup = id; state.dims = null;
-    state.ai = normalizeAi(getDemoScenario(scenarioKeyFor(sp, id), null, { kids: { present: 'no' }, pets: { present: 'no' }, mobility: [] }, null));
+    state.ai = normalizeAi(getDemoScenario(scenarioKeyFor(sp, id), null, { kids: { present: 'no' }, pets: { present: 'no' }, mobility: [] }, null, id));
     await window.openPlanView();
   }, [space, setup]);
 }

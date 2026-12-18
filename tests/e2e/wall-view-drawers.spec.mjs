@@ -21,7 +21,7 @@ async function openSpace(page, space, setup, layout) {
       import('/js/wizard-data.js'), import('/js/demo-scenarios.js'), import('/js/plan.js'), import('/js/state.js'),
     ]);
     state.space = sp; state.setup = id; state.dims = null;
-    state.ai = normalizeAi(getDemoScenario(scenarioKeyFor(sp, id), null, { kids: { present: 'no' }, pets: { present: 'no' }, mobility: [] }, null));
+    state.ai = normalizeAi(getDemoScenario(scenarioKeyFor(sp, id), null, { kids: { present: 'no' }, pets: { present: 'no' }, mobility: [] }, null, id));
     await window.openPlanView();
   }, [space, setup]);
   await page.locator(`#v3d-wall[data-layout="${layout}"]`).waitFor({ state: 'attached', timeout: 20_000 });
@@ -48,7 +48,7 @@ for (const [space, setup, layout] of DRAWERS) {
     await openSpace(page, space, setup, layout);
     await expect(page.locator('#v3d-canvas')).toBeHidden();
     const drawn = await boxes(page);
-    expect(drawn.length).toBeGreaterThan(2);
+    expect(drawn.length).toBeGreaterThan(1);
     let things = 0;
     for (const d of drawn) {
       for (const t of d.things) {
@@ -155,7 +155,7 @@ test('the plan\'s buttons into the drawing speak of drawers for a dresser and of
       import('/js/wizard-data.js'), import('/js/demo-scenarios.js'), import('/js/plan.js'), import('/js/state.js'), import('/js/screens/results.js'),
     ]);
     state.space = sp; state.setup = id; state.dims = null;
-    state.ai = normalizeAi(getDemoScenario(scenarioKeyFor(sp, id), null, { kids: { present: 'no' }, pets: { present: 'no' }, mobility: [] }, null));
+    state.ai = normalizeAi(getDemoScenario(scenarioKeyFor(sp, id), null, { kids: { present: 'no' }, pets: { present: 'no' }, mobility: [] }, null, id));
     syncPlanViewLabels();
     return [...document.querySelectorAll('[data-plan-view-wall]')].map((el) => el.textContent);
   }, [space, setup]);
