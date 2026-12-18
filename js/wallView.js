@@ -63,6 +63,7 @@ const ITEM_Z=2.2;          // how far back from the shelf's front edge things st
 const NAME_MIN_PX=58;      // narrower than this, an item's name is a bubble, not a tag
 const PACK_GAP=0.3;        // inches between neighbours: touching, not spaced
 const LIFT_PX=4;           // how far past a tap a press must travel to be a drag
+const LANE_D=6;            // inches of depth one row of things takes: a 13in shelf is two rows
 
 export function slug(s){ return String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''); }
 export function itemIdFor(shelfIndex, idx, name){ return `${shelfIndex}-${idx}-${slug(name)}`; }
@@ -327,6 +328,7 @@ function binSvg(item, wPx, hPx, n){
     +`</svg>`;
 }
 const BIN_W=12, BIN_H=6.5;  // a rough bin, in inches
+const BIN_D=13;            // and about this deep, front to back: two rows of most shelves
 const BIN_FILL=2.5;         // how many rows deep it is packed: its width, this many times over
 const KIND_WORD={ produce:'Produce', bottle:'Bottles', can:'Cans', dish:'Dishes', tool:'Tools', toy:'Toys', garment:'Clothes', shoe:'Shoes' };
 
@@ -410,14 +412,24 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
       }
       const inset=slot.kind==='drawer'?0.5:0;
       surfaces.push({ index:slot.index, key:String(slot.index), kind:slot.kind, part:slot.part, row,
-        y:slot.y+inset, gap:slot.gap, x0:slot.x-slot.length/2, x1:slot.x+slot.length/2, length:slot.length, board:false });
+        y:slot.y+inset, gap:slot.gap, x0:slot.x-slot.length/2, x1:slot.x+slot.length/2, length:slot.length, board:false,
+        depth:Number(slot.depth)||0 });
     });
   }
   surfaces.sort((a,b)=>a.index-b.index||b.y-a.y);
+  /* How deep each level is, and how many rows of things that is front to
+     back (LANE_D apiece). A door's bin holds one row. Seen from the front
+     the rows stand one behind another; from above (the top view, below)
+     each is a strip of the shelf. */
+  surfaces.forEach(sf=>{
+    sf.depth=sf.kind==='door'?Math.min(5,D*0.4):Math.max(3,sf.depth||D-T);
+    sf.lanes=sf.kind==='door'?1:clamp(Math.floor(sf.depth/LANE_D),1,3);
+  });
   const surfaceOf=i=>surfaces.find(s=>s.index===i&&s.rack==null)||null;
   const surfaceByKey=k=>surfaces.find(s=>s.key===k)||null;
 
   /* ---------- the items, as data ---------- */
+  const laneIn=at=>at&&Number.isInteger(at.lane)&&at.lane>0?at.lane:0;
   const items=[];
   let colorI=0;
   map.forEach(row=>{
@@ -429,7 +441,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
       const at=placed&&surfaceOf(placed.shelfIndex)?placed:null;
       items.push({ id, row, kind, name:it.name, size:it.size||'m', flags:it.flags||[],
         hIn:semanticItemHeight(kind, it.size), color:PALETTE[(colorI++)%PALETTE.length],
-        shelfIndex:at?at.shelfIndex:row.shelfIndex, slot:at?at.slot:idx, spot:at&&typeof at.spot==='string'?at.spot:'' });
+        shelfIndex:at?at.shelfIndex:row.shelfIndex, slot:at?at.slot:idx, spot:at&&typeof at.spot==='string'?at.spot:'', lane:laneIn(at) });
     });
   });
   const { mountedElsewhere, unplaced }=assignOrganizers({ map, layout, organizerPlan, items,
@@ -496,7 +508,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
       const at=placed&&surfaceOf(placed.shelfIndex)?placed:null;
       items.push({ ...i, id, unitOf:i.id, unitK:k,
         shelfIndex:at?at.shelfIndex:i.shelfIndex, slot:at?at.slot:i.slot+k*0.01,
-        spot:at&&typeof at.spot==='string'?at.spot:'' });
+        spot:at&&typeof at.spot==='string'?at.spot:'', lane:at?laneIn(at):i.lane });
     }
   });
   const unders=items.filter(i=>i.riserKind==='shelf').map(host=>({ key:`u:${host.id}`, kind:'under', host, index:host.shelfIndex, active:false, x0:0, x1:0, y:0, gap:0 }));
@@ -516,7 +528,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     const item={ id:String(def.id), own:true, kind, name:String(def.name), size, flags:[], hIn, color:PALETTE[(colorI++)%PALETTE.length],
       row:sf.row||{ shelfIndex:sf.index }, count:1, organizer:null, riserKind:'', lift:0, nat, wFix:Math.min(nat, sf.length),
       hFix:Math.max(1.6,Math.min(hIn, roomOf(sf))),
-      shelfIndex:sf.index, slot:at?Number(at.slot)||0:1e3, spot:at&&typeof at.spot==='string'?at.spot:'' };
+      shelfIndex:sf.index, slot:at?Number(at.slot)||0:1e3, spot:at&&typeof at.spot==='string'?at.spot:'', lane:laneIn(at) };
     items.push(item);
     return item;
   }
@@ -539,7 +551,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     binSeq=Math.max(binSeq, Number((/^bin~(\d+)$/.exec(String(c.id))||[])[1])||0);
     const item={ id:String(c.id), container:true, kind:'container', label:String(c.label||'').slice(0,24), name:'Bin', size:'m', flags:[],
       row:sf.row||{ shelfIndex:sf.index }, color:'#8fb3c0', count:1, organizer:null, riserKind:'', spot:'',
-      shelfIndex:sf.index, slot:Number(c.slot)||0, sk:sf.key, lift:0, nat:BIN_W, hIn:BIN_H,
+      shelfIndex:sf.index, slot:Number(c.slot)||0, lane:laneIn(c), sk:sf.key, lift:0, nat:BIN_W, hIn:BIN_H,
       wFix:Math.min(BIN_W, sf.length), hFix:Math.max(3,Math.min(BIN_H, roomOf(sf))) };
     bins.push(item); items.push(item);
     return item;
@@ -680,14 +692,21 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     // Zone tags hang under each board's front edge, as in the 3D view.
     host.querySelectorAll('.wv-zone').forEach(el=>el.remove());
     zoneEls=surfaces.filter(sf=>sf.row).map(sf=>{
-      const el=document.createElement('span');
+      /* The tag is the shelf's name, and the way in to the shelf seen from
+         above (the top view, below). */
+      const el=document.createElement('button');
+      el.type='button';
       el.className='wv-zone'+(sf.kind==='door'?' wv-zone-door':'');
       const text=sf.rack!=null?'Added rack':zoneLabelText(sf.row);
       el.textContent=text;
+      el.dataset.key=sf.key;
+      el.title='See this from above';
+      el.setAttribute('aria-label', `${text}. See this from above`);
       el.dataset.shelfIndex=String(sf.index);
       el.hidden=!labelsOn;
       stage.appendChild(el);
       sf.full=false;
+      sf.note='';
       return { el, sf, text };
     });
   }
@@ -843,30 +862,72 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
      air between things on a shelf someone is trying to fill. `ghost` holds
      a place open for the thing being carried. More than the surface is wide
      and they overlap evenly, and the zone's tag says the shelf is full. */
-  function layoutSurface(sf, ghost=null){
-    const here=items.filter(i=>i.sk===sf.key&&i!==dragging).sort((a,b)=>a.slot-b.slot);
+  /* A shelf's things in slot order, each in its row. A row fills from the
+     left on its own. A bin is deeper than a row (BIN_D), so it takes the
+     rows it covers together: it starts clear of each, and each starts again
+     past it. */
+  const spanOf=(item,sf)=>item.container?Math.min(sf.lanes,Math.ceil(BIN_D/(sf.depth/sf.lanes))):1;
+  const laneOf=(item,sf)=>clamp(item.lane|0,0,sf.lanes-spanOf(item,sf));
+  const sameRow=(a,b)=>a.lane<b.lane+b.span&&b.lane<a.lane+a.span;
+  function pack(sf, ghost=null, except=dragging){
+    const here=items.filter(i=>i.sk===sf.key&&i!==except).sort((a,b)=>a.slot-b.slot);
     here.forEach((i,k)=>{ i.slot=k; i.shelfIndex=sf.index; });
     const hold=ghost&&ghost.key===sf.key?ghost:null;
-    const seq=here.map(i=>({ item:i, w:i.wFix }));
-    if(hold) seq.splice(clamp(hold.slot,0,seq.length),0,{ item:null, w:hold.w||4 });
-    const total=seq.reduce((a,e)=>a+e.w+PACK_GAP,-PACK_GAP);
-    const over=!hold&&total>sf.length+0.05;
-    const last=seq.length?seq[seq.length-1].w:0;
-    const squeeze=total>sf.length&&seq.length>1?Math.max(0.15,(sf.length-last)/(total-last)):1;
-    let x=sf.x0;
+    const seq=here.map(i=>({ item:i, w:i.wFix, lane:laneOf(i,sf), span:spanOf(i,sf), x:0 }));
+    if(hold){
+      const span=clamp(hold.span|0,1,sf.lanes);
+      seq.splice(clamp(hold.slot,0,seq.length),0,{ item:null, w:hold.w||4, lane:clamp(hold.lane|0,0,sf.lanes-span), span, x:0 });
+    }
+    const cur=Array(sf.lanes).fill(0);
+    let end=0, last=0;
     seq.forEach(e=>{
-      if(e.item) placeItem(e.item, sf, x+e.w/2);
-      x+=(e.w+PACK_GAP)*squeeze;
+      const rows=cur.slice(e.lane,e.lane+e.span);
+      e.x=Math.max(...rows);
+      cur.fill(e.x+e.w+PACK_GAP, e.lane, e.lane+e.span);
+      if(e.x+e.w>=end){ end=e.x+e.w; last=e.w; }
     });
-    if(!hold) markFull(sf, over);
+    const squeeze=end>sf.length&&seq.length>1&&end>last?Math.max(0.15,(sf.length-last)/(end-last)):1;
+    seq.forEach(e=>{ e.x=sf.x0+e.x*squeeze; });
+    return { seq, hold, over:!hold&&end>sf.length+0.05 };
   }
-  function markFull(sf, over){
-    if(sf.full===over) return;
+  /* Where along a row the hand is: before every neighbour in the same rows
+     whose middle is right of it, as a place in the shelf's one order. */
+  function slotAt(sf, xIn, lane, item){
+    const { seq }=pack(sf, null, item);
+    const span=spanOf(item,sf), me={ lane:clamp(lane,0,sf.lanes-span), span };
+    const before=seq.find(e=>sameRow(e,me)&&xIn<e.x+e.w/2);
+    return before?seq.indexOf(before):seq.length;
+  }
+  /* The row with room for one more thing this wide, the front one first;
+     with none, the row with the most room left. For a thing added while
+     the shelf is open from above, where every row is in sight. */
+  function freeLane(sf, item){
+    const span=spanOf(item,sf);
+    const { seq }=pack(sf, null, item);
+    let best=0, least=Infinity;
+    for(let lane=0;lane<=sf.lanes-span;lane++){
+      const end=Math.max(sf.x0,...seq.filter(e=>sameRow(e,{ lane, span })).map(e=>e.x+e.w+PACK_GAP));
+      if(end+item.wFix<=sf.x1+0.05) return lane;
+      if(end<least){ least=end; best=lane; }
+    }
+    return best;
+  }
+  function layoutSurface(sf, ghost=null){
+    const { seq, hold, over }=pack(sf, ghost);
+    seq.forEach(e=>{ if(e.item) placeItem(e.item, sf, e.x+e.w/2); });
+    if(!hold) markFull(sf, over, seq.filter(e=>e.item&&e.lane>0).length);
+  }
+  /* The shelf's tag also says when it is over full, and how many things
+     stand behind the front row, where the front view cannot show them. */
+  function markFull(sf, over, behind=0){
+    const note=(behind?` · ${behind} behind`:'')+(over?' · full':'');
+    if(sf.note===note) return;
+    sf.note=note;
     sf.full=over;
     const z=zoneEls.find(q=>q.sf===sf);
     if(!z) return;
     z.el.classList.toggle('wv-zone-full', over);
-    z.el.textContent=z.text+(over?' · full':'');
+    z.el.textContent=z.text+note;
   }
   function itemBox(item, sf){
     const tall=item.hFix+item.lift>roomOf(sf)+0.05;
@@ -881,8 +942,12 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     /* A drawer is looked into through its clear front, so what is in it
        stands on the front plane with no top or side showing. Set back like
        a shelf's things, it rose out over the drawer's rim. */
+    const ln=inside?laneOf(inside, sf):box?0:laneOf(item, sf);
+    const z=ITEM_Z+ln*(sf.depth/sf.lanes);
+    /* On a shelf above the eye a thing further back would be drawn below
+       the shelf's edge, where the board hides it: it stays on the edge. */
     const [, by]=sf.kind==='door'?[0,Y(sf.y+(sf.lip||Math.min(2.4,sf.gap*0.35))*0.4)]
-      :sf.kind==='drawer'?[0,Y(sf.y)]:project(cx, sf.y, ITEM_Z);
+      :sf.kind==='drawer'?[0,Y(sf.y+ln*0.7)]:[0,Math.min(project(cx, sf.y, z)[1], project(cx, sf.y, ITEM_Z)[1])];
     const wPx=Math.round(wIn*s), hPx=Math.round(hIn*s);
     const held=item.container?insideOf(item).length:0;
     const sig=item.container?`${wPx}x${hPx}:bin:${item.name}:${held}`:`${wPx}x${hPx}:${item.organizer&&item.organizer.type}`;
@@ -895,11 +960,14 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     el.style.left=Math.round(X(cx)-wPx/2)+'px';
     el.style.top=Math.round(by-hPx)+'px';
     // A bin's clear front is drawn over what stands in it.
-    el.style.zIndex=String((under?4:sf.kind==='door'?3:2)+(item.container?1:0));
+    // A bin's clear front is drawn over what stands in it; a row is drawn
+    // over the rows behind it.
+    el.style.zIndex=String((under?4:sf.kind==='door'?3:2)+(item.container?1:0)+(2-ln)*4);
+    el.classList.toggle('wv-behind', ln>0);
     el.classList.toggle('wv-tall', !!tall);
     el.classList.toggle('wv-inside', !!inside);
     if(inside) el.tabIndex=-1; else if(!readOnly) el.removeAttribute('tabindex');
-    item.base=sf.kind==='door'||sf.kind==='drawer'||inside||item.container?null:{ cx, y:sf.y, h:hIn };
+    item.base=sf.kind==='door'||sf.kind==='drawer'||inside||item.container?null:{ cx, y:sf.y, h:hIn, z };
     paintDepth(item);
     const where=sf.row&&(sf.row.lv||sf.row.level)||'';
     const count=items.filter(i=>i.sk===item.sk).length;
@@ -951,6 +1019,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     surfaces.forEach(sf=>layoutSurface(sf, ghost));
     unders.forEach(u=>layoutUnder(u, ghost));
     bins.forEach(layoutInside);
+    if(top&&!ghost) topLayout();
   }
 
   /* Each item's top and the side that faces the eye, so it reads as a solid
@@ -961,9 +1030,9 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     const el=item.el, g=el&&el.querySelector('.wv-depth');
     if(!g) return;
     if(!item.units||!item.base){ g.innerHTML=''; g.dataset.k=''; return; }
-    const { cx, y, h }=item.base;
+    const { cx, y, h, z }=item.base;
     const q=v=>Math.round(v*2)/2;
-    const off=yy=>{ const [x0,y0]=project(cx, yy, ITEM_Z), [x1,y1]=project(cx, yy, ITEM_Z+ITEM_D); return [q(x1-x0), q(y1-y0)]; };
+    const off=yy=>{ const [x0,y0]=project(cx, yy, z), [x1,y1]=project(cx, yy, z+ITEM_D); return [q(x1-x0), q(y1-y0)]; };
     const [dx,dy]=off(y+h), [, dyB]=off(y);
     const key=`${dx},${dy},${dyB}`;
     if(g.dataset.k===key) return;
@@ -984,6 +1053,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     drawFrame();
     paint();
     relayout();
+    topSize();
   }
 
   /* ---------- the eye follows the pointer ---------- */
@@ -1011,7 +1081,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
 
   /* ---------- dragging ---------- */
   let dragging=null, press=null, target=null, lastX=0, tilt=0, fullBin=null;
-  const handlers={ onDrop:null, canDrop:null, onSelect:null, onSurfaceTap:null, announce:null, onBinFull:null };
+  const handlers={ onDrop:null, canDrop:null, onSelect:null, onSurfaceTap:null, announce:null, onBinFull:null, onTop:null };
   let selected=null;
 
   function surfaceAt(clientX, clientY, item){
@@ -1045,20 +1115,16 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
       if(d<bestD){ bestD=d; bestSf=sf; }
     });
     if(!bestSf) return null;
-    const others=items.filter(i=>i!==item&&i.sk===bestSf.key).sort((a,b)=>a.slot-b.slot);
-    // Before every neighbour whose middle is right of the hand.
-    let slot=0, at=bestSf.x0;
-    for(const o of others){
-      if(xIn>at+o.wFix/2) slot++;
-      at+=o.wFix+PACK_GAP;
-    }
-    return { index:bestSf.index, key:bestSf.key, slot, sf:bestSf };
+    // Dropped from the front, a thing stands in the front row, where it can
+    // be seen. The rows behind are filled from above (the top view).
+    return { index:bestSf.index, key:bestSf.key, slot:slotAt(bestSf, xIn, 0, item), lane:0, sf:bestSf };
   }
 
   function select(item, announce=true){
-    if(selected&&selected!==item) selected.el.classList.remove('wv-selected');
+    const mark=(i,on)=>{ i.el.classList.toggle('wv-selected',on); const t=tEls.get(i); if(t) t.classList.toggle('wv-selected',on); };
+    if(selected&&selected!==item) mark(selected,false);
     selected=item;
-    if(item) item.el.classList.add('wv-selected');
+    if(item) mark(item,true);
     if(handlers.onSelect) handlers.onSelect(item, item?whereOf(item):'');
     if(item&&announce&&handlers.announce) handlers.announce(`${item.name}, on ${whereOf(item)}. The arrows move it.`);
   }
@@ -1070,10 +1136,10 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     return item.sk&&item.sk.startsWith('u:')?`${name}, under the riser`:/:r\d+$/.test(item.sk||'')?`${name}, added rack`:name;
   };
 
-  function commit(item, key, slot){
+  function commit(item, key, slot, lane=0){
     const into=boxOf(key);
     if(into){
-      item.sk=key; item.shelfIndex=into.shelfIndex; item.slot=slot;
+      item.sk=key; item.shelfIndex=into.shelfIndex; item.slot=slot; item.lane=0;
       relayout();
       return;
     }
@@ -1082,6 +1148,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     const others=items.filter(i=>i!==item&&i.sk===key).sort((a,b)=>a.slot-b.slot);
     others.forEach((m,k)=>{ m.slot=k>=slot?k+1:k; });
     item.sk=key; item.shelfIndex=sf?sf.index:u.index; item.slot=slot;
+    item.lane=sf?clamp(lane|0,0,sf.lanes-spanOf(item,sf)):0;
     relayout();
   }
 
@@ -1112,7 +1179,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     if(!dragging){
       if(Math.hypot(e.clientX-press.x,e.clientY-press.y)<LIFT_PX) return;
       dragging=item;
-      press.from={ key:item.sk, slot:item.slot };
+      press.from={ key:item.sk, slot:item.slot, lane:item.lane|0 };
       item.el.classList.add('wv-lifted');
       host.classList.add('wv-dragging');
       lastX=e.clientX;
@@ -1129,13 +1196,15 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     if(!reduce) item.el.style.transform=`translateZ(0) scale(1.08) rotate(${(tilt*0.5).toFixed(1)}deg) perspective(400px) rotateY(${(-tilt).toFixed(1)}deg)`;
     lookAt(e.clientX, e.clientY);
     const next=surfaceAt(e.clientX, e.clientY, item);
-    if(next&&(!target||next.key!==target.key||next.slot!==target.slot)){
+    if(next&&(!target||next.key!==target.key||next.slot!==target.slot||next.lane!==target.lane)){
       target=next;
       highlight=next.key;
       paint();
       // Going under a riser, the shelf keeps the gap the item left, so nothing shifts.
       bins.forEach(b=>b.el.classList.toggle('wv-into', next.into===b));
-      relayout(next.under||next.into?{ key:press.from.key, slot:press.from.slot, w:item.wFix }:{ key:next.key, slot:next.slot, w:item.wFix });
+      const span=next.sf?spanOf(item,next.sf):1;
+      relayout(next.under||next.into?{ key:press.from.key, slot:press.from.slot, lane:press.from.lane, w:item.wFix, span }
+        :{ key:next.key, slot:next.slot, lane:next.lane|0, w:item.wFix, span });
     }
   }
   function onUp(e){
@@ -1151,7 +1220,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     highlight=null;
     bins.forEach(b=>{ b.box0=null; b.el.classList.remove('wv-into'); });
     const to=target; target=null;
-    if(to) commit(item, to.key, to.slot); else relayout();
+    if(to) commit(item, to.key, to.slot, to.lane|0); else relayout();
     paint();
     lookHome();
     if(!reduce){ item.el.classList.remove('wv-settle'); void item.el.offsetWidth; item.el.classList.add('wv-settle'); }
@@ -1171,12 +1240,14 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     bins.forEach(b=>{ b.box0=null; b.el.classList.remove('wv-into'); });
     item.el.classList.remove('wv-lifted'); host.classList.remove('wv-dragging');
     item.el.style.transform='';
-    if(from) commit(item, from.key, from.slot); else relayout();
+    if(from) commit(item, from.key, from.slot, from.lane); else relayout();
     paint();
   }
   /* A tap on a shelf, not on an item: the viewer opens that shelf's bar. */
   function onStageClick(e){
     if(skipClick){ skipClick=false; return; }
+    const tag=e.target.closest('.wv-zone');
+    if(tag&&!picking){ topOpen(surfaceByKey(tag.dataset.key)); return; }
     if(e.target.closest('.wv-item')||picking) return;
     if(selected) select(null,false);
     if(!handlers.onSurfaceTap||readOnly||fridge) return;
@@ -1207,28 +1278,335 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
   function moveSelected(dShelf, dSlot){
     const item=selected;
     if(!item) return;
+    const say=t=>{ if(handlers.announce) handlers.announce(t); };
+    const settle=()=>{
+      const el=top&&tEls.get(item)||item.el;
+      if(!reduce){ el.classList.remove('wv-settle'); void el.offsetWidth; el.classList.add('wv-settle'); }
+      if(handlers.onSelect) handlers.onSelect(item, whereOf(item));
+      el.focus({ preventScroll:true });
+    };
     const order=surfaces;
     const here=surfaceByKey(item.sk)||surfaceOf(item.shelfIndex);
+    /* Seen from above, up is toward the back of the shelf and down toward
+       its front: a row, not another shelf. */
+    if(top&&dShelf){
+      const sf=surfaceByKey(item.sk);
+      const mine=sf&&pack(sf).seq.find(e=>e.item===item);
+      if(!mine){ say(`${item.name} stays where it is.`); return; }
+      const lane=clamp(mine.lane-dShelf,0,sf.lanes-mine.span);
+      if(lane===mine.lane){ say(`${item.name} is already at the ${dShelf<0?'back':'front'} of ${whereOf(item)}.`); return; }
+      commit(item, sf.key, slotAt(sf, mine.x+mine.w/2, lane, item), lane);
+      settle();
+      if(handlers.onDrop) handlers.onDrop(item, sf);
+      say(`${item.name} moved toward the ${dShelf<0?'back':'front'} of ${whereOf(item)}.`);
+      return;
+    }
     let to=here;
     if(dShelf){
       let k=order.indexOf(here)+dShelf;
       while(order[k]&&handlers.canDrop&&!handlers.canDrop(item, order[k])) k+=dShelf;
       to=order[k];
-      if(!to){ if(handlers.announce) handlers.announce(`Nothing ${dShelf<0?'above':'below'} ${whereOf(item)}.`); return; }
+      if(!to){ say(`Nothing ${dShelf<0?'above':'below'} ${whereOf(item)}.`); return; }
     }
     const others=items.filter(i=>i!==item&&i.sk===to.key);
-    const slot=dShelf?others.length:clamp(item.slot+dSlot,0,others.length);
+    let slot=dShelf?others.length:clamp(item.slot+dSlot,0,others.length), lane=0;
+    /* Along the shelf, past the next thing in its own row (a bin counts in
+       every row), so a step is always a step that shows. */
+    const seq=!dShelf&&item.sk===to.key?pack(to).seq:[];
+    const me=seq.find(e=>e.item===item);
+    if(me){
+      const same=seq.filter(e=>e===me||sameRow(e,me));
+      const nb=same[same.indexOf(me)+dSlot];
+      lane=me.lane;
+      slot=nb?seq.filter(e=>e!==me).indexOf(nb)+(dSlot>0?1:0):item.slot;
+    }
     if(!dShelf&&slot===item.slot&&item.sk===to.key){
-      if(handlers.announce) handlers.announce(`${item.name} is already at the ${dSlot<0?'start':'end'} of ${whereOf(item)}.`);
+      say(`${item.name} is already at the ${dSlot<0?'start':'end'} of ${whereOf(item)}.`);
       return;
     }
-    commit(item, to.key, slot);
-    if(!reduce){ item.el.classList.remove('wv-settle'); void item.el.offsetWidth; item.el.classList.add('wv-settle'); }
+    commit(item, to.key, slot, lane);
+    settle();
     if(handlers.onDrop) handlers.onDrop(item, to);
-    if(handlers.onSelect) handlers.onSelect(item, whereOf(item));
-    if(handlers.announce) handlers.announce(`${item.name} on ${whereOf(item)}, position ${slot+1} of ${others.length+1}.`);
-    item.el.focus({ preventScroll:true });
+    say(`${item.name} on ${whereOf(item)}, position ${slot+1} of ${others.length+1}.`);
   }
+
+  /* ---------- one shelf, from above ----------
+
+     Saawan, 12-18: see the space from the side and from a bird's eye, and
+     "look at each shelf on its own, so that they can see what they're
+     exactly putting in there". The front view cannot show what stands
+     behind what, and a shelf is deeper than one row of things.
+
+     So a tap on a shelf's tag opens that shelf alone, seen from above: its
+     length across, its depth up the screen, the front edge at the bottom.
+     Each thing is its footprint. It is dragged along the shelf and toward
+     the back or the front, row by row (LANE_D); a bin runs the depth of the
+     shelf and shows what lies in it, and things are dragged into it and out
+     of it here. It is the same arrangement the front view draws, so
+     nothing is saved apart: a thing in a back row carries `lane` on its
+     placement, and from the front it stands behind the front row. */
+  const tEls=new Map();
+  let top=null, tPress=null;
+  const levelName=sf=>sf.rack!=null?'Added rack':String(sf.row&&(sf.row.lv||sf.row.level)||'This level');
+  const footD=(item,sf)=>item.container?spanOf(item,sf)*sf.depth/sf.lanes-0.5
+    :Math.min(sf.depth/sf.lanes-0.3, ROUND.has(item.kind)&&!item.organizer?item.wFix:Math.max(2.5,item.wFix*0.7));
+  const topEl=document.createElement('div');
+  topEl.className='wv-top';
+  topEl.hidden=true;
+  topEl.innerHTML='<div class="wv-top-head"><button type="button" class="wv-top-btn wv-top-back">Back to the front view</button>'
+    +'<p class="wv-top-name" role="status"></p></div>'
+    +'<div class="wv-top-scroll"><div class="wv-top-wrap"><span class="wv-top-edge">Back of the shelf</span>'
+    +'<div class="wv-top-board"></div><span class="wv-top-edge">Front edge</span></div></div>'
+    +'<div class="wv-top-nav"><button type="button" class="wv-top-btn" data-top-step="-1"></button><button type="button" class="wv-top-btn" data-top-step="1"></button></div>';
+  host.appendChild(topEl);
+  const board=topEl.querySelector('.wv-top-board');
+  const ghostEl=document.createElement('span');
+  ghostEl.className='wv-top-ghost';
+
+  function topSize(){
+    if(!top) return;
+    const sf=top.sf;
+    const avail=Math.max(220,(host.clientWidth||600)-28);
+    // To fit the width, but never so small that a can is hard to take hold of.
+    const cap=Math.min(26,380/sf.depth);
+    top.s=Math.max(Math.min(avail/sf.length,cap),Math.min(9,cap));
+    top.w=sf.length*top.s; top.h=sf.depth*top.s;
+    board.style.width=top.w+'px';
+    board.style.height=top.h+'px';
+    board.querySelectorAll('.wv-top-lane').forEach(el=>el.remove());
+    for(let k=1;k<sf.lanes;k++){
+      const line=document.createElement('span');
+      line.className='wv-top-lane';
+      line.style.bottom=(k*top.h/sf.lanes)+'px';
+      board.appendChild(line);
+    }
+    const job=sf.row&&sf.rack==null?zoneLabelText(sf.row):'';
+    const lv=levelName(sf);
+    topEl.querySelector('.wv-top-name').textContent=(job&&!lv.toLowerCase().includes(job.toLowerCase())?`${lv} · ${job}`:lv)+', from above';
+    const at=surfaces.indexOf(sf);
+    topEl.querySelectorAll('[data-top-step]').forEach(btn=>{
+      const d=Number(btn.dataset.topStep), nb=surfaces[at+d];
+      btn.hidden=!nb;
+      if(nb) btn.textContent=d<0?`‹ ${levelName(nb)}`:`${levelName(nb)} ›`;
+    });
+    topLayout();
+  }
+  function topItemEl(item){
+    let el=tEls.get(item);
+    if(el) return el;
+    el=document.createElement('button');
+    el.type='button';
+    el.className='wv-topi'+(item.container?' wv-topi-bin':ROUND.has(item.kind)&&!item.organizer?' wv-topi-round':'')
+      +(item.organizer?' wv-topi-held':'')+(item===selected?' wv-selected':'');
+    el.dataset.itemId=item.id;
+    if(!item.container) el.style.background=item.color;
+    if(readOnly) el.tabIndex=-1;
+    const name=document.createElement('span');
+    name.className='wv-topi-name';
+    el.appendChild(name);
+    /* Too small to carry its name, a footprint carries its initials, and
+       its name when it is the one pointed at or chosen. */
+    const ini=document.createElement('span');
+    ini.className='wv-topi-ini';
+    ini.setAttribute('aria-hidden','true');
+    ini.textContent=String(item.name).split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('');
+    el.appendChild(ini);
+    board.appendChild(el);
+    tEls.set(item,el);
+    return el;
+  }
+  function topPlace(item, left, topPx, w, h, into=null){
+    const el=topItemEl(item);
+    el.style.left=left.toFixed(1)+'px';
+    el.style.top=topPx.toFixed(1)+'px';
+    el.style.width=Math.max(8,w).toFixed(1)+'px';
+    el.style.height=Math.max(8,h).toFixed(1)+'px';
+    el.style.zIndex=into?'3':item.container?'1':'2';
+    el.classList.toggle('wv-topi-in', !!into);
+    el.classList.toggle('wv-topi-small', !item.container&&w<46);
+    el.classList.remove('wv-carried');
+    el.firstChild.textContent=item.name;
+    const held=item.container?insideOf(item).length:0;
+    el.setAttribute('aria-label', into?`${item.name}, in ${into.name}`
+      :item.container?`${item.name}, a bin holding ${held} thing${held===1?'':'s'}`
+      :`${item.name}, ${top.sf.lanes>1?(laneOf(item,top.sf)?'toward the back':'at the front')+', ':''}${item.slot+1} along`);
+  }
+  /* What lies in a bin, from its front edge back, row on row, drawn smaller
+     together when the rough sizes say it is more than the floor holds. */
+  function topInside(b, bx, by, bw, bd){
+    const inside=insideOf(b).filter(i=>i!==dragging);
+    const ts=top.s, roomW=bw/ts-1, roomD=bd/ts-2.4;
+    const dOf=i=>ROUND.has(i.kind)?i.wFix:Math.max(2.2,i.wFix*0.7);
+    let rows=[];
+    for(let k=1;k>0.3;k-=0.07){
+      let x=0, z=0, rowD=0;
+      rows=inside.map(i=>{
+        const w=i.wFix*k, d=dOf(i)*k;
+        if(x>0&&x+w>roomW){ x=0; z+=rowD+0.2; rowD=0; }
+        const r={ i, x, z, w, d };
+        x+=w+0.2; rowD=Math.max(rowD,d);
+        return r;
+      });
+      if(z+rowD<=roomD) break;
+    }
+    rows.forEach(r=>topPlace(r.i, bx+(0.5+r.x)*ts, by+bd-(0.5+r.z+r.d)*ts, r.w*ts, r.d*ts, b));
+  }
+  function topLayout(ghost=null){
+    if(!top) return;
+    const sf=top.sf, ts=top.s, laneDepth=sf.depth/sf.lanes;
+    const { seq }=pack(sf, ghost);
+    const seen=new Set(dragging?[dragging]:[]);
+    ghostEl.remove();
+    seq.forEach(e=>{
+      const d=e.item?footD(e.item, sf):Math.min(e.span*laneDepth-0.3, ghost.d||laneDepth-0.3);
+      const z0=e.lane*laneDepth+0.15;
+      const left=(e.x-sf.x0)*ts, y=top.h-(z0+d)*ts;
+      if(!e.item){
+        Object.assign(ghostEl.style,{ left:left+'px', top:y+'px', width:e.w*ts+'px', height:d*ts+'px' });
+        board.appendChild(ghostEl);
+        return;
+      }
+      seen.add(e.item);
+      topPlace(e.item, left, y, e.w*ts, d*ts);
+      if(e.item.container){
+        insideOf(e.item).forEach(i=>seen.add(i));
+        topInside(e.item, left, y, e.w*ts, d*ts);
+      }
+    });
+    /* A bin in the hand takes what is in it along, out of sight. */
+    if(dragging&&dragging.container) insideOf(dragging).forEach(i=>{ seen.add(i); const el=tEls.get(i); if(el) el.classList.add('wv-carried'); });
+    tEls.forEach((el,item)=>{ if(!seen.has(item)){ el.remove(); tEls.delete(item); } });
+  }
+  function topOpen(sf){
+    if(!sf||dragging) return false;
+    if(selected) select(null,false);
+    top={ sf, s:10, w:0, h:0 };
+    tEls.forEach(el=>el.remove());
+    tEls.clear();
+    host.classList.add('wv-topped');
+    topEl.hidden=false;
+    topSize();
+    if(handlers.onTop) handlers.onTop(sf);
+    if(handlers.announce) handlers.announce(`${levelName(sf)}, seen from above. The front edge is at the bottom.`);
+    /* The front view it replaces can be two screens tall and this is not:
+       opened from a shelf low on a fridge, it would be off the screen. */
+    if(topEl.scrollIntoView) topEl.scrollIntoView({ block:'nearest' });
+    return true;
+  }
+  function topClose(){
+    if(!top) return;
+    const key=top.sf.key, had=topEl.contains(document.activeElement);
+    if(selected) select(null,false);
+    top=null;
+    tEls.forEach(el=>el.remove());
+    tEls.clear();
+    topEl.hidden=true;
+    host.classList.remove('wv-topped');
+    setSize();
+    if(handlers.onTop) handlers.onTop(null);
+    // Back where it was opened from: that shelf, in sight.
+    const tag=zoneEls.find(z=>z.sf.key===key);
+    if(tag&&tag.el.scrollIntoView) tag.el.scrollIntoView({ block:'center' });
+    if(tag&&had) tag.el.focus({ preventScroll:true });
+  }
+  /* Where on the shelf the hand is: over a bin (as it stood when the drag
+     began) is into the bin, anywhere else a row and a place along it. */
+  function topTarget(clientX, clientY, item){
+    const sf=top.sf, r=board.getBoundingClientRect();
+    const xIn=sf.x0+(clientX-r.left)/top.s, zIn=(r.bottom-clientY)/top.s;
+    fullBin=null;
+    if(goesInBin(item)) for(const b of bins){
+      const q=b.box0;
+      if(!q||clientX<q.left||clientX>q.right||clientY<q.top||clientY>q.bottom) continue;
+      if(!holds(b,item)){ fullBin=b; break; }
+      return { index:sf.index, key:`in:${b.id}`, slot:insideOf(b).filter(i=>i!==item).length, lane:0, sf, into:b };
+    }
+    /* The row its front edge is nearest, so a bin two rows deep and a can
+       are both aimed by where they would stand. */
+    const front=zIn-(tPress.el.offsetHeight-tPress.dy)/top.s;
+    const lane=clamp(Math.round(front/(sf.depth/sf.lanes)),0,sf.lanes-spanOf(item,sf));
+    return { index:sf.index, key:sf.key, slot:slotAt(sf, xIn, lane, item), lane, sf };
+  }
+  function tDown(e){
+    const el=e.target.closest('.wv-topi');
+    if(!el||readOnly||e.button>0||!top) return;
+    const item=[...tEls.keys()].find(i=>tEls.get(i)===el);
+    if(!item) return;
+    const q=el.getBoundingClientRect();
+    tPress={ item, el, x:e.clientX, y:e.clientY, id:e.pointerId, dx:e.clientX-q.left, dy:e.clientY-q.top, from:null };
+    el.setPointerCapture&&el.setPointerCapture(e.pointerId);
+  }
+  function tMove(e){
+    if(!tPress||e.pointerId!==tPress.id||!top) return;
+    const { item, el }=tPress;
+    if(!dragging){
+      if(Math.hypot(e.clientX-tPress.x,e.clientY-tPress.y)<LIFT_PX) return;
+      dragging=item;
+      tPress.from={ key:item.sk, slot:item.slot, lane:item.lane|0 };
+      el.classList.add('wv-lifted');
+      topEl.classList.add('wv-dragging');
+      bins.forEach(b=>{ const t=tEls.get(b); b.box0=b!==item&&t&&b.sk===top.sf.key?t.getBoundingClientRect():null; });
+      if(selected&&selected!==item) select(null,false);
+    }
+    e.preventDefault();
+    const r=board.getBoundingClientRect();
+    el.style.left=(e.clientX-r.left-tPress.dx)+'px';
+    el.style.top=(e.clientY-r.top-tPress.dy)+'px';
+    const next=topTarget(e.clientX, e.clientY, item);
+    if(!target||next.key!==target.key||next.slot!==target.slot||next.lane!==target.lane){
+      target=next;
+      bins.forEach(b=>{ const t=tEls.get(b); if(t) t.classList.toggle('wv-into', next.into===b); });
+      topLayout(next.into?null:{ key:next.key, slot:next.slot, lane:next.lane, w:item.wFix, span:spanOf(item, top.sf), d:footD(item, top.sf) });
+    }
+  }
+  function tEnd(e, cancelled){
+    if(!tPress||e.pointerId!==tPress.id) return;
+    const { item, el, from }=tPress;
+    const was=dragging;
+    tPress=null;
+    if(!was){ if(!cancelled) select(selected===item?null:item); return; }
+    dragging=null;
+    el.classList.remove('wv-lifted');
+    topEl.classList.remove('wv-dragging');
+    bins.forEach(b=>{ b.box0=null; const t=tEls.get(b); if(t) t.classList.remove('wv-into'); });
+    const to=cancelled?null:target;
+    target=null;
+    if(to) commit(item, to.key, to.slot, to.lane); else if(from) commit(item, from.key, from.slot, from.lane); else relayout();
+    if(!to){ fullBin=null; return; }
+    if(handlers.onDrop) handlers.onDrop(item, to.sf);
+    const full=fullBin&&!to.into?fullBin:null;
+    fullBin=null;
+    if(handlers.announce) handlers.announce(full?`${full.name} is full, so ${item.name} is on ${whereOf(item)}.`
+      :to.into?`${item.name} in ${to.into.name}.`
+      :`${item.name} ${top.sf.lanes>1?(to.lane?'toward the back':'at the front')+' of':'on'} ${whereOf(item)}.`);
+    if(full&&handlers.onBinFull) handlers.onBinFull(full);
+  }
+  function topStep(d){
+    const nb=top&&surfaces[surfaces.indexOf(top.sf)+d];
+    if(nb) topOpen(nb);
+  }
+  board.addEventListener('pointerdown', tDown);
+  board.addEventListener('pointermove', tMove);
+  board.addEventListener('pointerup', e=>tEnd(e,false));
+  board.addEventListener('pointercancel', e=>tEnd(e,true));
+  topEl.addEventListener('click',e=>{
+    if(e.target.closest('.wv-top-back')){ topClose(); return; }
+    const step=e.target.closest('[data-top-step]');
+    if(step){ topStep(Number(step.dataset.topStep)); return; }
+    if(!e.target.closest('.wv-topi')&&selected) select(null,false);
+  });
+  topEl.addEventListener('keydown',e=>{
+    const el=e.target.closest&&e.target.closest('.wv-topi');
+    if(e.key==='Escape'){ if(selected) select(null,false); else topClose(); return; }
+    if(!el||readOnly) return;
+    const item=[...tEls.keys()].find(i=>tEls.get(i)===el);
+    const steps={ ArrowUp:[-1,0], ArrowDown:[1,0], ArrowLeft:[0,-1], ArrowRight:[0,1] };
+    if(item&&steps[e.key]){
+      e.preventDefault();
+      if(selected!==item) select(item,false);
+      moveSelected(...steps[e.key]);
+    }
+  });
 
   setSize();
 
@@ -1239,6 +1617,8 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
       return items.filter(i=>!i.container).map(i=>{
         const p={ itemId:i.id, shelfIndex:i.shelfIndex, slot:i.slot };
         const m=/:r(\d+)$/.exec(i.sk);
+        const on=surfaceByKey(i.sk);
+        if(on&&laneOf(i,on)>0) p.lane=laneOf(i,on);
         if(boxOf(i.sk)) p.spot=i.sk;
         else if(i.sk.startsWith('u:')) p.spot=`under:${i.sk.slice(2)}`;
         else if(m) p.spot=`rack:${m[1]}`;
@@ -1254,6 +1634,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
         if(!sf||!name) return null;
         const item=ownItem({ id:`own~${ownSeq+1}`, name, size:def.size, shelfIndex:sf.index }, null);
         item.sk=sf.key; item.userData=item; item.itemId=item.id;
+        item.lane=top?freeLane(sf, item):0;
         mountEl(item);
         relayout();
         if(!reduce){ item.el.classList.add('wv-settle','wv-added'); setTimeout(()=>item.el&&item.el.classList.remove('wv-settle','wv-added'), 1600); }
@@ -1270,13 +1651,19 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
       },
     },
     /* The bins, as they are saved beside the placements. */
-    containers(){ return bins.map(b=>({ id:b.id, label:b.label, shelfIndex:b.shelfIndex, slot:b.slot })); },
+    containers(){
+      return bins.map(b=>{
+        const on=surfaceByKey(b.sk), lane=on?laneOf(b,on):0;
+        return { id:b.id, label:b.label, shelfIndex:b.shelfIndex, slot:b.slot, ...(lane?{ lane }:{}) };
+      });
+    },
     bin:{
       add(surface){
         const sf=surface&&surface.rack==null?surface:surfaceOf(surface?surface.index:0);
         if(!sf) return null;
         const b=binItem({ id:`bin~${binSeq+1}`, label:'', shelfIndex:sf.index, slot:items.filter(i=>i.sk===sf.key).length });
         b.userData=b; b.itemId=b.id;
+        b.lane=top?freeLane(sf, b):0;
         mountEl(b);
         relayout();
         if(!reduce){ b.el.classList.add('wv-settle','wv-added'); setTimeout(()=>b.el&&b.el.classList.remove('wv-settle','wv-added'), 1600); }
@@ -1320,6 +1707,12 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
           nearby:items.filter(i=>i.sk===b.sk&&goesInBin(i)).sort((a,c)=>a.slot-c.slot).map(i=>({ id:i.id, name:i.name, fits:holds(b,i) })) };
       },
     },
+    /* One shelf from above: open it by its surface or the surface's key. */
+    top:{
+      open(at){ return topOpen(typeof at==='string'?surfaceByKey(at):at); },
+      close(){ topClose(); },
+      current(){ return top?top.sf:null; },
+    },
     setSize,
     requestRender(){},
     setZoneLabels(on){ labelsOn=!!on; zoneEls.forEach(({el})=>{ el.hidden=!labelsOn; }); },
@@ -1328,7 +1721,11 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
        after a shelf edit to tell one the layout answered from one it did not. */
     signature(){ return surfaces.map(sf=>`${sf.index}:${sf.y.toFixed(2)}`).join('|'); },
     _attach(opts){ Object.assign(handlers, opts); },
-    _pick(fn){ picking=fn||null; host.classList.toggle('wv-picking',!!picking); },
+    /* With one shelf open from above, that shelf is the one meant. */
+    _pick(fn){
+      if(fn&&top){ picking=null; host.classList.remove('wv-picking'); fn(top.sf); return; }
+      picking=fn||null; host.classList.toggle('wv-picking',!!picking);
+    },
     _moveSelected:moveSelected,
     _select:select,
     _selected:()=>selected,
@@ -1336,7 +1733,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
       cancelAnimationFrame(raf);
       stage.removeEventListener('pointermove', onHover);
       host.innerHTML='';
-      host.classList.remove('wv','wv-dragging','wv-compact','wv-picking');
+      host.classList.remove('wv','wv-dragging','wv-compact','wv-picking','wv-topped');
     },
   };
   /* A product just added from the inventory drops onto its item and glows
@@ -1356,7 +1753,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
    onDrop, onSelect, onSurfaceTap, announce), and the same handle back. */
 export function attachWallDrag(view, opts={}){
   view._attach(opts);
-  const detach=()=>{ view._attach({ onDrop:null, canDrop:null, onSelect:null, onSurfaceTap:null, announce:null, onBinFull:null }); };
+  const detach=()=>{ view._attach({ onDrop:null, canDrop:null, onSelect:null, onSurfaceTap:null, announce:null, onBinFull:null, onTop:null }); };
   detach.moveSelected=(dShelf,dSlot)=>view._moveSelected(dShelf,dSlot);
   detach.clearSelection=()=>view._select(null,false);
   detach.selected=()=>view._selected();

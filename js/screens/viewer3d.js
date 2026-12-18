@@ -216,10 +216,27 @@ function dragOptions(kids){
       showBinPanel(item&&item.userData&&item.userData.container?item.userData.id:null);
     },
     onBinFull(bin){ toast(`“${bin.name}” is full. Take something out, or add another bin.`); },
+    onTop(surface){
+      wallTop=surface?surface.key:null;
+      closeShelfBar();
+      moveBarWords(!!surface);
+    },
     onSurfaceTap(surface){
       if(!surface||!openShelfBar(surface)) closeShelfBar();
     },
   };
+}
+
+/* One shelf of the wall view open from above (js/wallView.js, the top
+   view): which one, kept past a rebuild. There, up and down on the move bar
+   are toward the back and the front of that shelf, not another shelf. */
+let wallTop=null;
+function moveBarWords(fromAbove){
+  const words=fromAbove?{ up:'Toward the back of the shelf', down:'Toward the front of the shelf' }:{ up:'Up a shelf', down:'Down a shelf' };
+  Object.keys(words).forEach(k=>{
+    const btn=document.querySelector(`#v3d-move [data-move="${k}"]`);
+    if(btn) btn.setAttribute('aria-label', words[k]);
+  });
 }
 
 /* The bar of move buttons under a chosen item. A share-link visitor is
@@ -630,7 +647,9 @@ function buildView({ geometry, map, resolved, placements }){
     flashNeedKey='';
     wallHost.dataset.layout=resolved.type;
     detach=attachWallDrag(view, dragOptions(kids));
+    if(wallTop&&!(view.top&&view.top.open(wallTop))){ wallTop=null; moveBarWords(false); }
   }else{
+    wallTop=null; moveBarWords(false);
     if(wallHost) delete wallHost.dataset.layout;
     view=_buildScene({ geometry, map, placements, canvas, layout:resolved, organizerPlan:organizerPlan() });
     canvas.dataset.layout=resolved.type;
@@ -659,7 +678,7 @@ async function loadScene(){
 }
 
 /* Where the wall view put things that the 3D view does not draw: under a
-   shelf riser, in an added door rack. The 3D view keeps an item's shelf and
+   shelf riser, in an added door rack, in a row behind the front one (`lane`). The 3D view keeps an item's shelf and
    slot, so the spot rides along while the shelf is the same one. */
 let wallSpots=new Map();
 let wallUnits=[];
@@ -668,14 +687,14 @@ function placementsWithSpots(){
   const list=view.placements();
   if(view.kind==='wall'){
     keepBins();
-    wallSpots=new Map(list.filter(p=>p.spot).map(p=>[p.itemId,p]));
+    wallSpots=new Map(list.filter(p=>p.spot||p.lane).map(p=>[p.itemId,p]));
     /* The 3D view renumbers the slots of what it does draw, so a unit keeps
        its place by what stood before it: just ahead of the next drawn thing. */
     wallUnits=list.filter(p=>isUnitId(p.itemId)).map((u,k)=>({ ...u,
       slot:list.filter(p=>!isUnitId(p.itemId)&&p.shelfIndex===u.shelfIndex&&p.slot<u.slot).length-0.5+k*0.001 }));
     return list;
   }
-  const saved=new Map(((state.arrangement&&state.arrangement.placements)||[]).filter(p=>p&&p.spot).map(p=>[p.itemId,p]));
+  const saved=new Map(((state.arrangement&&state.arrangement.placements)||[]).filter(p=>p&&(p.spot||p.lane)).map(p=>[p.itemId,p]));
   /* The wall view moves each bottle of "Beer bottles" on its own, as
      entries named `<itemId>~<n>`. The 3D view draws the line as one thing
      and knows nothing of them, so they are carried past it untouched. */
@@ -683,7 +702,8 @@ function placementsWithSpots(){
     :((state.arrangement&&state.arrangement.placements)||[]).filter(p=>p&&isUnitId(p.itemId));
   return list.map(p=>{
     const w=wallSpots.get(p.itemId)||saved.get(p.itemId);
-    return w&&w.shelfIndex===p.shelfIndex?{ ...p, spot:w.spot }:p;
+    if(!w||w.shelfIndex!==p.shelfIndex) return p;
+    return { ...p, ...(w.spot?{ spot:w.spot }:{}), ...(w.lane?{ lane:w.lane }:{}) };
   }).concat(units);
 }
 
@@ -767,7 +787,7 @@ function rebuildScene(){
 let openTicket=0;
 export async function openViewer3d(opts={}){
   const asked=opts&&typeof opts==='object'?opts:{};
-  if(!asked.resume){ wallSpots=new Map(); wallUnits=[]; wallBins=null; wallOwn=null; }
+  if(!asked.resume){ wallSpots=new Map(); wallUnits=[]; wallBins=null; wallOwn=null; wallTop=null; }
   go('viewer3d');
   /* A share-link visitor can look but not write. The report already hides its
      owner-only controls this way; the viewer had no equivalent, so Save
@@ -886,8 +906,8 @@ function updateHeading(){
   const intro=document.getElementById('v3d-intro');
   if(intro) intro.textContent = (mode==='wall'
     ? (noHover()
-      ? 'Drag any one thing to another shelf or along one. Things sit side by side with no gaps. Tap an item to move it with the arrows. '
-      : 'Drag any one thing to another shelf or along one. Things sit side by side with no gaps. Click an item to move it with the arrows. ')
+      ? 'Drag any one thing to another shelf or along one. Things sit side by side with no gaps. Tap an item to move it with the arrows. Tap a shelf\'s name to see that shelf from above. '
+      : 'Drag any one thing to another shelf or along one. Things sit side by side with no gaps. Click an item to move it with the arrows. Click a shelf\'s name to see that shelf from above. ')
     : noHover()
     ? 'Drag to spin it around, pinch to zoom. Tap an item to choose it, then drag it or use the arrows to move it. '
     : 'Drag to spin it around, scroll to zoom. Drag an item to move it, or click it to use the arrows. ')
