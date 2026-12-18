@@ -510,11 +510,28 @@ async function loadScene(){
   _attachDrag=attachDrag;
 }
 
+/* Where the wall view put things that the 3D view does not draw: under a
+   shelf riser, in an added door rack. The 3D view keeps an item's shelf and
+   slot, so the spot rides along while the shelf is the same one. */
+let wallSpots=new Map();
+function placementsWithSpots(){
+  const list=view.placements();
+  if(view.kind==='wall'){
+    wallSpots=new Map(list.filter(p=>p.spot).map(p=>[p.itemId,p]));
+    return list;
+  }
+  const saved=new Map(((state.arrangement&&state.arrangement.placements)||[]).filter(p=>p&&p.spot).map(p=>[p.itemId,p]));
+  return list.map(p=>{
+    const w=wallSpots.get(p.itemId)||saved.get(p.itemId);
+    return w&&w.shelfIndex===p.shelfIndex?{ ...p, spot:w.spot }:p;
+  });
+}
+
 /* Wall view to 3D and back. What was moved is carried across, saved or not,
    so the preview shows the arrangement being worked on. */
 async function switchMode(next){
   if(next===mode||!view) return;
-  const carried=view.placements();
+  const carried=placementsWithSpots();
   closeShelfBar();
   if(detach){ detach(); detach=null; showMoveBar(null); showPlaceBar(''); }
   view.dispose(); view=null;
@@ -587,6 +604,7 @@ function rebuildScene(){
 let openTicket=0;
 export async function openViewer3d(opts={}){
   const asked=opts&&typeof opts==='object'?opts:{};
+  if(!asked.resume) wallSpots=new Map();
   go('viewer3d');
   /* A share-link visitor can look but not write. The report already hides its
      owner-only controls this way; the viewer had no equivalent, so Save
@@ -788,7 +806,7 @@ export function saveArrangement(){
   if(state.shareView){ toast('This is a shared plan. Start your own to save changes.'); return; }
   const {geometry}=currentSceneInput();
   state.arrangement={
-    version:ARRANGEMENT_VERSION,geometry,placements:view.placements(),
+    version:ARRANGEMENT_VERSION,geometry,placements:placementsWithSpots(),
     layoutOverride,lSide:lSideChoice,shelfPlacement,
   };
   if(getSession()) updateSpacePatch({ arrangement: state.arrangement });
@@ -1065,6 +1083,17 @@ function chooseInventoryEntry(entry){
   /* Labels and latches are not drawn, and a door or hook rack hangs where
      most drawings have no surface for it: nothing to tap, so they go
      straight on the list. */
+  /* In the wall view a door rack hangs on the drawn door, in a bin of its
+     own the reader can fill. */
+  if(visual==='door-rack'&&mode==='wall'&&view&&Array.isArray(view.surfaces)){
+    const door=view.surfaces.find(sf=>sf.kind==='door'&&sf.row&&sf.rack==null);
+    if(door){
+      const rows=activeMapV2();
+      const idx=rows.indexOf(door.row);
+      commitInventoryNeed(entry, needFor(entry, door.row, idx<0?door.index:idx));
+      return;
+    }
+  }
   if(!visual||isMountedOrganizer(visual)||!detach||!detach.pickSurface){
     commitInventoryNeed(entry, needFor(entry, null, 0));
     return;

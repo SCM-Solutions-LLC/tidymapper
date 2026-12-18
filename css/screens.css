@@ -370,6 +370,8 @@
 .wv-picking .wv-stage{cursor:copy}
 .wv-picking .wv-item{pointer-events:none}
 .wv-item.wv-settle{animation:wv-settle .42s cubic-bezier(.3,1.6,.5,1)}
+.wv-bin-new{animation:wv-glow 1.6s ease-out}
+@keyframes wv-glow{0%{fill:#9fd0ae;stroke:#3a7350;stroke-width:2.5}100%{}}
 .wv-item.wv-added{filter:drop-shadow(0 0 7px rgba(58,115,80,.85))}
 @keyframes wv-settle{0%{transform:translateY(-10px) scale(1.06)}60%{transform:translateY(1px) scale(.99)}100%{transform:none}}
 @media (prefers-reduced-motion: reduce){

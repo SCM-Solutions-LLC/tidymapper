@@ -142,7 +142,7 @@ function assignOrganizers({ map, layout, organizerPlan, items, surfaceLength }){
       remaining.set(key,left-assigned);
       free.organizer={ type,source:'plan',maxDims:need.maxDims||null,qty:assigned,requestedTotal:Math.max(1,Number(need.qty)||1),
         label:need.purpose||'',productId:need.productId||null,productName:need.productName||null,productDims:need.productDims||null,
-        fit:need.fit||'unknown',targetZone:need.targetZone||'',needKey:key,spilled:true,addedByUser:!!need.addedByUser };
+        fit:need.fit||'unknown',targetZone:need.targetZone||'',needKey:key,needType:need.type||'',spilled:true,addedByUser:!!need.addedByUser };
     }
     const left=remaining.get(key)||0;
     if(left>0&&isMountedOrganizer(type)){
@@ -215,8 +215,13 @@ function organizerLayer(type, w, h, lift, front){
   case 'turntable':
     return front?'':`<ellipse cx="${w/2}" cy="${h-lift/2}" rx="${w/2}" ry="${Math.max(2,lift/2)}" fill="#e7e2d8" stroke="#9c958a" stroke-width="1"/>`;
   case 'riser':
-    return front?'':`<path d="M1 ${h} V${h-lift} H${w-1} V${h}" fill="none" stroke="#7d8580" stroke-width="2"/>`
-      +`<rect x="1" y="${h-lift}" width="${w-2}" height="2.4" fill="#9aa39e"/>`;
+    return front?`<rect x="0" y="${h-lift}" width="${w}" height="4" rx="1" fill="#8f9893"/>`
+      +`<rect x="0" y="${h-lift}" width="${w}" height="1" fill="#dfe5e1"/>`
+      +`<rect x="1" y="${h-lift+3}" width="2.4" height="${lift-3}" fill="#8c958f"/>`
+      +`<rect x="${w-3.4}" y="${h-lift+3}" width="2.4" height="${lift-3}" fill="#8c958f"/>`
+      :`<rect x="4.5" y="${h-lift+5}" width="${w-9}" height="${lift-6}" rx="2" fill="rgba(70,60,40,.05)" stroke="rgba(70,60,40,.28)" stroke-dasharray="3 3"/>`;
+  case 'door-rack':
+    return '';
   case 'divider':
     return front?`<g stroke="rgba(90,110,100,.55)" stroke-width="1.4"><line x1="${w*0.33}" y1="${h*0.45}" x2="${w*0.33}" y2="${h}"/><line x1="${w*0.66}" y1="${h*0.45}" x2="${w*0.66}" y2="${h}"/></g>`:'';
   default:
@@ -231,13 +236,33 @@ function itemSvg(item, wPx, hPx, liftPx, uid){
   const body=hPx-liftPx;
   let shapes='';
   item.units=[];
+  const org0=item.organizer&&item.organizer.type;
+  if(org0==='riser'&&item.riserKind==='can'){
+    // Stepped: three rows of cans, the back row highest, each step's front
+    // edge showing under the row it carries.
+    const uh=body*0.62, steps=[hPx-liftPx, hPx-liftPx/2, hPx];
+    steps.forEach((base,r)=>{
+      if(r<2) shapes+=`<rect x="0" y="${base}" width="${wPx}" height="${hPx-base}" fill="${r?'#a3aba6':'#959e98'}"/><rect x="0" y="${base}" width="${wPx}" height="1.2" fill="#dfe5e1"/>`;
+      for(let k=0;k<units;k++){
+        const x=k*(uw+gap)+(r===1?uw*0.08:0);
+        shapes+=unitShape(item.kind, x, uw*(r===1?0.84:1), base-uh, uh, item.color, uid, k);
+      }
+    });
+    item.units=null;
+    return itemSvgWrap(item, wPx, hPx, liftPx, uid, shapes, true);
+  }
   for(let k=0;k<units;k++){
     // A little variety in height, so a row of three reads as three things.
     const uh=body*(units>1?[1,0.88,0.95][k]:1);
     shapes+=unitShape(item.kind, k*(uw+gap), uw, body-uh, uh, item.color, uid, k);
     item.units.push({ x:k*(uw+gap), w:uw, top:body-uh, h:uh });
   }
-  const org=item.organizer&&item.organizer.type;
+  return itemSvgWrap(item, wPx, hPx, liftPx, uid, shapes, false);
+}
+
+function itemSvgWrap(item, wPx, hPx, liftPx, uid, shapes, tiered){
+  const org=tiered?'':item.organizer&&item.organizer.type;
+  const body=hPx-liftPx;
   const fs=clamp(Math.min(hPx*0.2,wPx/6.4),7.5,11);
   const chars=Math.max(3,Math.floor(wPx/(fs*0.56)));
   const name=item.name.length>chars?item.name.slice(0,chars-1)+'…':item.name;
@@ -278,22 +303,38 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
   const surfaces=[];
   shelfYs.forEach((y,j)=>{
     const index=boardRow(j);
-    surfaces.push({ index, kind:'shelf', row:rowsByShelf.get(index)||null, y, gap:gapAbove[j], x0, x1, length:x1-x0, board:y<H-T*2&&y>T*1.6 });
+    surfaces.push({ index, key:String(index), kind:'shelf', row:rowsByShelf.get(index)||null, y, gap:gapAbove[j], x0, x1, length:x1-x0, board:y<H-T*2&&y>T*1.6 });
   });
   const doorGap=2.2;
   const doorW=layout&&layout.type==='cabinet'?W/2:Math.min(W-2*T,24);
   const doorDrawnW=doorW*0.62;   // swung toward the viewer, so foreshortened
   const doorX0=W/2+doorGap, doorX1=doorX0+doorDrawnW;
+  /* Door racks the reader added from the inventory hang in the door's free
+     bins, one each, as racks of the door's own row: things put there stay
+     in that zone. */
+  const rackNeeds=(organizerPlan.productNeeds||[]).filter(n=>n&&n.addedByUser&&visualTypeFor(n)==='door-rack');
   if(doorRows.length){
-    const rack=openDoor({ role:layout.type, hinge:'right', x0:0, x1:doorW, y0:T, y1:H-T, bins:Math.min(5,Math.max(3,doorRows.length)) });
+    const addedRacks=rackNeeds.reduce((a,n)=>a+Math.max(1,Number(n.qty)||1),0);
+    const rack=openDoor({ role:layout.type, hinge:'right', x0:0, x1:doorW, y0:T, y1:H-T, bins:Math.min(5,Math.max(3,doorRows.length+addedRacks)) });
+    const used=new Set();
     doorRows.forEach((index,t)=>{
       const b=binOf(t, doorRows.length, rack.bins);
-      surfaces.push({ index, kind:'door', row:rowsByShelf.get(index)||null, y:rack.binYs[b], gap:rack.binH+2.5,
+      used.add(b);
+      surfaces.push({ index, key:String(index), kind:'door', row:rowsByShelf.get(index)||null, y:rack.binYs[b], gap:rack.binH+2.5,
         x0:doorX0+1.2, x1:doorX1-1.2, length:doorDrawnW-2.4 });
     });
+    const home=doorRows[doorRows.length-1];
+    const owners=rackNeeds.flatMap(n=>Array(Math.max(1,Number(n.qty)||1)).fill(n));
+    [...Array(rack.bins).keys()].filter(b=>!used.has(b)).slice(0, addedRacks).forEach((b,k)=>{
+      const need=owners[k];
+      surfaces.push({ index:home, key:`${home}:r${k}`, rack:k, kind:'door', row:rowsByShelf.get(home)||null, y:rack.binYs[b], gap:rack.binH+2.5,
+        x0:doorX0+1.2, x1:doorX1-1.2, length:doorDrawnW-2.4,
+        flash:!!flashNeedKey&&(need.productId===flashNeedKey||need.pickedProductId===flashNeedKey||needKeyFor(need)===flashNeedKey) });
+    });
   }
-  surfaces.sort((a,b)=>a.index-b.index);
-  const surfaceOf=i=>surfaces.find(s=>s.index===i)||null;
+  surfaces.sort((a,b)=>a.index-b.index||b.y-a.y);
+  const surfaceOf=i=>surfaces.find(s=>s.index===i&&s.rack==null)||null;
+  const surfaceByKey=k=>surfaces.find(s=>s.key===k)||null;
 
   /* ---------- the items, as data ---------- */
   const items=[];
@@ -307,11 +348,30 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
       const at=placed&&surfaceOf(placed.shelfIndex)?placed:null;
       items.push({ id, row, kind, name:it.name, size:it.size||'m', flags:it.flags||[],
         hIn:semanticItemHeight(kind, it.size), color:PALETTE[(colorI++)%PALETTE.length],
-        shelfIndex:at?at.shelfIndex:row.shelfIndex, slot:at?at.slot:idx });
+        shelfIndex:at?at.shelfIndex:row.shelfIndex, slot:at?at.slot:idx, spot:at&&typeof at.spot==='string'?at.spot:'' });
     });
   });
   const { mountedElsewhere, unplaced }=assignOrganizers({ map, layout, organizerPlan, items,
     surfaceLength:i=>{ const s=surfaceOf(i); return s?s.length:W; } });
+  /* A shelf riser is two spots: one thing on top, one underneath. A can
+     riser is stepped, its cans in rows that climb toward the back. */
+  items.forEach(i=>{
+    const o=i.organizer;
+    i.riserKind=o&&o.type==='riser'?(o.needType==='can-riser'?'can':'shelf'):'';
+  });
+  const unders=items.filter(i=>i.riserKind==='shelf').map(host=>({ key:`u:${host.id}`, kind:'under', host, index:host.shelfIndex, active:false, x0:0, x1:0, y:0, gap:0 }));
+  const underOf=k=>unders.find(u=>u.key===k)||null;
+  items.forEach(i=>{
+    i.sk=String(i.shelfIndex);
+    const sp=i.spot;
+    if(sp.startsWith('rack:')){
+      const k=`${i.shelfIndex}:r${sp.slice(5)}`;
+      if(surfaceByKey(k)) i.sk=k;
+    }else if(sp.startsWith('under:')&&!i.riserKind){
+      const u=underOf(`u:${sp.slice(6)}`);
+      if(u&&!items.some(o=>o!==i&&o.sk===u.key)){ i.sk=u.key; i.shelfIndex=u.host.shelfIndex; }
+    }
+  });
   /* The viewer screen reads item.userData (name, flags, shelfIndex, slot),
      the way it reads a 3D item. */
   items.forEach(item=>{
@@ -389,7 +449,7 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
     zoneEls=surfaces.filter(sf=>sf.row).map(sf=>{
       const el=document.createElement('span');
       el.className='wv-zone'+(sf.kind==='door'?' wv-zone-door':'');
-      el.textContent=zoneLabelText(sf.row);
+      el.textContent=sf.rack!=null?'Added rack':zoneLabelText(sf.row);
       el.dataset.shelfIndex=String(sf.index);
       el.hidden=!labelsOn;
       stage.appendChild(el);
@@ -411,10 +471,10 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
       +`<polygon fill="url(#wv-aoR)" points="${pts([b(ix1-2.5,iy1),b(ix1,iy1),b(ix1,iy0),b(ix1-2.5,iy0)])}"/>`
       +`<polygon fill="url(#wv-shadow)" points="${pts([b(ix0,iy1),b(ix1,iy1),b(ix1,iy1-4),b(ix0,iy1-4)])}"/>`;
     surfaces.forEach(sf=>{
-      const hl=highlight===sf.index;
+      const hl=highlight===sf.key;
       if(sf.kind==='door'){
         const lipH=Math.min(2.4,sf.gap*0.35);
-        out+=`<rect class="wv-bin${hl?' wv-hl':''}" x="${X(sf.x0-0.6)}" y="${Y(sf.y+lipH)}" width="${(sf.x1-sf.x0+1.2)*s}" height="${lipH*s}" rx="2"/>`;
+        out+=`<rect class="wv-bin${hl?' wv-hl':''}${sf.flash?' wv-bin-new':''}" x="${X(sf.x0-0.6)}" y="${Y(sf.y+lipH)}" width="${(sf.x1-sf.x0+1.2)*s}" height="${lipH*s}" rx="2"/>`;
         if(hl) out+=`<rect class="wv-target" x="${X(sf.x0-0.6)}" y="${Y(sf.y+sf.gap)}" width="${(sf.x1-sf.x0+1.2)*s}" height="${sf.gap*s}" rx="4"/>`;
         return;
       }
@@ -429,6 +489,9 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
       const flag=sf.row&&(sf.row.eye?'eye':sf.row.safety&&sf.row.safety.flag);
       if(flag&&ACCENT[flag]) out+=`<rect x="${X(ix0)}" y="${Y(y)+Math.max(4,T*s)-2}" width="${(ix1-ix0)*s}" height="2" fill="${ACCENT[flag]}"/>`;
       out+=`<rect x="${X(ix0)}" y="${Y(y)+Math.max(4,T*s)}" width="${(ix1-ix0)*s}" height="${Math.max(3,s*0.5)}" fill="rgba(60,45,20,.10)"/>`;
+    });
+    unders.forEach(u=>{
+      if(u.active&&highlight===u.key) out+=`<rect class="wv-target" x="${X(u.x0)}" y="${Y(u.y+u.gap)}" width="${(u.x1-u.x0)*s}" height="${u.gap*s}" rx="3"/>`;
     });
     dyn.innerHTML=out;
     zoneEls.forEach(({el,sf})=>{
@@ -464,14 +527,14 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
   /* Where each item on a surface goes: equal cells along it, in slot order,
      as scene.js reflow does. `ghost` leaves a gap for an item being dragged. */
   function layoutSurface(sf, ghost=null){
-    const here=items.filter(i=>i.shelfIndex===sf.index&&i!==dragging).sort((a,b)=>a.slot-b.slot);
-    here.forEach((i,k)=>{ i.slot=k; });
-    const n=here.length+(ghost&&ghost.index===sf.index?1:0);
+    const here=items.filter(i=>i.sk===sf.key&&i!==dragging).sort((a,b)=>a.slot-b.slot);
+    here.forEach((i,k)=>{ i.slot=k; i.shelfIndex=sf.index; });
+    const n=here.length+(ghost&&ghost.key===sf.key?1:0);
     if(!n) return;
     const cell=sf.length/n;
     let k=0;
     here.forEach(i=>{
-      if(ghost&&ghost.index===sf.index&&k===ghost.slot) k++;
+      if(ghost&&ghost.key===sf.key&&k===ghost.slot) k++;
       placeItem(i, sf, sf.x0+cell*(k+0.5), cell);
       k++;
     });
@@ -479,16 +542,17 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
   function itemBox(item, sf, cell){
     const org=item.organizer&&item.organizer.type;
     const room=sf.kind==='door'?sf.gap-1:Math.max(2,sf.gap-T-1.2);
-    const lift=org==='riser'?Math.min(3.5,room*0.3):org==='turntable'?0.9:0;
+    const lift=item.riserKind==='shelf'?clamp(room*0.42,3,7):org==='riser'?Math.min(3.5,room*0.3):org==='turntable'?0.9:0;
     const hIn=Math.max(1.6,Math.min(item.hIn, room-lift));
     const natural=naturalItemWidth(item.kind,item.size);
     const wIn=Math.max(2.4,Math.min(cell*0.86, Math.max(natural, Math.min(cell*0.86, natural*3+2))));
     item.wIn=wIn;
     return { wIn, hIn:hIn+lift, lift };
   }
-  function placeItem(item, sf, cx, cell){
+  function placeItem(item, sf, cx, cell, box=null){
     const el=item.el;
-    const { wIn, hIn, lift }=itemBox(item, sf, cell);
+    const { wIn, hIn, lift }=box||itemBox(item, sf, cell);
+    item.cell={ cx, w:wIn, lift, sf };
     const [, by]=sf.kind==='door'?[0,Y(sf.y+Math.min(2.4,sf.gap*0.35)*0.4)]:project(cx, sf.y, ITEM_Z);
     const wPx=Math.round(wIn*s), hPx=Math.round(hIn*s);
     const sig=`${wPx}x${hPx}:${item.organizer&&item.organizer.type}`;
@@ -500,14 +564,38 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
     el.style.height=hPx+'px';
     el.style.left=Math.round(X(cx)-wPx/2)+'px';
     el.style.top=Math.round(by-hPx)+'px';
-    el.style.zIndex=sf.kind==='door'?'3':'2';
+    el.style.zIndex=box?'4':sf.kind==='door'?'3':'2';
     item.base=sf.kind==='door'?null:{ cx, y:sf.y, h:hIn };
     paintDepth(item);
     const where=sf.row&&(sf.row.lv||sf.row.level)||'';
-    const count=items.filter(i=>i.shelfIndex===sf.index).length;
-    el.setAttribute('aria-label', `${item.name}, ${where}, ${item.slot+1} of ${count}`+(item.organizer?`, in a ${String(item.organizer.type).replace('-',' ')}`:''));
+    const count=items.filter(i=>i.sk===item.sk).length;
+    el.setAttribute('aria-label', box?`${item.name}, ${where}, under the riser`:`${item.name}, ${where}, ${item.slot+1} of ${count}`+(item.organizer?`, in a ${String(item.organizer.type).replace('-',' ')}`:''));
   }
-  function relayout(ghost=null){ surfaces.forEach(sf=>layoutSurface(sf, ghost)); }
+  /* What stands under a shelf riser: in the riser's own cell, below its
+     top, and it goes where the riser goes. */
+  function layoutUnder(u, ghost=null){
+    const host=u.host, c=host.cell;
+    u.active=!!(c&&c.sf.kind==='shelf'&&host!==dragging&&host.organizer);
+    const occ=items.find(i=>i.sk===u.key&&i!==dragging);
+    if(!u.active){
+      if(occ&&host!==dragging){ occ.sk=host.sk; occ.slot=host.slot+0.5; layoutSurface(c?c.sf:surfaceOf(host.shelfIndex)); }
+      return;
+    }
+    u.index=host.shelfIndex;
+    u.x0=c.cx-c.w/2; u.x1=c.cx+c.w/2; u.y=c.sf.y; u.gap=c.lift;
+    // Where it stood before a drag began: the drop test aims at this, so the
+    // riser does not slide away from the hand as the shelf makes room.
+    if(!ghost||u.bx0==null){ u.bx0=u.x0; u.bx1=u.x1; }
+    if(!occ) return;
+    occ.shelfIndex=host.shelfIndex; occ.slot=host.slot;
+    const wIn=Math.max(2,c.w*0.76), hIn=Math.max(1.4,Math.min(occ.hIn, c.lift-0.7));
+    occ.wIn=wIn;
+    placeItem(occ, c.sf, c.cx, c.w, { wIn, hIn, lift:0 });
+  }
+  function relayout(ghost=null){
+    surfaces.forEach(sf=>layoutSurface(sf, ghost));
+    unders.forEach(u=>layoutUnder(u, ghost));
+  }
 
   /* Each item's top and the side that faces the eye, so it reads as a solid
      thing on the shelf rather than a cut-out. Cans and bottles are round and
@@ -573,6 +661,14 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
   function surfaceAt(clientX, clientY, item){
     const r=stage.getBoundingClientRect();
     const xIn=minX+(clientX-r.left-ox)/s, yIn=maxY-(clientY-r.top-oy)/s;
+    // Under a shelf riser, when the spot is free.
+    if(!item.riserKind) for(const u of unders){
+      if(!u.active||u.host===item) continue;
+      if(xIn<u.bx0-0.5||xIn>u.bx1+0.5||yIn<u.y-0.5||yIn>u.y+u.gap) continue;
+      const base=surfaceOf(u.index);
+      if(handlers.canDrop&&base&&!handlers.canDrop(item, base)) break;
+      if(!items.some(i=>i!==item&&i.sk===u.key)) return { index:u.index, key:u.key, slot:0, sf:base, under:u };
+    }
     let bestSf=null, bestD=Infinity;
     surfaces.forEach(sf=>{
       if(handlers.canDrop&&!handlers.canDrop(item, sf)) return;
@@ -583,10 +679,10 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
       if(d<bestD){ bestD=d; bestSf=sf; }
     });
     if(!bestSf) return null;
-    const others=items.filter(i=>i!==item&&i.shelfIndex===bestSf.index).sort((a,b)=>a.slot-b.slot);
+    const others=items.filter(i=>i!==item&&i.sk===bestSf.key).sort((a,b)=>a.slot-b.slot);
     const n=others.length+1, cell=bestSf.length/n;
     const slot=clamp(Math.floor((xIn-bestSf.x0)/cell),0,others.length);
-    return { index:bestSf.index, slot, sf:bestSf };
+    return { index:bestSf.index, key:bestSf.key, slot, sf:bestSf };
   }
 
   function select(item, announce=true){
@@ -596,12 +692,18 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
     if(handlers.onSelect) handlers.onSelect(item, item?whereOf(item):'');
     if(item&&announce&&handlers.announce) handlers.announce(`${item.name}, on ${whereOf(item)}. The arrows move it.`);
   }
-  const whereOf=item=>{ const sf=surfaceOf(item.shelfIndex); return sf&&sf.row&&(sf.row.lv||sf.row.level)||'this level'; };
+  const whereOf=item=>{
+    const sf=surfaceOf(item.shelfIndex);
+    const name=sf&&sf.row&&(sf.row.lv||sf.row.level)||'this level';
+    return item.sk&&item.sk.startsWith('u:')?`${name}, under the riser`:/:r\d+$/.test(item.sk||'')?`${name}, added rack`:name;
+  };
 
-  function commit(item, index, slot){
-    const others=items.filter(i=>i!==item&&i.shelfIndex===index).sort((a,b)=>a.slot-b.slot);
+  function commit(item, key, slot){
+    const sf=surfaceByKey(key), u=sf?null:underOf(key);
+    if(!sf&&!u) return;
+    const others=items.filter(i=>i!==item&&i.sk===key).sort((a,b)=>a.slot-b.slot);
     others.forEach((m,k)=>{ m.slot=k>=slot?k+1:k; });
-    item.shelfIndex=index; item.slot=slot;
+    item.sk=key; item.shelfIndex=sf?sf.index:u.index; item.slot=slot;
     relayout();
   }
 
@@ -632,7 +734,7 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
     if(!dragging){
       if(Math.hypot(e.clientX-press.x,e.clientY-press.y)<LIFT_PX) return;
       dragging=item;
-      press.from={ index:item.shelfIndex, slot:item.slot };
+      press.from={ key:item.sk, slot:item.slot };
       item.el.classList.add('wv-lifted');
       host.classList.add('wv-dragging');
       lastX=e.clientX;
@@ -648,11 +750,12 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
     if(!reduce) item.el.style.transform=`translateZ(0) scale(1.08) rotate(${(tilt*0.5).toFixed(1)}deg) perspective(400px) rotateY(${(-tilt).toFixed(1)}deg)`;
     lookAt(e.clientX, e.clientY);
     const next=surfaceAt(e.clientX, e.clientY, item);
-    if(next&&(!target||next.index!==target.index||next.slot!==target.slot)){
+    if(next&&(!target||next.key!==target.key||next.slot!==target.slot)){
       target=next;
-      highlight=next.index;
+      highlight=next.key;
       paint();
-      relayout({ index:next.index, slot:next.slot });
+      // Going under a riser, the shelf keeps the gap the item left, so nothing shifts.
+      relayout(next.under?{ key:press.from.key, slot:press.from.slot }:{ key:next.key, slot:next.slot });
     }
   }
   function onUp(e){
@@ -667,7 +770,7 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
     item.el.style.transform='';
     highlight=null;
     const to=target; target=null;
-    if(to) commit(item, to.index, to.slot); else relayout();
+    if(to) commit(item, to.key, to.slot); else relayout();
     paint();
     lookHome();
     if(!reduce){ item.el.classList.remove('wv-settle'); void item.el.offsetWidth; item.el.classList.add('wv-settle'); }
@@ -683,7 +786,7 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
     dragging=null; target=null; highlight=null;
     item.el.classList.remove('wv-lifted'); host.classList.remove('wv-dragging');
     item.el.style.transform='';
-    if(from) commit(item, from.index, from.slot); else relayout();
+    if(from) commit(item, from.key, from.slot); else relayout();
     paint();
   }
   /* A tap on a shelf, not on an item: the viewer opens that shelf's bar. */
@@ -720,7 +823,7 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
     const item=selected;
     if(!item) return;
     const order=surfaces;
-    const here=surfaceOf(item.shelfIndex);
+    const here=surfaceByKey(item.sk)||surfaceOf(item.shelfIndex);
     let to=here;
     if(dShelf){
       let k=order.indexOf(here)+dShelf;
@@ -728,13 +831,13 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
       to=order[k];
       if(!to){ if(handlers.announce) handlers.announce(`Nothing ${dShelf<0?'above':'below'} ${whereOf(item)}.`); return; }
     }
-    const others=items.filter(i=>i!==item&&i.shelfIndex===to.index);
+    const others=items.filter(i=>i!==item&&i.sk===to.key);
     const slot=dShelf?others.length:clamp(item.slot+dSlot,0,others.length);
-    if(!dShelf&&slot===item.slot){
+    if(!dShelf&&slot===item.slot&&item.sk===to.key){
       if(handlers.announce) handlers.announce(`${item.name} is already at the ${dSlot<0?'start':'end'} of ${whereOf(item)}.`);
       return;
     }
-    commit(item, to.index, slot);
+    commit(item, to.key, slot);
     if(!reduce){ item.el.classList.remove('wv-settle'); void item.el.offsetWidth; item.el.classList.add('wv-settle'); }
     if(handlers.onDrop) handlers.onDrop(item, to);
     if(handlers.onSelect) handlers.onSelect(item, whereOf(item));
@@ -747,7 +850,15 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
   const view={
     kind:'wall', host, items, organizers, surfaces, shelves:surfaces,
     unplacedOrganizerQty:unplaced, mountedElsewhere,
-    placements(){ return items.map(i=>({ itemId:i.id, shelfIndex:i.shelfIndex, slot:i.slot })); },
+    placements(){
+      return items.map(i=>{
+        const p={ itemId:i.id, shelfIndex:i.shelfIndex, slot:i.slot };
+        const m=/:r(\d+)$/.exec(i.sk);
+        if(i.sk.startsWith('u:')) p.spot=`under:${i.sk.slice(2)}`;
+        else if(m) p.spot=`rack:${m[1]}`;
+        return p;
+      });
+    },
     setSize,
     requestRender(){},
     setZoneLabels(on){ labelsOn=!!on; zoneEls.forEach(({el})=>{ el.hidden=!labelsOn; }); },
@@ -769,6 +880,8 @@ export function buildWallView({ geometry, map, placements=[], host, layout, orga
   };
   /* A product just added from the inventory drops onto its item and glows
      for a moment, so the change is seen where it happened. */
+  // The glow on a new door rack plays once; paint() redraws it while it lasts.
+  if(surfaces.some(sf=>sf.flash)) setTimeout(()=>{ surfaces.forEach(sf=>{ sf.flash=false; }); }, 1600);
   if(flashNeedKey){
     items.filter(i=>i.organizer&&i.organizer.needKey===flashNeedKey).forEach(i=>{
       i.el.classList.add('wv-settle','wv-added');

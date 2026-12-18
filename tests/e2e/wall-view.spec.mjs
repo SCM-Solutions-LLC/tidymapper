@@ -117,3 +117,60 @@ test('a bare openViewer3d() still opens the 3D view, with a way back to the wall
   await expect(page.locator('#v3d-wall')).toBeHidden();
   await expect(page.locator('#v3d-mode-btn')).toHaveText('Back to wall view');
 });
+
+/* Saawan, 12-17: "options to include things like can racks, risers to add
+   products on top and below, options to add door racks". A shelf riser is
+   two spots, a can riser is stepped, and a door rack added from the
+   inventory hangs on the door as a rack things can be put in. */
+async function dragTo(page, item, x, y) {
+  const a = await item.boundingBox();
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width / 2 - 6, a.y + a.height / 2 + 6);
+  for (let i = 1; i <= 10; i++) {
+    await page.mouse.move(a.x + a.width / 2 + (x - a.x - a.width / 2) * i / 10, a.y + a.height / 2 + (y - a.y - a.height / 2) * i / 10);
+  }
+  await page.mouse.up();
+}
+
+test('a shelf riser holds one thing on top and one underneath, and the spot under it is kept', async ({ page }) => {
+  await openWall(page);
+  const kinds = await page.evaluate(() => Object.fromEntries(window.__v3dView.items.filter((i) => i.riserKind).map((i) => [i.name, i.riserKind])));
+  expect(kinds).toEqual({ Breakfast: 'shelf', 'Canned goods': 'can' });
+  const riser = page.locator('.wv-item[data-item-id^="1-1-"]');   // Breakfast, on a shelf riser
+  const coffee = page.locator('.wv-item[data-item-id^="1-2-"]');  // Coffee & tea, same shelf
+  await riser.scrollIntoViewIfNeeded();
+  const r = await riser.boundingBox();
+  await dragTo(page, coffee, r.x + r.width / 2, r.y + r.height - 10);
+  expect(await placementOf(page, '1-2-')).toMatchObject({ shelfIndex: 1, spot: 'under:1-1-breakfast' });
+  await expect(coffee).toHaveAttribute('aria-label', /under the riser/);
+  // Under the riser: inside its column, below its top.
+  await expect.poll(async () => {
+    const c = await coffee.boundingBox(), b = await riser.boundingBox();
+    return c.x >= b.x - 1 && c.x + c.width <= b.x + b.width + 1 && c.y > b.y + b.height * 0.4;
+  }).toBe(true);
+  // Through the 3D preview and back, it is still under the riser.
+  await page.locator('#v3d-mode-btn').click();
+  await page.locator('#v3d-canvas[data-layout]').waitFor({ state: 'attached', timeout: 30_000 });
+  await page.locator('#v3d-mode-btn').click();
+  await page.locator('#v3d-wall[data-layout]').waitFor({ state: 'attached' });
+  expect(await placementOf(page, '1-2-')).toMatchObject({ spot: 'under:1-1-breakfast' });
+});
+
+test('a door rack added from the inventory hangs on the door and takes things', async ({ page }) => {
+  await openWall(page);
+  await page.locator('#v3d-inv-btn').click();
+  await page.locator('#v3d-inv-list .v3d-inv-card[data-type="door-rack"]').first().click();
+  await expect(page.locator('.wv-zone', { hasText: 'Added rack' })).toHaveCount(1);
+  const rack = await page.evaluate(() => {
+    const s = window.__v3dView.surfaces.find((x) => x.rack === 0);
+    return s && { key: s.key, index: s.index };
+  });
+  expect(rack).toEqual({ key: '4:r0', index: 4 });
+  // Drag a spice jar from the door's own rack up into the new one.
+  const tag = page.locator('.wv-zone', { hasText: 'Added rack' });
+  await tag.scrollIntoViewIfNeeded();
+  const t = await tag.boundingBox();
+  await dragTo(page, page.locator('.wv-item[data-item-id^="4-0-"]'), t.x + t.width / 2, t.y - 20);
+  expect(await placementOf(page, '4-0-')).toMatchObject({ shelfIndex: 4, spot: 'rack:0' });
+});
