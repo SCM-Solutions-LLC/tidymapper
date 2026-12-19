@@ -383,6 +383,29 @@
 .wv-pull{fill:#9a9488}
 .wv-worktop{fill:#d9c39b;stroke:#bfa57a;stroke-width:.8}
 .wv-mattress{fill:#f1ebe0;stroke:#d9cfbd;stroke-width:1}
+/* Mixed units (js/wallParts.js): a closet and its rod, a counter with
+   cabinets over it, a sink cabinet, a workbench, an overhead rack. */
+.wv-case-closet,.wv-case-counter,.wv-case-sink{fill:#f1eadc;stroke:#d2c6b0;stroke-width:1.2}
+.wv-case-bench,.wv-case-overhead{fill:none;stroke:none}
+.wv-panel{fill:#e6dcc8;stroke:#cfc3ab;stroke-width:.8}
+.wv-rod{fill:#9aa19d;stroke:#7b827e;stroke-width:.6}
+.wv-rod-end{fill:#7b827e}
+.wv-drawer-shut{fill:#e9e0cf;stroke:#c8bba2;stroke-width:1}
+.wv-pipe{fill:#b9bfbc;stroke:#959c98;stroke-width:.6}
+.wv-basin-under{fill:#e9ebe7;stroke:#c5cac6;stroke-width:.8}
+.wv-basin{fill:#f6f6f2;stroke:#cdd1cc;stroke-width:1}
+.wv-tap{fill:#9aa19d}
+.wv-pegboard{fill:#e4d6b4;stroke:#cdbb92;stroke-width:1}
+.wv-rail{fill:#8d918c}
+.wv-rail-top{fill:#b4b8b2}
+.wv-leg{fill:#8d918c}
+.wv-worktop-bench{fill:#c9a870;stroke:#a88753}
+.wv-strut{fill:#8d918c}
+.wv-ceiling{fill:#d9d5cb}
+.wv-deck-slab{fill:#b9bab2;stroke:#9a9c94;stroke-width:.8}
+.wv-deck-back{fill:#a9aba3}
+.wv-deck-back-top{fill:#cfcfc6}
+.wv-top-hung::after{content:"";position:absolute;left:0;right:0;top:50%;height:4px;margin-top:-2px;border-radius:2px;background:#9aa19d;pointer-events:none}
 .wv-wheel{fill:#3d4441}
 .wv-door-fridge{fill:#f4f5f2;stroke:#cfd5d2}
 .wv-door-in-fridge{fill:#fbfcfa}
