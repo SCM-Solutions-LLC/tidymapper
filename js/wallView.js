@@ -30,6 +30,7 @@ import { boardYsFromFracs, gapsAboveFor, doorRowsOf, shelfRowsOf, hangsDoorRows,
 import { openDoor, binOf } from './three/doorBins.js';
 import { fridgePlan } from './three/fridgePlan.js';
 import { wallParts, PART_LAYOUTS } from './wallParts.js';
+import { roughSize, SIZE_STEP } from './itemLibrary.js';
 
 /* The layouts this view draws: one stack of levels on one wall, or a
    walk-in or an L one wall at a time (js/wallParts.js room). */
@@ -569,13 +570,22 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     ownSeq=Math.max(ownSeq, Number((/^own~(\d+)$/.exec(String(def.id))||[])[1])||0);
     const kind=semanticItemKind(def.name, sf.kind==='drawer'?'drawer':sf.kind==='rod'?'rod':'shelf');
     const size=def.size==='s'||def.size==='l'?def.size:'m';
-    const hIn=semanticItemHeight(kind, size), nat=naturalItemWidth(kind, size);
-    const item={ id:String(def.id), own:true, kind, name:String(def.name), size, flags:[], hIn, color:PALETTE[(colorI++)%PALETTE.length],
-      row:sf.row||{ shelfIndex:sf.index }, count:1, organizer:null, riserKind:'', lift:0, nat, wFix:Math.min(nat, sf.length),
-      hFix:Math.max(1.6,Math.min(hIn, roomOf(sf))),
+    const item={ id:String(def.id), own:true, kind, name:String(def.name), size, flags:[], color:PALETTE[(colorI++)%PALETTE.length],
+      row:sf.row||{ shelfIndex:sf.index }, count:1, organizer:null, riserKind:'', lift:0,
       shelfIndex:sf.index, slot:at?Number(at.slot)||0:1e3, spot:at&&typeof at.spot==='string'?at.spot:'', lane:laneIn(at) };
+    sizeOwn(item, sf);
     items.push(item);
     return item;
+  }
+  /* Its size: about that of what its name says it is (itemLibrary.js
+     roughSize), or of its kind when the name says nothing a rule knows, at
+     the size its owner chose. Clothes on a rod keep the hanger spacing. */
+  function sizeOwn(item, sf){
+    const rough=sf.kind==='rod'||item.kind==='garment'?null:roughSize(item.name, item.size);
+    item.hIn=rough?rough.h:semanticItemHeight(item.kind, item.size);
+    item.nat=rough?rough.w:naturalItemWidth(item.kind, item.size);
+    item.wFix=Math.min(item.nat, sf.length);
+    item.hFix=Math.max(1.6,Math.min(item.hIn, roomOf(sf)));
   }
   (Array.isArray(savedOwn)?savedOwn:[]).forEach(d=>{
     if(!d||!d.id||!d.name||items.some(i=>i.id===String(d.id))) return;
@@ -616,7 +626,10 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
   // On a wall of a room other than the one faced.
   const offOf=item=>{ const sf=baseOf(item); return !!(sf&&sf.off); };
   const goesInBin=item=>!item.container&&!item.organizer&&!item.riserKind;
-  const holds=(b,item)=>goesInBin(item)&&insideOf(b).filter(i=>i!==item).reduce((a,i)=>a+i.nat,0)+item.nat<=b.wFix*BIN_FILL+0.01;
+  /* Why a bin turned a thing away: too big for any bin, or this one is full. */
+  const tooBig=(b,item)=>item.nat>b.wFix+0.01;
+  const refused=(b,item)=>tooBig(b,item)?`${item.name} is too big for ${b.name}`:`${b.name} is full`;
+  const holds=(b,item)=>goesInBin(item)&&!tooBig(b,item)&&insideOf(b).filter(i=>i!==item).reduce((a,i)=>a+i.nat,0)+item.nat<=b.wFix*BIN_FILL+0.01;
   /* A name for a bin from what is in it, offered until its owner types one. */
   function suggestionsFor(b){
     const inside=insideOf(b);
@@ -1471,9 +1484,9 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     lookHome();
     if(!reduce){ item.el.classList.remove('wv-settle'); void item.el.offsetWidth; item.el.classList.add('wv-settle'); }
     if(to&&handlers.onDrop) handlers.onDrop(item, to.sf);
-    if(handlers.announce) handlers.announce(fullBin&&!(to&&to.into)?`${fullBin.name} is full, so ${item.name} is on ${whereOf(item)}.`
+    if(handlers.announce) handlers.announce(fullBin&&!(to&&to.into)?`${refused(fullBin,item)}, so it is on ${whereOf(item)}.`
       :`${item.name} on ${whereOf(item)}, position ${item.slot+1}.`);
-    if(fullBin&&!(to&&to.into)&&handlers.onBinFull) handlers.onBinFull(fullBin);
+    if(fullBin&&!(to&&to.into)&&handlers.onBinFull) handlers.onBinFull(fullBin, tooBig(fullBin,item));
     fullBin=null;
   }
   function onCancel(e){
@@ -1828,10 +1841,10 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     if(handlers.onDrop) handlers.onDrop(item, to.sf);
     const full=fullBin&&!to.into?fullBin:null;
     fullBin=null;
-    if(handlers.announce) handlers.announce(full?`${full.name} is full, so ${item.name} is on ${whereOf(item)}.`
+    if(handlers.announce) handlers.announce(full?`${refused(full,item)}, so it is on ${whereOf(item)}.`
       :to.into?`${item.name} in ${to.into.name}.`
       :`${item.name} ${top.sf.lanes>1?(to.lane?'toward the back':'at the front')+' of':'on'} ${whereOf(item)}.`);
-    if(full&&handlers.onBinFull) handlers.onBinFull(full);
+    if(full&&handlers.onBinFull) handlers.onBinFull(full, tooBig(full,item));
   }
   function topStep(d){
     const nb=top&&surfaces[surfaces.indexOf(top.sf)+d];
@@ -1900,6 +1913,18 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
         mountEl(item);
         relayout();
         if(!reduce){ item.el.classList.add('wv-settle','wv-added'); setTimeout(()=>item.el&&item.el.classList.remove('wv-settle','wv-added'), 1600); }
+        return item;
+      },
+      /* Smaller or bigger than the guess: `s`, `m` or `l`. A thing too big
+         for the bin it is in comes out onto the bin's shelf. */
+      resize(id, size){
+        const item=items.find(i=>i.id===id&&i.own);
+        if(!item||!SIZE_STEP[size]) return null;
+        item.size=size;
+        const b=boxOf(item.sk);
+        sizeOwn(item, surfaceByKey(b?b.sk:item.sk)||surfaceOf(item.shelfIndex)||surfaces[0]);
+        if(b&&!holds(b,item)) commit(item, b.sk, b.slot+1);
+        else relayout();
         return item;
       },
       remove(id){

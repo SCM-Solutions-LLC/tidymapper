@@ -184,6 +184,16 @@
   #v3d-shelf .v3d-move-name{flex:1 1 100%}
   #v3d-shelf .v3d-move-name span{display:inline;margin-left:6px}
   #v3d-shelf .v3d-move-btns{flex:1 1 100%;justify-content:space-between}
+  /* An added thing's bar has Remove and Size beside the arrows: seven
+     buttons are wider than a phone, so the name takes its own line and the
+     words take one row and the arrows the next. */
+  #v3d-move:has(.v3d-shelf-word:not(.hide)){flex-wrap:wrap;gap:4px 8px;padding-top:8px}
+  #v3d-move:has(.v3d-shelf-word:not(.hide)) .v3d-move-name{flex:1 1 100%}
+  #v3d-move:has(.v3d-shelf-word:not(.hide)) .v3d-move-name span{display:inline;margin-left:6px}
+  #v3d-move:has(.v3d-shelf-word:not(.hide)) .v3d-move-btns{flex:1 1 100%;flex-wrap:wrap;justify-content:space-between}
+  #v3d-move:has(.v3d-shelf-word:not(.hide)) .v3d-move-btns::before{content:'';order:1;flex:0 0 100%;height:0}
+  #v3d-move .v3d-shelf-word{flex:1 1 0}
+  #v3d-move .v3d-move-btn:not(.v3d-shelf-word){order:2}
 }
 /* The drawing takes keyboard focus (it is a widget, not a picture); the ring
    sits inside the frame so the frame's own rule stays a rule. */
