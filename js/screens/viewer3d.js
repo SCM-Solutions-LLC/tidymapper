@@ -142,6 +142,7 @@ function restoreArrangementOptions(){
   setLiveLayoutOverride(layoutOverride);
   lSideChoice=arrangement&&arrangement.lSide||'auto';
   shelfPlacement=arrangement&&arrangement.shelfPlacement||'center';
+  wallFace=arrangement&&typeof arrangement.faceWall==='string'?arrangement.faceWall:'';
   /* What the saved geometry means depends on the layout it was saved for,
      and the layout depends on the override set a few lines up, so it is
      resolved here and not before. A room's arrangement from before version 3
@@ -1041,6 +1042,8 @@ export function saveArrangement(){
   state.arrangement={
     version:ARRANGEMENT_VERSION,geometry,placements:placementsWithSpots(),containers:binsCarried(),extras:ownCarried(),
     layoutOverride,lSide:lSideChoice,shelfPlacement,
+    // The wall of a walk-in or an L last faced in the wall view, to open on next time.
+    ...(wallFace?{ faceWall:wallFace }:{}),
   };
   if(getSession()) updateSpacePatch({ arrangement: state.arrangement });
   else persistGuestDraft();

@@ -133,6 +133,32 @@ test('the move bar sends the chosen thing to the next wall, and it stays there t
   expect((await shown(page)).things.find((t) => t.id === thing.id).hidden).toBe(false);
 });
 
+test('the wall last faced is saved with the arrangement, and the room opens on it', async ({ page }) => {
+  await openSpace(page, 'pantry', 'walkin', 'walkin-u');
+  await face(page, 'right');
+  await page.evaluate(async () => (await import('/js/screens/viewer3d.js')).saveArrangement());
+  expect(await page.evaluate(async () => (await import('/js/state.js')).state.arrangement.faceWall)).toBe('right');
+  // Opened afresh, as from the plan.
+  await page.evaluate(async () => { const { go } = await import('/js/router.js'); go('results'); await window.openPlanView(); });
+  await page.locator('#v3d-wall[data-layout="walkin-u"]').waitFor({ state: 'attached', timeout: 20_000 });
+  await expect.poll(() => page.evaluate(() => window.__v3dView.wall)).toBe('right');
+  await expect(page.locator('#v3d-wall .wv-wall-tab.wv-wall-on')).toHaveAttribute('data-wall', 'right');
+});
+
+test('the 3D view hangs a walk-in\'s rod where the wall view does', async ({ page }) => {
+  await openSpace(page, 'closet', 'walkinC', 'walkin-u');
+  await face(page, 'left');
+  const wall = await page.evaluate(() => { const r = window.__v3dView.surfaces.find((s) => s.kind === 'rod'); return { index: r.index, y: r.rodY }; });
+  await page.locator('#v3d-mode-btn').click();
+  await page.locator('#v3d-canvas[data-layout="walkin-u"]').waitFor({ state: 'attached', timeout: 20_000 });
+  const rod3d = await page.evaluate((index) => {
+    const sf = window.__v3dView.surfaces.find((s) => s.index === index);
+    return sf ? sf.y : null;
+  }, wall.index);
+  expect(rod3d).not.toBeNull();
+  expect(Math.abs(rod3d - wall.y)).toBeLessThan(0.01);
+});
+
 test('the move bar has no "Next wall" for a unit with one wall', async ({ page }) => {
   await openSpace(page, 'pantry', 'reachin', 'shelves');
   await expect(page.locator('#v3d-wall .wv-wall-tab')).toHaveCount(0);

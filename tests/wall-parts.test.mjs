@@ -276,3 +276,20 @@ test('an L has a long run and a short run, and the floor goes under the long run
   // An L whose short run is on the left calls it the left wall.
   assert.equal(wallParts('l-run', roomGeo(72, 96, 60, rows, 'side', { lSide: 'left' })).walls[1].label, 'Left wall');
 });
+
+test('a room\'s rods are placed once, for the 3D view and the wall view alike', async () => {
+  const { roomRodsFor, roomPlanFor, ROD_DROP } = await import('../js/three/roomBoards.js');
+  const g = roomGeo(72, 96, 72, WALKIN, 'right');
+  const plan = roomPlanFor({ map: g.map, layout: { type: 'walkin-u' }, N: 3, boardYs: g.shelfYs, rowsByShelf: g.rowsByShelf });
+  const hangs = roomRodsFor(plan, g.shelfYs, 96, (i) => g.rowsByShelf.get(i).surface);
+  const b = plan.boardOf.get(4);
+  // Under the board over its own, down to the floor (nothing else on that wall).
+  assert.deepEqual(hangs.at.get(`right:${b}`), { rodY: g.shelfYs[b - 1] - ROD_DROP, bottom: T });
+  for (let k = b; k < 3; k++) assert.ok(hangs.skip.has(`right:${k}`));
+  assert.ok(!hangs.skip.has(`right:${b - 1}`));
+  // The other walls keep every board.
+  assert.ok([...hangs.skip].every((k) => k.startsWith('right:')));
+  // The wall view hangs the rod where this says.
+  const p = wallParts('walkin-u', g);
+  assert.equal(p.slots.find((s) => s.kind === 'rod').rodY, g.shelfYs[b - 1] - ROD_DROP);
+});

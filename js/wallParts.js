@@ -22,7 +22,7 @@
    into, going back) and `shapes` (plain rectangles, by class).
    ============================================================ */
 
-import { roomPlanFor, roomShelfDepth, runLength, isRoomLayout } from './three/roomBoards.js';
+import { roomPlanFor, roomRodsFor, roomShelfDepth, runLength, isRoomLayout } from './three/roomBoards.js';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
@@ -353,6 +353,7 @@ function room(geo){
   const { type, W, H, D, T, shelfYs, gapAbove, rowsByShelf, map, layout }=geo;
   const plan=roomPlanFor({ map, layout:{ ...(layout||{}), type }, N:shelfYs.length, boardYs:shelfYs, rowsByShelf });
   if(!plan) return null;
+  const hangs=roomRodsFor(plan, shelfYs, H, i=>(rowsByShelf.get(i)||{}).surface||'shelf');
   const sd=roomShelfDepth(type, { width:W, depth:D });
   const lSide=layout&&layout.lSide==='left'?'left':'right';
   const order=type==='l-run'?['back','side']:['left','back','right'];
@@ -395,31 +396,23 @@ function room(geo){
        its run, side by side. */
     const byBoard=new Map();
     onBoards.forEach(i=>{ const b=plan.boardOf.get(i)||0; if(!byBoard.has(b)) byBoard.set(b, []); byBoard.get(b).push(i); });
-    const used=[...byBoard.keys()].sort((p,q)=>p-q);
-    const skip=new Set();
     byBoard.forEach((list, b)=>{
-      const rodRow=list.some(i=>(rowsByShelf.get(i)||{}).surface==='rod');
-      const lower=used.filter(o=>o>b).sort((p,q)=>p-q)[0];
-      const floorY=lower==null?T:shelfYs[lower];
-      const stop=lower==null?shelfYs.length:lower;
-      if(rodRow) for(let k=b; k<stop; k++) skip.add(k);
+      const hang=hangs.at.get(`${w.id}:${b}`);
       const each=(a.x1-a.x0-(list.length-1))/list.length;
       list.forEach((i,k)=>{
         const x=a.x0+k*(each+1)+each/2, rod=(rowsByShelf.get(i)||{}).surface==='rod';
-        if(rod){
-          /* The rod hangs just under the board over its own, which is left
-             out, so the clothes have the drop of two boards. */
-          const rodY=(b>0?shelfYs[b-1]:H-T)-5;
-          const hang=clamp(rodY-floorY-1, 6, 44);
-          slots.push({ index:i, kind:'rod', part:'rod', x, length:each, y:rodY-hang, gap:hang, rodY, depth:Math.min(sd,22), wall:w.id, ...(off?{ off:true }:{}) });
-          if(!off) rods.push({ x0:x-each/2, x1:x+each/2, y:rodY });
+        if(rod&&hang){
+          // roomRodsFor: under the board over its own, down to the next row or the floor.
+          const drop=clamp(hang.rodY-hang.bottom-1, 6, 44);
+          slots.push({ index:i, kind:'rod', part:'rod', x, length:each, y:hang.rodY-drop, gap:drop, rodY:hang.rodY, depth:Math.min(sd,22), wall:w.id, ...(off?{ off:true }:{}) });
+          if(!off) rods.push({ x0:x-each/2, x1:x+each/2, y:hang.rodY });
         }else{
           slots.push({ index:i, kind:'shelf', part:'shelf', x, length:each, y:shelfYs[b], gap:Math.min(gapAbove[b], 30), depth:sd, wall:w.id, ...(off?{ off:true }:{}) });
         }
       });
     });
     if(floor.length){
-      const lowest=Math.min(...shelfYs.filter((y,k)=>y>T+0.5&&!skip.has(k)), H-T);
+      const lowest=Math.min(...shelfYs.filter((y,k)=>y>T+0.5&&!hangs.skip.has(`${w.id}:${k}`)), H-T);
       const each=(a.x1-a.x0-(floor.length-1))/floor.length;
       floor.forEach((i,k)=>{
         slots.push({ index:i, kind:'shelf', part:'floor', x:a.x0+k*(each+1)+each/2, length:each, y:T, gap:clamp(lowest-T-1,6,30), depth:sd, wall:w.id, ...(off?{ off:true }:{}) });
@@ -427,7 +420,7 @@ function room(geo){
     }
     if(off) return;
     drawn=a;
-    shelfYs.forEach((y,k)=>{ if(!skip.has(k)&&y>T+0.5) boards.push({ x0:a.x0-0.5, x1:a.x1+0.5, y, depth:sd }); });
+    shelfYs.forEach((y,k)=>{ if(!hangs.skip.has(`${w.id}:${k}`)&&y>T+0.5) boards.push({ x0:a.x0-0.5, x1:a.x1+0.5, y, depth:sd }); });
     a.corners.forEach(([c0,c1])=>{
       shapes.push({ cls:'wv-corner', x0:c0, x1:c1, y0:0, y1:roomTop });
       // Its boards, end on.

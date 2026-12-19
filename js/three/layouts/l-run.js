@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { addBox, addShelfLabel, accentFor, makeHitbox, addRod } from './helpers.js';
-import { roomPlanFor, roomShelfDepth, runLength, roomFloorRun } from '../roomBoards.js';
+import { roomPlanFor, roomRodsFor, roomShelfDepth, runLength, roomFloorRun } from '../roomBoards.js';
 
 /* Open, integrated L-shaped room. Width and depth define room footprint;
    shelves keep realistic 10 to 18 inch depth instead of becoming full-room
@@ -36,7 +36,12 @@ export function build(ctx){
   const sideZ=shelfDepth/2;
   const rowFor=idx=>rowsByShelf.get(idx)||null;
   const kindOf=row=>(row&&row.surface)||'shelf';
-  const rodY=board=>Math.min(H-7,shelfYs[board]+gapAbove[board]*0.78);
+  /* A rod hangs under the board over its own, and no board is drawn where
+     the clothes hang (roomBoards.js roomRodsFor, which the wall view reads
+     too). */
+  const hangs=roomRodsFor(room, shelfYs, H, idx=>kindOf(rowFor(idx)));
+  const rodY=(wall,board)=>hangs.at.get(`${wall}:${board}`).rodY;
+  const rodDrop=(wall,board)=>{ const r=hangs.at.get(`${wall}:${board}`); return Math.max(6,Math.min(44,r.rodY-r.bottom-1)); };
 
   const rodAt=new Set();
   for(const [idx,wall] of room.wallOf){
@@ -54,7 +59,9 @@ export function build(ctx){
       const baseY=shelfYs[board];
       if(baseY===undefined) continue;
       if(rodAt.has(`${wall}:${board}`)){
-        addRod(scene,length,x,rodY(board),z,back?'x':'z',rodMat);
+        addRod(scene,length,x,rodY(wall,board),z,back?'x':'z',rodMat);
+      }else if(hangs.skip.has(`${wall}:${board}`)){
+        continue;
       }else if(baseY>1.6*T&&baseY<H-2*T){
         addBox(scene,back?length:shelfDepth,T,back?shelfDepth:length,x,baseY-T/2,z,mats.shelf);
       }
@@ -77,7 +84,7 @@ export function build(ctx){
        its boards, so its headroom is the floor's (roomFloorRun), not the
        gap above the board it was dealt. */
     const gap=floor?roomFloorRun('l-run',geometry,shelfYs,side).gap:gapAbove[board];
-    const y=rod?rodY(board):floor?T:baseY;
+    const y=rod?rodY(side,board):floor?T:baseY;
 
     const accent=accentFor(row);
     if(accent){
@@ -100,7 +107,7 @@ export function build(ctx){
       index:idx,kind,row,y,hitbox:hit,
       uDir:back?new THREE.Vector3(1,0,0):new THREE.Vector3(0,0,sideSign),
       normal:back?new THREE.Vector3(0,0,1):new THREE.Vector3(-sideSign,0,0),
-      length,gap:rod?Math.max(10,gap*0.75):gap,
+      length,gap:rod?rodDrop(side,board):gap,
       depth:shelfDepth,itemDepth:rod?1.5:Math.min(shelfDepth*0.58,8),
     });
   }
