@@ -74,6 +74,19 @@ const LATHE_SEGMENTS=20;
    knocked over. Depth is a fraction of the item's own depth; yaw is radians. */
 const WOBBLE_DEPTH=0.10;
 const WOBBLE_YAW=0.10;
+/* How far behind the middle of a room's floor the camera aims, as a share
+   of the room's depth (see the camera setup in buildScene). */
+export const ROOM_AIM_BACK=0.12;
+
+/* A shelf riser, the kind with room under it, as the wall view reads one
+   (wallView.js riserKind): any riser that is not a can riser. */
+function isShelfRiser(organizer){
+  const data=organizer&&organizer.userData;
+  return !!data&&data.type==='riser'&&!(data.spec&&data.spec.needType==='can-riser');
+}
+/* Where a row's organizers start: a plan organizer spans the shelf from its
+   middle, one the style chose sits at its item's own place. */
+const organizerBaseOffsetFor=(spec,offset)=>(spec&&spec.source==='plan'?0:offset);
 
 function lathed(profile){
   return new THREE.LatheGeometry(
@@ -470,15 +483,26 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
   const isOverhead=layout&&layout.type==='overhead-rack';
   // Ceiling racks live above normal cabinet height. Aim upward so rack and
   // stored items fill frame instead of leaving a large empty floor view.
-  const target=new THREE.Vector3(0, isOverhead?H+2:H*0.46, 0);
+  /* In a room (walk-in, L) the camera aims past the middle of the floor
+     toward the back wall. Aimed at the centre, a deep narrow room drew its
+     back wall small, in a far corner, behind the side run's labels: the
+     12-14 live run on a real L-shaped pantry showed the side wall and little
+     of the back one. */
+  const isRoom=layout&&(layout.type==='walkin-u'||layout.type==='l-run');
+  const target=new THREE.Vector3(0, isOverhead?H+2:H*0.46, isRoom?-D*ROOM_AIM_BACK:0);
   // Most corner layouts use the right-hand wall. Looking from the front-left
   // keeps that second run visible instead of flattening it into an appendage.
+  // The deeper the room is for its width, the more squarely the camera faces
+  // the back wall, since the side run then grows long enough to hide it.
   // Walk-ins stay nearly centered so neither side wall blocks the aisle.
+  const lSwing=0.68*Math.min(1, Math.max(0.4, W/D));
   const cameraX=layout&&layout.type==='walkin-u'?-0.08:
-    layout&&layout.type==='l-run'&&layout.lSide==='left'?0.68:-0.68;
+    layout&&layout.type==='l-run'?(layout.lSide==='left'?lSwing:-lSwing):-0.68;
   /* A fridge is drawn with its doors swung open, which the envelope above
      does not count, so the camera stands a little further back. */
-  const cameraDistance=S*(isOverhead?0.98:layout&&layout.type==='fridge'?1.75:1.55);
+  /* A room's camera keeps its old standpoint as the aim moves back, so the
+     front of the room is framed as before and only the angle changes. */
+  const cameraDistance=S*(isOverhead?0.98:layout&&layout.type==='fridge'?1.75:1.55)+(isRoom?D*ROOM_AIM_BACK:0);
   camera.position.copy(new THREE.Vector3(cameraX, 0.38, 1).normalize().multiplyScalar(cameraDistance).add(target));
 
   const controls=new OrbitControls(camera, canvas);
@@ -624,6 +648,11 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
         kind,
         shelfIndex: placed?placed.shelfIndex:row.shelfIndex,
         slot: placed?placed.slot:idx,
+        /* Put under a shelf riser in the wall view (spot 'under:<host id>').
+           Honoured by reflow while the host is on the same shelf with a
+           shelf riser; dragging the item clears it (interact.js). */
+        underHost: placed&&placed.shelfIndex===row.shelfIndex&&typeof placed.spot==='string'
+          &&placed.spot.startsWith('under:')?placed.spot.slice(6):null,
         baseColor:color, baseH:h, displayCopies:[], visualUnitCount:1 };
       /* Only needs that still owe something are offered to the matcher, so a
          satisfied need stops shadowing the ones behind it. */
@@ -800,6 +829,25 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     return [item,...copies.slice(0,Math.max(0,count-1))];
   }
 
+  /* An item under a riser: as wide and deep as the gap lets it be, at the
+     riser's place on the shelf, with its label just above the riser's top. */
+  function placeUnder(m,sh,{ offset, w, h, d }){
+    const kind=m.userData.kind||'container';
+    const visuals=ensureDisplayCopies(m,1);
+    if(m.userData.organizer) m.userData.organizer.visible=false;
+    const iw=Math.max(1,Math.min(naturalItemWidth(kind,m.userData.size),w*0.8,KIND_MAX_W[kind]||10));
+    const ih=Math.max(1,Math.min(m.userData.baseH||m.scale.y,h));
+    const id=Math.max(1,Math.min(KIND_DEPTH[kind]||6,d*0.5));
+    const at=pointOnSurface(sh,offset,ITEM_NORMAL_OFFSET);
+    visuals[0].scale.set(iw,ih,id);
+    visuals[0].position.set(at.x,itemYForSurface(sh,ih),at.z);
+    visuals[0].rotation.y=surfaceRotationY(sh);
+    visuals[0].userData.depthRank=0;
+    m.userData.visualUnitCount=1;
+    const lp=pointOnSurface(sh,offset,ITEM_NORMAL_OFFSET+id/2+0.5);
+    m.userData.label.position.set(lp.x,itemYForSurface(sh,ih)+ih/2+0.5,lp.z);
+  }
+
   function ensureOrganizerCopies(organizer,count){
     const copies=organizer.userData.displayCopies;
     while(copies.length<Math.max(0,count-1)){
@@ -818,7 +866,19 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
 
   function reflow(){
     surfaces.forEach(sh=>{
-      const here=items.filter(m=>m.userData.shelfIndex===sh.index)
+      const onShelf=items.filter(m=>m.userData.shelfIndex===sh.index);
+      /* What stands under a shelf riser takes no slot of its own: it is drawn
+         in the riser's gap, the way the wall view packs it. One per riser. */
+      const underOf=new Map();
+      onShelf.forEach(m=>{
+        const id=m.userData.underHost;
+        if(!id) return;
+        const host=onShelf.find(h=>h!==m&&h.userData.itemId===id&&!h.userData.underHost&&isShelfRiser(h.userData.organizer));
+        if(host&&!underOf.has(host)) underOf.set(host,m);
+      });
+      const tucked=new Set(underOf.values());
+      onShelf.forEach(m=>{ m.userData.isUnder=tucked.has(m); });
+      const here=onShelf.filter(m=>!tucked.has(m))
         .sort((a,b)=>a.userData.slot-b.userData.slot);
       here.forEach((m,i)=>{ m.userData.slot=i; });
       const n=here.length;
@@ -865,7 +925,11 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
           Number(maxDims.h_in)||Math.max(2,maxH*0.62),
           Math.max(0.8,maxH-0.8),
         ):0;
-        const organizerH=organizer?(Number(productDims.h)||organizerBaseH):0;
+        const under=underOf.get(m)||null;
+        const underH=under?Math.min(under.userData.baseH||under.scale.y,Math.max(1.6,maxH*0.45)):0;
+        /* A riser with something under it stands tall enough to clear it. */
+        const organizerH=organizer?Math.max(Number(productDims.h)||organizerBaseH,
+          under?Math.min(underH+1.2,Math.max(0.8,maxH-0.8)):0):0;
         const requestedQty=organizer?Math.max(1,Number(spec.qty)||1):0;
         const organizerAvailable=organizer&&spec.source==='plan'?usable:cell;
         const organizerGap=1;
@@ -893,7 +957,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
           KIND_DEPTH[kind]||6,
         );
         const offset=-usable/2+cell*(i+0.5);
-        const itemLift=organizer?(type==='riser'?2.8:type==='turntable'?0.75:type==='divider'?0.28:0.45):0;
+        const itemLift=organizer?(type==='riser'?(under?Math.max(2.8,organizerH*0.88):2.8):type==='turntable'?0.75:type==='divider'?0.28:0.45):0;
         const visuals=ensureDisplayCopies(m,unitCount);
         const visualStep=w+unitGap;
         /* Two ranks where the shelf is deep enough for one, so a stocked shelf
@@ -922,6 +986,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
         });
         m.userData.visualUnitCount=unitCount;
         if(organizer){
+          organizer.visible=true;
           organizer.userData.requestedQty=requestedQty;
           organizer.userData.visibleQty=visibleQty;
           organizer.userData.unplaced=Math.max(0,requestedQty-visibleQty);
@@ -940,13 +1005,14 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
             (!organizerRequestedD||organizerRequestedD<=shelfD)&&organizerH<=Math.max(maxH,clearance);
           const organizerVisuals=ensureOrganizerCopies(organizer,visibleQty);
           organizerVisuals.forEach((visual,visualIndex)=>{
-            const organizerBaseOffset=spec.source==='plan'?0:offset;
+            const organizerBaseOffset=organizerBaseOffsetFor(spec,offset);
             const organizerOffset=organizerBaseOffset+(visualIndex-(visibleQty-1)/2)*(organizerW+organizerGap);
             const organizerPosition=pointOnSurface(sh,organizerOffset,ITEM_NORMAL_OFFSET);
             visual.scale.set(organizerW,organizerH,organizerD);
             visual.position.set(organizerPosition.x,itemYForSurface(sh,organizerH),organizerPosition.z);
             visual.rotation.y=surfaceRotationY(sh);
           });
+          if(under) placeUnder(under,sh,{ offset:organizerBaseOffsetFor(spec,offset), w:organizerW, h:organizerH*0.74, d:organizerD });
         }
         const lift=n>3?(i%2)*2.2:0;
         const labelPosition=pointOnSurface(sh, offset, ITEM_NORMAL_OFFSET+itemD/2+0.5);
@@ -1261,5 +1327,6 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
   return { scene, renderer, camera, controls, items, organizers, shelves, surfaces, reflow, setSize, dispose,
     requestRender,
     unplacedOrganizerQty, mountedElsewhere, setZoneLabels, zoneLabelsOn(){ return zoneLabelsOn; },
-    placements(){ return items.map(m=>({ itemId:m.userData.itemId, shelfIndex:m.userData.shelfIndex, slot:m.userData.slot })); } };
+    placements(){ return items.map(m=>({ itemId:m.userData.itemId, shelfIndex:m.userData.shelfIndex, slot:m.userData.slot,
+      ...(m.userData.isUnder?{ spot:`under:${m.userData.underHost}` }:{}) })); } };
 }

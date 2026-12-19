@@ -56,7 +56,7 @@ test('sharpness for a checkerboard clears the blur threshold with margin', () =>
 test('tiny images return zeroed metrics instead of throwing', () => {
   const { data, width, height } = solid(2, 2, 128);
   const m = analyzePixels(data, width, height);
-  assert.deepEqual(m, { brightness: 0, sharpness: 0 });
+  assert.deepEqual(m, { brightness: 0, sharpness: 0, highlight: 0 });
 });
 
 test('qualityLabel names the worst issue, or null when fine', () => {
@@ -74,4 +74,38 @@ test('an undecodable file gets its own badge, not silence', () => {
     qualityLabel({ ok: false, unreadable: true, tooDark: false, tooBlurry: false }),
     "Can't read this file",
   );
+});
+
+/* A dim room with lit shelves: most of the frame in shadow, a bright band
+   where the light falls. Its mean is under DARK_MEAN, as both photos of the
+   12-14 live pantry were when the mean alone flagged them "Too dark", but
+   its highlights are well lit, so the photo is readable. */
+function dimWithLitShelves(width, height) {
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const lit = y % 20 >= 17;              // 15% of rows lit
+      const v = lit ? 160 : 15 + ((x + y) % 2) * 6;
+      const i = (y * width + x) * 4;
+      data[i] = v; data[i + 1] = v; data[i + 2] = v; data[i + 3] = 255;
+    }
+  }
+  return { data, width, height };
+}
+
+test('a dim photo whose lit parts are bright is not flagged too dark', () => {
+  const { data, width, height } = dimWithLitShelves(40, 40);
+  const m = analyzePixels(data, width, height);
+  assert.ok(m.brightness < QUALITY.DARK_MEAN, `the mean alone would flag it (${m.brightness})`);
+  assert.ok(m.highlight >= QUALITY.DARK_HIGHLIGHT, `highlight ${m.highlight}`);
+  const a = assessQuality(m);
+  assert.equal(a.tooDark, false);
+  assert.equal(qualityLabel(a), null);
+});
+
+test('a photo dark all over, its brightest parts too, is still flagged', () => {
+  const { data, width, height } = checkerboard(16, 16, 10, 50);
+  const a = assessQuality(analyzePixels(data, width, height));
+  assert.equal(a.tooDark, true);
+  assert.equal(qualityLabel(a), 'Too dark');
 });

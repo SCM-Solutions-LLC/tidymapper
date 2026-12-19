@@ -1551,9 +1551,16 @@ export function includeSpotted(normalized, index, offered = null, { archetype } 
   const recorded = Number.isInteger(entry.row)
     ? (rows.find(m => m.shelfIndex === entry.row) || rows[entry.row] || null)
     : null;
-  const fit = holder
+  let fit = holder
     || (flags.length ? safeRowFor(rows) : null)
     || recorded || keywordFit(rows, name) || rows.find(m => m.eye) || rows[0] || null;
+  /* Heavy or breakable things the user adds back never go overhead. The
+     validator moves a slow cooker or a glass jar off a high shelf
+     (lowerHeavyOverhead), and one tap here used to put the same thing back
+     on the top shelf where the photo saw it. */
+  const low = !holder && !flags.length && fit && overheadKind({ name, flags: [] }) ? notOverhead(rows, fit) : fit;
+  const lowered = low !== fit;
+  fit = low;
   if (fit && !holder) {
     fit.items = fit.items || [];
     fit.items.push({ name, size: 'm', flags, added: true });
@@ -1590,7 +1597,8 @@ export function includeSpotted(normalized, index, offered = null, { archetype } 
     // entry can come from a plan built with no photo at all.
     const said = entry.source === 'photo' ? 'You added it from your photo.' : 'You added it back to the plan.';
     normalized.steps.push({
-      t: title, m: '5 min', w: flags.length ? `${said} It goes up high, out of reach.` : said,
+      t: title, m: '5 min', w: flags.length ? `${said} It goes up high, out of reach.`
+        : lowered ? `${said} It goes at eye level, not overhead.` : said,
       ...(row >= 0 ? { rows: [row] } : {}),
       _p: true,
     });

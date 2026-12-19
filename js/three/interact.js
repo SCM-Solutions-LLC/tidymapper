@@ -267,6 +267,8 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
       if(onRejectDrop) onRejectDrop(item, dragSurface);
     }else if(dragSurface){
       item.userData.shelfIndex=dragSurface.index;
+      // Moved by hand: it no longer stands under a riser (scene.js reflow).
+      item.userData.underHost=null;
       const here=items.filter(m=>m!==item && m.userData.shelfIndex===dragSurface.index)
         .sort((a,b)=>uProject(a.position, dragSurface)-uProject(b.position, dragSurface));
       const itemU=uProject(item.position, dragSurface);
@@ -323,9 +325,10 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
     controls.enabled=true;
     item.material.emissive=new THREE.Color(0x000000);
   }
-  function placeAt(item, shelfIndex, slot){
+  function placeAt(item, shelfIndex, slot, underHost=null){
     const others=items.filter(m=>m!==item&&m.userData.shelfIndex===shelfIndex).sort(bySlot);
     item.userData.shelfIndex=shelfIndex;
+    item.userData.underHost=underHost;
     others.forEach((m,i)=>{ m.userData.slot=i>=slot?i+1:i; });
     item.userData.slot=slot;
     reflow();
@@ -345,7 +348,7 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
   function pickUp(){
     if(!chosen){ choose(1); return; }
     held=chosen;
-    origin={ shelfIndex:held.userData.shelfIndex, slot:held.userData.slot };
+    origin={ shelfIndex:held.userData.shelfIndex, slot:held.userData.slot, underHost:held.userData.underHost||null };
     lift(held);
     say(`Picked up ${held.userData.name}. Up and Down carry it to another shelf, Left and Right move it along, Space puts it down, Escape puts it back.`);
   }
@@ -368,7 +371,7 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
     say(`${held.userData.name} on ${surfaceName(target)}, position ${slot+1} of ${others.length+1}.`);
   }
   function putBack(item, why){
-    placeAt(item, origin.shelfIndex, origin.slot);
+    placeAt(item, origin.shelfIndex, origin.slot, origin.underHost);
     say(`${why} ${item.userData.name} is back on ${surfaceName(surfaceOf(item))}.`);
   }
   function putDown(){
