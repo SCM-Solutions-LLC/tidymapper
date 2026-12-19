@@ -24,6 +24,7 @@ import {
   boardYsFromFracs,gapsAboveFor,doorRowsOf,shelfRowsOf,cabinetShelfGeometry,shelfMapForBoards,boardRowIds,BOARD_UNIT_TYPES,hangsDoorRows,plainBoardClearance,arrangementGeometryFor,ARRANGEMENT_VERSION,
 } from '../three/roomBoards.js';
 import { buildWallView, attachWallDrag, wallViewFits } from '../wallView.js';
+import { PART_LAYOUTS } from '../wallParts.js';
 import { libraryFor, cleanItemName } from '../itemLibrary.js';
 
 /* 3D screen wrapper. three.js (~680KB) loads only when this opens. */
@@ -231,8 +232,18 @@ function dragOptions(kids){
    view): which one, kept past a rebuild. There, up and down on the move bar
    are toward the back and the front of that shelf, not another shelf. */
 let wallTop=null;
+/* What the wall view's levels are called: a shelf, or a drawer where the
+   unit is drawers (js/wallParts.js). A bed's drawers lie side by side, so
+   the arrows that change level go to the one before and the next. */
+function wallWord(){
+  let type='';
+  try{ type=currentLayout().type; }catch{ type=''; }
+  return { word:type==='drawer-bank'||type==='under-bed'?'drawer':'shelf', abreast:type==='under-bed', parts:PART_LAYOUTS.includes(type) };
+}
 function moveBarWords(fromAbove){
-  const words=fromAbove?{ up:'Toward the back of the shelf', down:'Toward the front of the shelf' }:{ up:'Up a shelf', down:'Down a shelf' };
+  const { word, abreast }=mode==='wall'?wallWord():{ word:'shelf', abreast:false };
+  const words=fromAbove?{ up:`Toward the back of the ${word}`, down:`Toward the front of the ${word}` }
+    :abreast?{ up:`To the ${word} before`, down:`To the next ${word}` }:{ up:`Up a ${word}`, down:`Down a ${word}` };
   Object.keys(words).forEach(k=>{
     const btn=document.querySelector(`#v3d-move [data-move="${k}"]`);
     if(btn) btn.setAttribute('aria-label', words[k]);
@@ -364,8 +375,9 @@ function initBins(){
   btn.addEventListener('click',()=>{
     if(!view||!view.bin||!detach||!detach.pickSurface) return;
     if(detach.clearSelection) detach.clearSelection();
-    showPlaceBar(`${noHover()?'Tap':'Click'} the shelf for the bin.`);
-    announce3d('Choose where the bin goes: tap a shelf in the drawing.');
+    const { word }=wallWord();
+    showPlaceBar(`${noHover()?'Tap':'Click'} the ${word} for the bin.`);
+    announce3d(`Choose where the bin goes: tap a ${word} in the drawing.`);
     detach.pickSurface(surface=>{
       showPlaceBar('');
       const bin=view.bin.add(surface);
@@ -647,7 +659,9 @@ function buildView({ geometry, map, resolved, placements }){
     flashNeedKey='';
     wallHost.dataset.layout=resolved.type;
     detach=attachWallDrag(view, dragOptions(kids));
-    if(wallTop&&!(view.top&&view.top.open(wallTop))){ wallTop=null; moveBarWords(false); }
+    if(wallTop&&!(view.top&&view.top.open(wallTop))) wallTop=null;
+    // The move bar names this unit's levels: shelves, or drawers.
+    if(!wallTop) moveBarWords(false);
   }else{
     wallTop=null; moveBarWords(false);
     if(wallHost) delete wallHost.dataset.layout;
@@ -895,7 +909,8 @@ function updateHeading(){
   const kind=provenance();
   const name=midSentence((state.ai&&state.ai.spaceType)||state.space||'space');
   const title=document.getElementById('v3d-title');
-  const tail=mode==='wall'?'shelf by shelf':'standing up';
+  const ww=wallWord();
+  const tail=mode==='wall'?`${ww.word} by ${ww.word}`:'standing up';
   if(title) title.textContent = kind==='shared' ? `The ${name}, ${tail}`
     : kind==='sample' ? `The sample ${name}, ${tail}`
     : `Your ${name}, ${tail}`;
@@ -906,12 +921,12 @@ function updateHeading(){
   const intro=document.getElementById('v3d-intro');
   if(intro) intro.textContent = (mode==='wall'
     ? (noHover()
-      ? 'Drag any one thing to another shelf or along one. Things sit side by side with no gaps. Tap an item to move it with the arrows. Tap a shelf\'s name to see that shelf from above. '
-      : 'Drag any one thing to another shelf or along one. Things sit side by side with no gaps. Click an item to move it with the arrows. Click a shelf\'s name to see that shelf from above. ')
+      ? `Drag any one thing to another ${ww.word} or along one. Things sit side by side with no gaps. Tap an item to move it with the arrows. Tap a ${ww.word}'s name to see that ${ww.word} from above. `
+      : `Drag any one thing to another ${ww.word} or along one. Things sit side by side with no gaps. Click an item to move it with the arrows. Click a ${ww.word}'s name to see that ${ww.word} from above. `)
     : noHover()
     ? 'Drag to spin it around, pinch to zoom. Tap an item to choose it, then drag it or use the arrows to move it. '
     : 'Drag to spin it around, scroll to zoom. Drag an item to move it, or click it to use the arrows. ')
-    + (shelfEditAllowed(currentLayout())?`${noHover()?'Tap':'Click'} a shelf to raise, lower, add or remove it. `:'') + {
+    + (shelfEditAllowed(currentLayout())&&!(mode==='wall'&&ww.parts)?`${noHover()?'Tap':'Click'} a shelf to raise, lower, add or remove it. `:'') + {
     shared: 'The model follows this plan\'s layout and size.',
     photos: 'The model follows your photos and your answers.',
     sample: `This is our sample ${name}, not your space. Plan your own to see it drawn at your layout and size.`,

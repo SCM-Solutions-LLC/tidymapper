@@ -373,6 +373,17 @@
 .wv-deck{fill:#cfcfc6}
 .wv-lip-rack{fill:#9da19b}
 .wv-ground{fill:#e4dfd4}
+/* Drawers (js/wallParts.js): a bank under a top, a tool chest, a bed's. */
+.wv-case-drawers,.wv-case-bed{fill:#ece4d4;stroke:#d2c6b0;stroke-width:1.2}
+.wv-case-chest{fill:#7d8a86;stroke:#5f6b67;stroke-width:1.2}
+.wv-well{fill:#d9cfbb}
+.wv-drawer-box{fill:rgba(255,250,240,.30);stroke:#bfb199;stroke-width:1}
+.wv-case-chest~.wv-dyn .wv-well{fill:#59645f}
+.wv-case-chest~.wv-dyn .wv-drawer-box{fill:rgba(255,255,255,.10);stroke:#aab4b0}
+.wv-pull{fill:#9a9488}
+.wv-worktop{fill:#d9c39b;stroke:#bfa57a;stroke-width:.8}
+.wv-mattress{fill:#f1ebe0;stroke:#d9cfbd;stroke-width:1}
+.wv-wheel{fill:#3d4441}
 .wv-door-fridge{fill:#f4f5f2;stroke:#cfd5d2}
 .wv-door-in-fridge{fill:#fbfcfa}
 .wv-bin-fridge{fill:rgba(205,228,235,.7);stroke:rgba(120,160,172,.9)}
