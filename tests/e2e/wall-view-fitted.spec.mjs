@@ -304,6 +304,6 @@ test('the plan\'s buttons into the drawing do not speak of shelves for a closet 
     expect(said).toContain('Arrange it spot by spot');
     expect(said.join(' ')).not.toMatch(/shel|drawer|3D view|in 3D$/);
   }
-  // A walk-in closet has several walls and still opens in 3D.
-  expect((await words('closet', 'walkinC')).join(' ')).toMatch(/3D/);
+  // A walk-in closet opens front-on too, one wall at a time (wall-view-rooms.spec.mjs).
+  expect(await words('closet', 'walkinC')).toContain('Arrange your shelves');
 });

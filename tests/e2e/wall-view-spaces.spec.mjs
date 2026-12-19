@@ -97,12 +97,13 @@ test('a garage rack is drawn as a rack, and is packed like any shelf: a bin, a m
   await expect(page.locator('#toast')).toContainText('Arrangement saved');
 });
 
-test('the plan names the view it opens for a garage, and a walk-in still opens in 3D', async ({ page }) => {
+test('the plan names the view it opens for a garage, and a walk-in opens front-on too', async ({ page }) => {
   await openSpace(page, 'garage', 'utility');
   await page.locator('#v3d-wall[data-layout="garage-rack"]').waitFor({ state: 'attached', timeout: 20_000 });
   await expect(page.locator('#v3d-mode-btn')).toHaveText('See it in 3D');
+  // A walk-in, one wall at a time (wall-view-rooms.spec.mjs), with the 3D view a button away.
   await openSpace(page, 'closet', 'walkinC');
-  await page.locator('#v3d-canvas[data-layout="walkin-u"]').waitFor({ state: 'attached', timeout: 20_000 });
-  await expect(page.locator('#v3d-wall')).toBeHidden();
-  await expect(page.locator('#v3d-mode-btn')).toBeHidden();
+  await page.locator('#v3d-wall[data-layout="walkin-u"]').waitFor({ state: 'attached', timeout: 20_000 });
+  await expect(page.locator('#v3d-canvas')).toBeHidden();
+  await expect(page.locator('#v3d-mode-btn')).toHaveText('See it in 3D');
 });

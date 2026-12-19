@@ -116,8 +116,9 @@ test('owner-only actions are hidden from a visitor', async ({ page }) => {
   for (const label of ['Adjust this plan', 'Save & share']) {
     await expect(page.locator(`#res-actions button:has-text("${label}")`)).toBeHidden();
   }
-  // The 3D view is not owner-only — a shared plan is still walkable.
-  await expect(page.locator('#res-actions button:has-text("Open the 3D view")')).toBeVisible();
+  // The drawing is not owner-only: a shared plan is still walkable. (A walk-in
+  // opens front-on, so the button says so.)
+  await expect(page.locator('#res-actions button:has-text("Arrange your shelves")')).toBeVisible();
 
   // The feedback ask is about your own plan for your own space, so it stays
   // off a visitor's copy.
@@ -324,7 +325,9 @@ test('the 3D view of a shared plan does not call it yours', async ({ page }) => 
      photos". A visitor was told all four about somebody else's pantry. */
   await openShared(page);
   await expect(page.locator('#screen-results')).toBeVisible({ timeout: 20000 });
-  await page.locator('#res-actions button:has-text("Open the 3D view")').click();
+  await page.locator('#res-actions button:has-text("Arrange your shelves")').click();
+  await expect(page.locator('#v3d-wall')).toHaveAttribute('data-layout', 'walkin-u', { timeout: 20_000 });
+  await page.locator('#v3d-mode-btn').click();
   await expect(page.locator('#v3d-canvas')).toHaveAttribute('data-layout', 'walkin-u', { timeout: 20_000 });
 
   await expect(page.locator('#v3d-title')).toHaveText('The pantry, standing up');

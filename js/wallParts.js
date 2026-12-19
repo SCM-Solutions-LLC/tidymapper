@@ -22,6 +22,8 @@
    into, going back) and `shapes` (plain rectangles, by class).
    ============================================================ */
 
+import { roomPlanFor, roomShelfDepth, runLength, isRoomLayout } from './three/roomBoards.js';
+
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 /* A bank of drawers, top to bottom, under a top that things stand on when
@@ -328,12 +330,123 @@ function overheadRack(geo){
 const PLANS={ 'drawer-bank':drawerBank, 'under-bed':underBed, 'closet-rod':closet, 'closet-system':closet,
   'counter':counter, 'under-sink':underSink, 'workbench':workbench, 'overhead-rack':overheadRack };
 
+/* A walk-in or an L: several walls, drawn one at a time, the way someone
+   standing in the room faces one wall and then turns to the next.
+
+   Every wall carries the same boards at the same heights (roomBoards.js
+   roomPlanFor, which the 3D builders draw from too), and each row is on the
+   wall and the board the room plan gives it. A rod row hangs where its
+   board would be, and the boards under it down to the next row are left
+   out, since the clothes hang through them. The floor's rows are laid
+   under the back wall's shelving.
+
+   The rows of the other walls are slots too, flagged `off`: the wall view
+   sizes things by where the plan put them, wherever that is, and keeps
+   what is on another wall without drawing it. `walls` lists the walls in
+   the order one turns to them, each with its rows, and `wall` is the one
+   drawn. Seen from inside, the back wall's corners are the side runs seen
+   end on; a side wall's back corner is the back run's shelving, and its
+   other end is the way in. */
+// Named as the plan's wall tabs and the viewer's zone list name them.
+const WALL_NAME={ left:'Left wall', back:'Back wall', right:'Right wall' };
+function room(geo){
+  const { type, W, H, D, T, shelfYs, gapAbove, rowsByShelf, map, layout }=geo;
+  const plan=roomPlanFor({ map, layout:{ ...(layout||{}), type }, N:shelfYs.length, boardYs:shelfYs, rowsByShelf });
+  if(!plan) return null;
+  const sd=roomShelfDepth(type, { width:W, depth:D });
+  const lSide=layout&&layout.lSide==='left'?'left':'right';
+  const order=type==='l-run'?['back','side']:['left','back','right'];
+  const floorWall=order.includes('back')?'back':order[0];
+  const ids=order.filter(id=>plan.walls.some(w=>w.id===id&&w.rows.length)||(id===floorWall&&plan.floorRows.length));
+  const walls=(ids.length?ids:[floorWall]).map(id=>({ id,
+    label:id==='side'?WALL_NAME[lSide]:WALL_NAME[id],
+    rows:[...((plan.walls.find(w=>w.id===id)||{ rows:[] }).rows), ...(id===floorWall?plan.floorRows:[])] }));
+  const wall=walls.some(w=>w.id===geo.wall)?geo.wall:(walls.find(w=>w.id===floorWall)||walls[0]).id;
+  /* How wide a wall is face on, and where its run of shelving is on it:
+     x0..x1, with a corner block of the other run's shelving seen end on. */
+  function across(id){
+    const width=id==='back'?W:D;
+    const run=runLength(type, id, { width:W, depth:D });
+    const half=width/2;
+    const corners=[];
+    let x0, x1;
+    if(id==='back'){
+      if(type==='l-run'){
+        if(lSide==='left'){ corners.push([-half, -half+sd]); x0=-half+sd+T+1; x1=x0+run; }
+        else{ corners.push([half-sd, half]); x1=half-sd-T-1; x0=x1-run; }
+      }else{ corners.push([-half, -half+sd], [half-sd, half]); x0=-run/2; x1=run/2; }
+    }else{
+      /* Facing the left wall, the back wall is on the right; facing the
+         right wall (or the L's short run on the right), it is on the left. */
+      const backOnRight=id==='left'||(id==='side'&&lSide==='left');
+      if(backOnRight){ corners.push([half-sd, half]); x1=half-sd-T-1; x0=x1-run; }
+      else{ corners.push([-half, -half+sd]); x0=-half+sd+T+1; x1=x0+run; }
+    }
+    return { width, x0:Math.max(-half+T, x0), x1:Math.min(half-T, x1), corners };
+  }
+  const slots=[], boards=[], rods=[], shapes=[];
+  const roomTop=H;
+  let drawn=null;
+  walls.forEach(w=>{
+    const a=across(w.id), off=w.id!==wall;
+    const onBoards=w.rows.filter(i=>!plan.floorRows.includes(i)&&(rowsByShelf.get(i)||{}).surface!=='floor');
+    const floor=w.rows.filter(i=>!onBoards.includes(i));
+    /* Rows that share a board (a room too low for one board a row) share
+       its run, side by side. */
+    const byBoard=new Map();
+    onBoards.forEach(i=>{ const b=plan.boardOf.get(i)||0; if(!byBoard.has(b)) byBoard.set(b, []); byBoard.get(b).push(i); });
+    const used=[...byBoard.keys()].sort((p,q)=>p-q);
+    const skip=new Set();
+    byBoard.forEach((list, b)=>{
+      const rodRow=list.some(i=>(rowsByShelf.get(i)||{}).surface==='rod');
+      const lower=used.filter(o=>o>b).sort((p,q)=>p-q)[0];
+      const floorY=lower==null?T:shelfYs[lower];
+      const stop=lower==null?shelfYs.length:lower;
+      if(rodRow) for(let k=b; k<stop; k++) skip.add(k);
+      const each=(a.x1-a.x0-(list.length-1))/list.length;
+      list.forEach((i,k)=>{
+        const x=a.x0+k*(each+1)+each/2, rod=(rowsByShelf.get(i)||{}).surface==='rod';
+        if(rod){
+          /* The rod hangs just under the board over its own, which is left
+             out, so the clothes have the drop of two boards. */
+          const rodY=(b>0?shelfYs[b-1]:H-T)-5;
+          const hang=clamp(rodY-floorY-1, 6, 44);
+          slots.push({ index:i, kind:'rod', part:'rod', x, length:each, y:rodY-hang, gap:hang, rodY, depth:Math.min(sd,22), wall:w.id, ...(off?{ off:true }:{}) });
+          if(!off) rods.push({ x0:x-each/2, x1:x+each/2, y:rodY });
+        }else{
+          slots.push({ index:i, kind:'shelf', part:'shelf', x, length:each, y:shelfYs[b], gap:Math.min(gapAbove[b], 30), depth:sd, wall:w.id, ...(off?{ off:true }:{}) });
+        }
+      });
+    });
+    if(floor.length){
+      const lowest=Math.min(...shelfYs.filter((y,k)=>y>T+0.5&&!skip.has(k)), H-T);
+      const each=(a.x1-a.x0-(floor.length-1))/floor.length;
+      floor.forEach((i,k)=>{
+        slots.push({ index:i, kind:'shelf', part:'floor', x:a.x0+k*(each+1)+each/2, length:each, y:T, gap:clamp(lowest-T-1,6,30), depth:sd, wall:w.id, ...(off?{ off:true }:{}) });
+      });
+    }
+    if(off) return;
+    drawn=a;
+    shelfYs.forEach((y,k)=>{ if(!skip.has(k)&&y>T+0.5) boards.push({ x0:a.x0-0.5, x1:a.x1+0.5, y, depth:sd }); });
+    a.corners.forEach(([c0,c1])=>{
+      shapes.push({ cls:'wv-corner', x0:c0, x1:c1, y0:0, y1:roomTop });
+      // Its boards, end on.
+      shelfYs.forEach(y=>{ if(y>T+0.5) shapes.push({ cls:'wv-corner-board', x0:c0, x1:c1, y0:y-T, y1:y }); });
+    });
+  });
+  const width=drawn?drawn.width:W;
+  return { look:'room', room:true, walls:walls.map(w=>({ id:w.id, label:w.label, rows:w.rows })), wall, width,
+    slots, fronts:[], boards, rods, shapes, top:H, body:{ x0:-width/2, x1:width/2, y0:0, y1:H },
+    open:[{ x0:-width/2, x1:width/2, y0:0, y1:H, depth:sd+T }] };
+}
+
 /* The layouts drawn from parts. Plain shelves, a cabinet and a garage rack
    are boards on one wall and a fridge has its own plan
    (js/three/fridgePlan.js); the wall view draws those itself. */
 export const PART_LAYOUTS=Object.keys(PLANS);
 
 export function wallParts(type, geo){
+  if(isRoomLayout(type)) return room({ ...geo, type });
   const plan=PLANS[type];
   return plan?plan({ ...geo, type }):null;
 }

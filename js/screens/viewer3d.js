@@ -225,6 +225,17 @@ function dragOptions(kids){
     onSurfaceTap(surface){
       if(!surface||!openShelfBar(surface)) closeShelfBar();
     },
+    /* A walk-in or an L, one wall at a time: a tab faces another wall. */
+    onWall(id){
+      wallFace=id;
+      wallTop=null;
+      rebuildScene();
+      const w=view&&view.walls&&view.walls.find(q=>q.id===id);
+      if(w) announce3d(`Facing the ${w.label.toLowerCase()}.`);
+    },
+    onWallRefused(item, w){
+      toast(`Nothing on the ${w?w.label.toLowerCase():'other wall'} takes “${item.userData.name}”, so it stays here.`);
+    },
   };
 }
 
@@ -232,6 +243,8 @@ function dragOptions(kids){
    view): which one, kept past a rebuild. There, up and down on the move bar
    are toward the back and the front of that shelf, not another shelf. */
 let wallTop=null;
+/* The wall of a walk-in or an L the wall view faces, kept past a rebuild. */
+let wallFace='';
 /* What the wall view's levels are called: a shelf, or a drawer where the
    unit is drawers (js/wallParts.js). A bed's drawers lie side by side, so
    the arrows that change level go to the one before and the next. */
@@ -266,6 +279,8 @@ function showMoveBar(item, where){
   if(!show) return;
   const remove=bar.querySelector('[data-move="remove"]');
   if(remove) remove.classList.toggle('hide', !item.userData.own);
+  const toWall=bar.querySelector('[data-move="wall"]');
+  if(toWall) toWall.classList.toggle('hide', !(mode==='wall'&&view&&view.walls&&view.walls.length>1));
   const editable=shelfEditAllowed(currentLayout());
   name.innerHTML=`${escapeHtml(item.userData.name||'Item')}`+(editable
     ?`<button type="button" class="v3d-move-shelf" aria-label="Edit ${escapeHtml(where||'this level')}">${escapeHtml(where||'')}</button>`
@@ -428,6 +443,11 @@ function initMoveBar(){
     if(!btn||!detach) return;
     const move=btn.dataset.move;
     if(move==='done'){ detach.clearSelection&&detach.clearSelection(); return; }
+    if(move==='wall'){
+      const item=detach.selected&&detach.selected();
+      if(item&&detach.toWall&&detach.toWall()) markDirty();
+      return;
+    }
     if(move==='remove'){
       const item=detach.selected&&detach.selected();
       if(item&&item.userData.own&&view&&view.own&&view.own.remove(item.userData.id)){ markDirty(); announce3d(`${item.userData.name} removed.`); }
@@ -667,8 +687,9 @@ function buildView({ geometry, map, resolved, placements }){
   const kids=state.household.kids.present==='yes';
   if(wall){
     if(canvas) delete canvas.dataset.layout;
-    view=buildWallView({ geometry, map, placements, containers:binsCarried(), extras:ownCarried(), host:wallHost, layout:resolved, organizerPlan:organizerPlan(), readOnly:!!state.shareView, flashNeedKey });
+    view=buildWallView({ geometry, map, placements, containers:binsCarried(), extras:ownCarried(), host:wallHost, layout:resolved, organizerPlan:organizerPlan(), readOnly:!!state.shareView, flashNeedKey, wall:wallFace });
     flashNeedKey='';
+    wallFace=view.wall||'';
     wallHost.dataset.layout=resolved.type;
     detach=attachWallDrag(view, dragOptions(kids));
     if(wallTop&&!(view.top&&view.top.open(wallTop))) wallTop=null;
@@ -813,7 +834,7 @@ function rebuildScene(){
 let openTicket=0;
 export async function openViewer3d(opts={}){
   const asked=opts&&typeof opts==='object'?opts:{};
-  if(!asked.resume){ wallSpots=new Map(); wallUnits=[]; wallBins=null; wallOwn=null; wallTop=null; }
+  if(!asked.resume){ wallSpots=new Map(); wallUnits=[]; wallBins=null; wallOwn=null; wallTop=null; wallFace=''; }
   go('viewer3d');
   /* A share-link visitor can look but not write. The report already hides its
      owner-only controls this way; the viewer had no equivalent, so Save
