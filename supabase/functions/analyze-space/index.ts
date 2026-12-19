@@ -127,7 +127,7 @@ Using the user's answers (the <user_context> block at the end describes them; th
 - In a fridge, when the context says how many door bins the doors hold, give each bin its own row while the row limit allows, and merge two neighbouring bins of the same door into one row only when it does not. Name the door in each row's level ("Left door: top bin") and put each door's rows in a layout section of its own.
 - In a fridge, eggs stay in their carton on a main shelf, never in a crisper drawer, a door bin or the freezer.
 - Items are what is stored. A bin, tray, basket or other organizer is never an item; say in the zone or a step what it holds.
-- Place each thing once. In a fridge that holds even when there are several of it: keep them together on one row. The same item on two rows, under one name or two ("Mateo's salsa" on one door bin, "Salsa jar" on the other) reads as two jars the owner does not have.
+- Place each thing once. In a fridge that holds even when there are several of it: keep them together on one row. The same item on two rows, under one name or two ("Mateo's salsa" on one door bin, "Salsa jar" on the other) reads as two jars the owner does not have. In a room with several walls, a thing stays on one wall: a group too big for one shelf may run onto the next shelf of that wall, never onto another wall.
 - Name items as the photo read or the person's answers name them ("Strawberry jam", "Peanut butter"). Never invent a group label for things nobody named, like "Bread spreads" or "Misc condiments".
 - Map rows, steps and safety notes must agree: a row never lists an item a step moves off that row, and a row described as only for sturdy or kid-safe items never lists glass jars.
 

@@ -154,6 +154,22 @@ test('a shelf riser holds one thing on top and one underneath, and the spot unde
   // Through the 3D preview and back, it is still under the riser.
   await page.locator('#v3d-mode-btn').click();
   await page.locator('#v3d-canvas[data-layout]').waitFor({ state: 'attached', timeout: 30_000 });
+  /* The 3D preview draws it there too: inside the riser's width, its top
+     under the riser's top, not beside it on the shelf (12-17's limit). */
+  await expect.poll(() => page.evaluate(() => window.__v3dView.kind !== 'wall')).toBe(true);
+  expect(await placementOf(page, '1-2-')).toMatchObject({ shelfIndex: 1, spot: 'under:1-1-breakfast' });
+  const inside = await page.evaluate(() => {
+    const items = window.__v3dView.items;
+    const coffee = items.find((m) => m.userData.itemId.startsWith('1-2-'));
+    const host = items.find((m) => m.userData.itemId.startsWith('1-1-'));
+    const org = host.userData.organizer;
+    return {
+      x: Math.abs(coffee.position.x - org.position.x) < org.scale.x / 2,
+      under: coffee.position.y + coffee.scale.y / 2 < org.position.y + org.scale.y / 2,
+      lifted: host.position.y - host.scale.y / 2 > coffee.position.y + coffee.scale.y / 2 - 0.01,
+    };
+  });
+  expect(inside).toEqual({ x: true, under: true, lifted: true });
   await page.locator('#v3d-mode-btn').click();
   await page.locator('#v3d-wall[data-layout]').waitFor({ state: 'attached' });
   expect(await placementOf(page, '1-2-')).toMatchObject({ spot: 'under:1-1-breakfast' });

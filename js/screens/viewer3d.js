@@ -751,7 +751,10 @@ function placementsWithSpots(){
   return list.map(p=>{
     const w=wallSpots.get(p.itemId)||saved.get(p.itemId);
     if(!w||w.shelfIndex!==p.shelfIndex) return p;
-    return { ...p, ...(w.spot?{ spot:w.spot }:{}), ...(w.lane?{ lane:w.lane }:{}) };
+    /* The 3D view draws a thing under a riser itself and says so (p.spot);
+       one it no longer reports there was moved out by hand. */
+    const spot=w.spot&&!(String(w.spot).startsWith('under:')&&!p.spot)?w.spot:null;
+    return { ...p, ...(spot?{ spot }:{}), ...(w.lane?{ lane:w.lane }:{}) };
   }).concat(units);
 }
 
