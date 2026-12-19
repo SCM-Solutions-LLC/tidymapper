@@ -85,3 +85,85 @@ test('a thing from the plan has no Remove on its move bar', async ({ page }) => 
   await expect(page.locator('#v3d-move')).toBeVisible();
   await expect(page.locator('#v3d-move [data-move="remove"]')).toBeHidden();
 });
+
+/* Saawan, 12-18: rough sizes by type. Every added thing was drawn as the same
+   medium box: a can as wide as a drill, a drill as wide as a tote. */
+async function addNamed(page, name) {
+  await page.locator('#v3d-own-btn').click();
+  await page.locator('#v3d-own-name').fill(name);
+  await page.locator('#v3d-own-form button[type="submit"]').click();
+  await tapShelf(page);
+  return page.evaluate((n) => { const i = window.__v3dView.items.filter((q) => q.own && q.name === n).pop(); return { id: i.id, w: i.nat, h: i.hIn }; }, name);
+}
+
+test('added things are drawn at about the size of what they are, and a tap makes one smaller or bigger', async ({ page }) => {
+  await openFridge(page);
+  const yogurt = await addNamed(page, 'Yogurt');
+  const milk = await addNamed(page, 'Milk');
+  const eggs = await addNamed(page, 'Eggs');
+  expect(yogurt.w).toBeLessThan(milk.w);
+  expect(milk.w).toBeLessThan(eggs.w);
+  expect(yogurt.h).toBeLessThan(milk.h);
+  // On the drawing too, not just in the numbers.
+  const drawnW = (id) => page.locator(`.wv-item[data-item-id="${id}"]`).evaluate((el) => el.getBoundingClientRect().width);
+  expect(await drawnW(yogurt.id)).toBeLessThan(await drawnW(eggs.id));
+
+  // The size button is on an added thing's bar, and steps medium, large, small.
+  await page.locator(`.wv-item[data-item-id="${milk.id}"]`).click();
+  const size = page.locator('#v3d-move [data-move="size"]');
+  await expect(size).toHaveText('Size M');
+  const before = await drawnW(milk.id);
+  await size.click();
+  await expect(size).toHaveText('Size L');
+  expect(await drawnW(milk.id)).toBeGreaterThan(before);
+  await size.click();
+  await expect(size).toHaveText('Size S');
+  expect(await drawnW(milk.id)).toBeLessThan(before);
+  await page.locator('#v3d-save').click();
+  await expect(page.locator('#toast')).toContainText('Arrangement saved');
+  const saved = await page.evaluate(async () => (await import('/js/state.js')).state.arrangement.extras);
+  expect(saved.find((e) => e.id === milk.id).size).toBe('s');
+
+  // A thing from the plan has no size button: its size is the plan's.
+  await page.evaluate(() => { const v = window.__v3dView; v._select(v.items.find((i) => !i.own && !i.container)); });
+  await expect(size).toBeHidden();
+});
+
+test('a thing bigger than a bin stays out of it, and one made too big comes out', async ({ page }) => {
+  await openFridge(page);
+  const big = await addNamed(page, 'Party platter tote');
+  const small = await addNamed(page, 'Jam');
+  const r = await page.evaluate(({ big, small }) => {
+    const v = window.__v3dView; const b = v.bin.add(v.surfaces.find((s) => s.key === '0'));
+    return { big: v.bin.put(big, b.id), small: v.bin.put(small, b.id), bin: b.id };
+  }, { big: big.id, small: small.id });
+  expect(r).toMatchObject({ big: false, small: true });
+  // Jam made large still fits.
+  const skOf = (id) => page.evaluate((q) => window.__v3dView.items.find((i) => i.id === q).sk, id);
+  await page.evaluate((id) => window.__v3dView.own.resize(id, 'l'), small.id);
+  expect(await skOf(small.id)).toBe(`in:${r.bin}`);
+  // A bag of chips fits at medium; made large it is wider than the bin and comes out onto its shelf.
+  const chips = await addNamed(page, 'Chips');
+  expect(await page.evaluate(({ id, bin }) => window.__v3dView.bin.put(id, bin), { id: chips.id, bin: r.bin })).toBe(true);
+  await page.evaluate((id) => window.__v3dView.own.resize(id, 'l'), chips.id);
+  expect(await skOf(chips.id)).toBe('0');
+  // Shrunk to small, the tote is still far wider than a bin.
+  await page.evaluate((id) => window.__v3dView.own.resize(id, 's'), big.id);
+  expect(await page.evaluate(({ id, bin }) => window.__v3dView.bin.put(id, bin), { id: big.id, bin: r.bin })).toBe(false);
+});
+
+test('on a phone, an added thing\'s bar fits: Remove and Size on one row, the arrows and close on the next', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openFridge(page);
+  const milk = await addNamed(page, 'Milk');
+  await page.evaluate((id) => { const v = window.__v3dView; v._select(v.items.find((i) => i.id === id)); }, milk.id);
+  const bar = await page.locator('#v3d-move').boundingBox();
+  for (const sel of ['[data-move="remove"]', '[data-move="size"]', '[data-move="right"]', '[data-move="done"]']) {
+    const b = await page.locator(`#v3d-move ${sel}`).boundingBox();
+    expect(b.x, sel).toBeGreaterThanOrEqual(bar.x);
+    expect(b.x + b.width, sel).toBeLessThanOrEqual(bar.x + bar.width + 0.5);
+  }
+  const size = await page.locator('#v3d-move [data-move="size"]').boundingBox();
+  const right = await page.locator('#v3d-move [data-move="right"]').boundingBox();
+  expect(right.y).toBeGreaterThan(size.y + size.height - 1);
+});

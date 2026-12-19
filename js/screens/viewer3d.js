@@ -25,7 +25,7 @@ import {
 } from '../three/roomBoards.js';
 import { buildWallView, attachWallDrag, wallViewFits } from '../wallView.js';
 import { PART_LAYOUTS } from '../wallParts.js';
-import { libraryFor, cleanItemName } from '../itemLibrary.js';
+import { libraryFor, cleanItemName, SIZE_ORDER, SIZE_WORD } from '../itemLibrary.js';
 
 /* 3D screen wrapper. three.js (~680KB) loads only when this opens. */
 
@@ -217,7 +217,7 @@ function dragOptions(kids){
       showMoveBar(item, where);
       showBinPanel(item&&item.userData&&item.userData.container?item.userData.id:null);
     },
-    onBinFull(bin){ toast(`“${bin.name}” is full. Take something out, or add another bin.`); },
+    onBinFull(bin, big){ toast(big?'That is too big for a bin. It stays on the shelf.':`“${bin.name}” is full. Take something out, or add another bin.`); },
     onTop(surface){
       wallTop=surface?surface.key:null;
       closeShelfBar();
@@ -280,12 +280,27 @@ function showMoveBar(item, where){
   if(!show) return;
   const remove=bar.querySelector('[data-move="remove"]');
   if(remove) remove.classList.toggle('hide', !item.userData.own);
+  sizeButton(item);
   const toWall=bar.querySelector('[data-move="wall"]');
   if(toWall) toWall.classList.toggle('hide', !(mode==='wall'&&view&&view.walls&&view.walls.length>1));
   const editable=shelfEditAllowed(currentLayout());
   name.innerHTML=`${escapeHtml(item.userData.name||'Item')}`+(editable
     ?`<button type="button" class="v3d-move-shelf" aria-label="Edit ${escapeHtml(where||'this level')}">${escapeHtml(where||'')}</button>`
     :`<span>${escapeHtml(where||'')}</span>`);
+}
+
+/* A thing someone added is drawn at about the size its name says
+   (itemLibrary.js roughSize); this button says theirs is smaller or bigger,
+   a tap at a time: small, medium, large, and round again. */
+function sizeButton(item){
+  const btn=document.getElementById('v3d-move')?.querySelector('[data-move="size"]');
+  if(!btn) return;
+  const own=!!(item&&item.userData.own&&view&&view.own&&view.own.resize);
+  btn.classList.toggle('hide', !own);
+  if(!own) return;
+  const size=item.userData.size||'m';
+  btn.textContent=`Size ${size.toUpperCase()}`;
+  btn.setAttribute('aria-label', `Size: ${SIZE_WORD[size].toLowerCase()}. Change its size`);
 }
 
 /* ---------- bins ----------
@@ -447,6 +462,13 @@ function initMoveBar(){
     if(move==='wall'){
       const item=detach.selected&&detach.selected();
       if(item&&detach.toWall&&detach.toWall()) markDirty();
+      return;
+    }
+    if(move==='size'){
+      const item=detach.selected&&detach.selected();
+      if(!item||!item.userData.own||!view||!view.own||!view.own.resize) return;
+      const next=SIZE_ORDER[(SIZE_ORDER.indexOf(item.userData.size||'m')+1)%SIZE_ORDER.length];
+      if(view.own.resize(item.userData.id, next)){ markDirty(); sizeButton(item); announce3d(`${item.userData.name}: ${SIZE_WORD[next].toLowerCase()}.`); }
       return;
     }
     if(move==='remove'){
