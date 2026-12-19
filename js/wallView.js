@@ -26,14 +26,14 @@ import { organizerSpecFor, needKeyFor, isVisualNeed, targetScore, visualTypeFor,
   surfaceAcceptsOrganizer, isMountedOrganizer } from './three/organizerKinds.js';
 import { naturalItemWidth, naturalOrganizerWidth } from './three/capacity.js';
 import { evenShelfFracs } from './three/viewerOptions.js';
-import { boardYsFromFracs, gapsAboveFor, doorRowsOf, shelfRowsOf, hangsDoorRows } from './three/roomBoards.js';
+import { boardYsFromFracs, gapsAboveFor, doorRowsOf, shelfRowsOf, hangsDoorRows, ROOM_TYPES } from './three/roomBoards.js';
 import { openDoor, binOf } from './three/doorBins.js';
 import { fridgePlan } from './three/fridgePlan.js';
 import { wallParts, PART_LAYOUTS } from './wallParts.js';
 
-/* The layouts this view draws: one stack of levels on one wall. A walk-in
-   or an L is several walls and still opens in 3D. */
-export const WALL_VIEW_LAYOUTS=['shelves','cabinet','garage-rack',...PART_LAYOUTS];
+/* The layouts this view draws: one stack of levels on one wall, or a
+   walk-in or an L one wall at a time (js/wallParts.js room). */
+export const WALL_VIEW_LAYOUTS=['shelves','cabinet','garage-rack',...PART_LAYOUTS,...ROOM_TYPES];
 export function wallViewFits(space, layoutType){
   if(space==='fridge') return layoutType==='fridge';
   return WALL_VIEW_LAYOUTS.includes(layoutType);
@@ -350,7 +350,7 @@ const KIND_WORD={ produce:'Produce', bottle:'Bottles', can:'Cans', dish:'Dishes'
 
 /* ---------- the view ---------- */
 
-export function buildWallView({ geometry, map, placements=[], containers:savedBins=[], extras:savedOwn=[], host, layout, organizerPlan={}, readOnly=false, flashNeedKey='' }){
+export function buildWallView({ geometry, map, placements=[], containers:savedBins=[], extras:savedOwn=[], host, layout, organizerPlan={}, readOnly=false, flashNeedKey='', wall:faceWall='' }){
   const W=Math.max(8, Number(geometry.width)||30);
   const H=Math.max(10, Number(geometry.height)||60);
   const D=Math.max(4, Number(geometry.depth)||14);
@@ -376,7 +376,11 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
      puts them. A row on the door is not one of them (a reach-in closet's
      rack, below). */
   const parts=fridge?null:wallParts(layout&&layout.type, { setup:layout&&layout.setup, W, H, D, T, shelfYs, gapAbove, rowsByShelf,
-    NSH:shelfRows&&shelfRows.length?Math.min(NSH,shelfRows.length):NSH, rowOf:boardRow });
+    NSH:shelfRows&&shelfRows.length?Math.min(NSH,shelfRows.length):NSH, rowOf:boardRow, map, layout, wall:faceWall });
+  /* A walk-in or an L is drawn one wall at a time: the wall faced, as wide
+     as it is face on. What is on the other walls is kept, not drawn. */
+  const roomWalls=parts&&parts.room?parts.walls:null;
+  const Wv=parts&&parts.width||W;
   const x0=-W/2+T+1, x1=W/2-T-1;
   const surfaces=[];
   if(!fridge&&!parts) shelfYs.forEach((y,j)=>{
@@ -386,7 +390,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
   if(parts) parts.slots.forEach(slot=>{
     surfaces.push({ index:slot.index, key:String(slot.index), kind:slot.kind, part:slot.part, row:rowsByShelf.get(slot.index)||null,
       y:slot.y, gap:slot.gap, x0:slot.x-slot.length/2, x1:slot.x+slot.length/2, length:slot.length, board:false, depth:slot.depth,
-      ...(slot.kind==='rod'?{ rodY:slot.rodY }:{}) });
+      ...(slot.kind==='rod'?{ rodY:slot.rodY }:{}), ...(slot.wall?{ wall:slot.wall }:{}), ...(slot.off?{ off:true }:{}) });
   });
   const doorGap=2.2;
   const doorW=layout&&layout.type==='cabinet'?W/2:Math.min(W-2*T,24);
@@ -454,8 +458,12 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     sf.depth=sf.kind==='door'?Math.min(5,D*0.4):Math.max(3,sf.depth||D-T);
     sf.lanes=sf.kind==='door'||sf.kind==='rod'?1:clamp(Math.floor(sf.depth/LANE_D),1,3);
   });
-  const surfaceOf=i=>surfaces.find(s=>s.index===i&&s.rack==null)||null;
-  const surfaceByKey=k=>surfaces.find(s=>s.key===k)||null;
+  /* Every place the plan has, and the ones drawn: a room's other walls are
+     places too, so things keep their size and their spot there. */
+  const allSurfaces=surfaces.slice();
+  for(let k=surfaces.length-1;k>=0;k--) if(surfaces[k].off) surfaces.splice(k,1);
+  const surfaceOf=i=>allSurfaces.find(s=>s.index===i&&s.rack==null)||null;
+  const surfaceByKey=k=>allSurfaces.find(s=>s.key===k)||null;
 
   /* ---------- the items, as data ---------- */
   const laneIn=at=>at&&Number.isInteger(at.lane)&&at.lane>0?at.lane:0;
@@ -519,7 +527,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     :i.count*(i.nat+PACK_GAP)-PACK_GAP;
   /* Fewer of a thing rather than a shelf drawn over full: the count gives
      way to the shelf the plan chose, once, before anything is moved. */
-  surfaces.forEach(sf=>{
+  allSurfaces.forEach(sf=>{
     if(sf.rack!=null) return;
     const here=items.filter(i=>i.row.shelfIndex===sf.index);
     const used=()=>here.reduce((a,i)=>a+groupW(i)+PACK_GAP,-PACK_GAP);
@@ -596,6 +604,17 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
   (Array.isArray(savedBins)?savedBins:[]).forEach(c=>{ if(c&&c.id&&!bins.some(b=>b.id===String(c.id))) binItem(c); });
   const boxOf=key=>typeof key==='string'&&key.startsWith('in:')?bins.find(b=>b.id===key.slice(3))||null:null;
   const insideOf=b=>items.filter(i=>i.sk===`in:${b.id}`).sort((a,c)=>a.slot-c.slot);
+  /* The place a thing is on in the end: a bin's shelf for what is in it,
+     the riser's shelf for what is under one. */
+  function baseOf(item, depth=0){
+    const sk=item.sk||String(item.shelfIndex);
+    const b=boxOf(sk);
+    if(b&&depth<3) return baseOf(b, depth+1);
+    if(sk.startsWith('u:')){ const u=underOf(sk); return u&&depth<3?baseOf(u.host, depth+1):null; }
+    return surfaceByKey(sk)||surfaceOf(item.shelfIndex);
+  }
+  // On a wall of a room other than the one faced.
+  const offOf=item=>{ const sf=baseOf(item); return !!(sf&&sf.off); };
   const goesInBin=item=>!item.container&&!item.organizer&&!item.riserKind;
   const holds=(b,item)=>goesInBin(item)&&insideOf(b).filter(i=>i!==item).reduce((a,i)=>a+i.nat,0)+item.nat<=b.wFix*BIN_FILL+0.01;
   /* A name for a bin from what is in it, offered until its owner types one. */
@@ -653,6 +672,17 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
   const layer=document.createElement('div');
   layer.className='wv-items';
   stage.appendChild(layer);
+  /* A room's walls, one tab each: a tap faces that wall, and a thing
+     dropped on a tab goes to that wall. */
+  const tabsEl=roomWalls&&roomWalls.length>1?document.createElement('div'):null;
+  if(tabsEl){
+    tabsEl.className='wv-walls';
+    tabsEl.setAttribute('role','group');
+    tabsEl.setAttribute('aria-label','Walls');
+    tabsEl.innerHTML=roomWalls.map(w=>`<button type="button" class="wv-wall-tab${w.id===parts.wall?' wv-wall-on':''}" data-wall="${w.id}"${w.id===parts.wall?' aria-current="true"':''}><span class="wv-wall-name"></span><span class="wv-wall-n"></span></button>`).join('');
+    roomWalls.forEach(w=>{ tabsEl.querySelector(`[data-wall="${w.id}"] .wv-wall-name`).textContent=w.label; });
+    host.appendChild(tabsEl);
+  }
   host.appendChild(stage);
 
   /* On a narrow screen a fridge door with nothing planned on it is left
@@ -662,8 +692,8 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
   let minX=0, maxX=0;
   function extents(avail){
     shown=avail<600?panels.filter(q=>q.d.rows.length):panels;
-    minX=Math.min(-W/2,...shown.map(q=>q.px0))-1.5;
-    maxX=Math.max(doorRows.length?doorX1:W/2,...shown.map(q=>q.px1))+1.5;
+    minX=Math.min(-Wv/2,...shown.map(q=>q.px0))-1.5;
+    maxX=Math.max(doorRows.length?doorX1:Wv/2,...shown.map(q=>q.px1))+1.5;
   }
   extents(Math.max(240, host.clientWidth||600));
   const minY=-4, maxY=(parts?parts.top:H)+1.5;
@@ -1132,6 +1162,8 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
      top, and it goes where the riser goes. */
   function layoutUnder(u, ghost=null){
     const host=u.host, c=host.cell;
+    // On another wall of a room: kept as it is, not drawn.
+    if(roomWalls&&offOf(host)){ u.active=false; return; }
     u.active=!!(c&&c.sf.kind==='shelf'&&host!==dragging&&host.organizer);
     const occ=items.find(i=>i.sk===u.key&&i!==dragging);
     if(!u.active){
@@ -1153,8 +1185,65 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     surfaces.forEach(sf=>layoutSurface(sf, ghost));
     unders.forEach(u=>layoutUnder(u, ghost));
     bins.forEach(layoutInside);
+    if(roomWalls){
+      items.forEach(i=>{ if(i.el) i.el.hidden=offOf(i); });
+      paintTabs();
+    }
     if(top&&!ghost) topLayout();
   }
+
+  /* How many things each wall holds, on its tab. A thing in a bin or under
+     a riser counts with what holds it. */
+  function wallOfItem(i){ const sf=baseOf(i); return sf?sf.wall||'':''; }
+  function paintTabs(){
+    if(!tabsEl) return;
+    roomWalls.forEach(w=>{
+      const n=items.filter(i=>!boxOf(i.sk)&&wallOfItem(i)===w.id).length;
+      const el=tabsEl.querySelector(`[data-wall="${w.id}"]`);
+      if(!el) return;
+      el.querySelector('.wv-wall-n').textContent=String(n);
+      el.setAttribute('aria-label', `${w.label}, ${n} thing${n===1?'':'s'}${w.id===parts.wall?', showing':''}`);
+    });
+  }
+  /* Where a thing sent to another wall goes: a place there that takes it,
+     the same kind of place as the one it is on when there is one, with the
+     most room left. */
+  function wallSpot(item, id){
+    const from=baseOf(item);
+    const room=sf=>sf.length-items.filter(i=>i!==item&&i.sk===sf.key).reduce((a,i)=>a+i.wFix+PACK_GAP,0);
+    let best=null, score=-Infinity;
+    allSurfaces.forEach(sf=>{
+      if(sf.wall!==id||sf.rack!=null||!allowed(item, sf)) return;
+      const v=(from&&sf.kind===from.kind?1000:0)+(from&&sf.part===from.part?100:0)+room(sf);
+      if(v>score){ score=v; best=sf; }
+    });
+    return best;
+  }
+  function toWall(item, id){
+    const w=roomWalls&&roomWalls.find(q=>q.id===id);
+    if(!item||!w) return null;
+    const sf=wallSpot(item, id);
+    if(!sf) return null;
+    if(selected===item) select(null,false);
+    commit(item, sf.key, items.filter(i=>i!==item&&i.sk===sf.key).length, 0);
+    paint();
+    if(handlers.onDrop) handlers.onDrop(item, sf);
+    if(handlers.announce) handlers.announce(`${item.name} moved to the ${w.label.toLowerCase()}, ${(sf.row&&(sf.row.lv||sf.row.level))||'a shelf'}.`);
+    return sf;
+  }
+  function tabAt(clientX, clientY){
+    if(!tabsEl) return null;
+    for(const el of tabsEl.querySelectorAll('[data-wall]')){
+      const q=el.getBoundingClientRect();
+      if(clientX>=q.left-4&&clientX<=q.right+4&&clientY>=q.top-6&&clientY<=q.bottom+6) return el.dataset.wall===parts.wall?null:el;
+    }
+    return null;
+  }
+  if(tabsEl) tabsEl.addEventListener('click',e=>{
+    const t=e.target.closest('[data-wall]');
+    if(!t||t.dataset.wall===parts.wall) return;
+    if(handlers.onWall) handlers.onWall(t.dataset.wall);
+  });
 
   /* Each item's top and the side that faces the eye, so it reads as a solid
      thing on the shelf rather than a cut-out. Cans and bottles are round and
@@ -1233,6 +1322,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     // Into a bin, over where it stood when the drag began, while it has room.
     fullBin=null;
     if(goesInBin(item)) for(const b of bins){
+      if(b.el.hidden) continue;
       const q=b.box0||b.el.getBoundingClientRect();
       if(clientX<q.left||clientX>q.right||clientY<q.top-8||clientY>q.bottom) continue;
       const base=surfaceByKey(b.sk);
@@ -1330,8 +1420,18 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     lastX=e.clientX;
     if(!reduce) item.el.style.transform=`translateZ(0) scale(1.08) rotate(${(tilt*0.5).toFixed(1)}deg) perspective(400px) rotateY(${(-tilt).toFixed(1)}deg)`;
     lookAt(e.clientX, e.clientY);
+    const tab=tabAt(e.clientX, e.clientY);
+    if(tabsEl) tabsEl.querySelectorAll('[data-wall]').forEach(el=>el.classList.toggle('wv-wall-drop', el===tab));
+    if(tab){
+      if(!target||target.tab!==tab.dataset.wall){
+        target={ tab:tab.dataset.wall, key:'', slot:0 };
+        highlight=null; paint();
+        relayout({ key:press.from.key, slot:press.from.slot, lane:press.from.lane, w:item.wFix, span:1 });
+      }
+      return;
+    }
     const next=surfaceAt(e.clientX, e.clientY, item);
-    if(next&&(!target||next.key!==target.key||next.slot!==target.slot||next.lane!==target.lane)){
+    if(next&&(!target||target.tab||next.key!==target.key||next.slot!==target.slot||next.lane!==target.lane)){
       target=next;
       highlight=next.key;
       paint();
@@ -1346,6 +1446,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     if(!press||e.pointerId!==press.id) return;
     const item=press.item;
     const was=dragging;
+    const press0=press.from||null;
     press=null;
     if(!was){ select(selected===item?null:item); return; }
     dragging=null;
@@ -1355,6 +1456,16 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     highlight=null;
     bins.forEach(b=>{ b.box0=null; b.el.classList.remove('wv-into'); });
     const to=target; target=null;
+    if(tabsEl) tabsEl.querySelectorAll('.wv-wall-drop').forEach(el=>el.classList.remove('wv-wall-drop'));
+    if(to&&to.tab){
+      lookHome();
+      if(!toWall(item, to.tab)){
+        if(press0) commit(item, press0.key, press0.slot, press0.lane); else relayout();
+        paint();
+        if(handlers.onWallRefused) handlers.onWallRefused(item, roomWalls.find(w=>w.id===to.tab));
+      }
+      return;
+    }
     if(to) commit(item, to.key, to.slot, to.lane|0); else relayout();
     paint();
     lookHome();
@@ -1753,6 +1864,9 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
 
   const view={
     kind:'wall', host, items, organizers, surfaces, shelves:surfaces,
+    /* A room's walls ({ id, label }) and the one faced; null for a unit. */
+    walls:roomWalls?roomWalls.map(w=>({ id:w.id, label:w.label })):null,
+    wall:roomWalls?parts.wall:null,
     unplacedOrganizerQty:unplaced, mountedElsewhere,
     placements(){
       return items.filter(i=>!i.container).map(i=>{
@@ -1875,6 +1989,19 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
       picking=fn||null; host.classList.toggle('wv-picking',!!picking);
     },
     _moveSelected:moveSelected,
+    /* The chosen thing to another wall of a room: the one named, or the
+       next one round. */
+    _toWall(id){
+      if(!roomWalls||!selected) return null;
+      const item=selected, k=roomWalls.findIndex(w=>w.id===wallOfItem(item));
+      /* The next wall round that has a place for it: a sweater skips a
+         wall of rods. */
+      const round=roomWalls.map((_,d)=>roomWalls[(k+1+d)%roomWalls.length]).filter(w=>w.id!==wallOfItem(item));
+      const next=id||(round.find(w=>wallSpot(item, w.id))||round[0]).id;
+      const sf=toWall(item, next);
+      if(!sf&&handlers.onWallRefused) handlers.onWallRefused(item, roomWalls.find(w=>w.id===next));
+      return sf?next:null;
+    },
     _select:select,
     _selected:()=>selected,
     dispose(){
@@ -1901,7 +2028,8 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
    onDrop, onSelect, onSurfaceTap, announce), and the same handle back. */
 export function attachWallDrag(view, opts={}){
   view._attach(opts);
-  const detach=()=>{ view._attach({ onDrop:null, canDrop:null, onSelect:null, onSurfaceTap:null, announce:null, onBinFull:null, onTop:null }); };
+  const detach=()=>{ view._attach({ onDrop:null, canDrop:null, onSelect:null, onSurfaceTap:null, announce:null, onBinFull:null, onTop:null, onWall:null, onWallRefused:null }); };
+  detach.toWall=(id)=>view._toWall(id);
   detach.moveSelected=(dShelf,dSlot)=>view._moveSelected(dShelf,dSlot);
   detach.clearSelection=()=>view._select(null,false);
   detach.selected=()=>view._selected();

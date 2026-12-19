@@ -46,7 +46,7 @@ test('the wall view draws a fridge, and one wall of shelves in any space', () =>
   for (const type of ['closet-rod', 'closet-system', 'under-sink', 'counter', 'overhead-rack', 'workbench']) {
     assert.equal(wallViewFits('closet', type), true, type);
   }
-  // A room with several walls still opens in 3D.
-  for (const type of ['walkin-u', 'l-run']) assert.equal(wallViewFits('pantry', type), false, type);
+  // A room with several walls opens one wall at a time.
+  for (const type of ['walkin-u', 'l-run']) assert.equal(wallViewFits('pantry', type), true, type);
   assert.equal(wallViewFits('pantry', 'fridge'), false);
 });

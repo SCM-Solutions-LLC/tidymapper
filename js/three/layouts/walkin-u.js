@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {addBox,addShelfLabel,accentFor,makeHitbox,addRod} from './helpers.js';
-import { roomPlanFor, roomShelfDepth, runLength, roomFloorRun } from '../roomBoards.js';
+import { roomPlanFor, roomRodsFor, roomShelfDepth, runLength, roomFloorRun } from '../roomBoards.js';
 
 /* Walk-in room using full measured footprint. Three storage walls wrap one
    open aisle. Shelves and rods stay realistic depth instead of filling room.
@@ -41,7 +41,12 @@ export function build(ctx){
   const wallX={left:-W/2+T+shelfDepth/2,back:0,right:W/2-T-shelfDepth/2};
   const rowFor=idx=>rowsByShelf.get(idx)||null;
   const kindOf=row=>(row&&row.surface)||'shelf';
-  const rodY=board=>Math.min(H-7,shelfYs[board]+gapAbove[board]*0.78);
+  /* A rod hangs under the board over its own, and no board is drawn where
+     the clothes hang (roomBoards.js roomRodsFor, which the wall view reads
+     too). */
+  const hangs=roomRodsFor(room, shelfYs, H, idx=>kindOf(rowFor(idx)));
+  const rodY=(wall,board)=>hangs.at.get(`${wall}:${board}`).rodY;
+  const rodDrop=(wall,board)=>{ const r=hangs.at.get(`${wall}:${board}`); return Math.max(6,Math.min(44,r.rodY-r.bottom-1)); };
 
   /* Which board of which wall carries a rod row, so that board is drawn as
      a rod on that wall and as a shelf everywhere else. */
@@ -59,7 +64,9 @@ export function build(ctx){
       const baseY=shelfYs[board];
       if(baseY===undefined) continue;
       if(rodAt.has(`${wall}:${board}`)){
-        addRod(scene,length,x,rodY(board),z,back?'x':'z',rodMat);
+        addRod(scene,length,x,rodY(wall,board),z,back?'x':'z',rodMat);
+      }else if(hangs.skip.has(`${wall}:${board}`)){
+        continue;
       }else if(baseY>1.6*T&&baseY<H-2*T){
         addBox(scene,back?length:shelfDepth,T,back?shelfDepth:length,x,baseY-T/2,z,mats.shelf);
       }
@@ -96,7 +103,7 @@ export function build(ctx){
     const length=back?backLength:sideLength;
     const x=wallX[wall];
     const z=back?backZ:sideZ;
-    const y=rod?rodY(board):baseY;
+    const y=rod?rodY(wall,board):baseY;
     /* The pitch to the board above on this wall, or to the ceiling for the
        top board. Every wall shares the boards, so it is the board's own. */
     const gap=gapAbove[board];
@@ -121,7 +128,7 @@ export function build(ctx){
       index:idx,kind,row,y,hitbox:hit,
       uDir:back?new THREE.Vector3(1,0,0):new THREE.Vector3(0,0,left?-1:1),
       normal:back?new THREE.Vector3(0,0,1):new THREE.Vector3(left?1:-1,0,0),
-      length,gap:rod?Math.max(10,gap*0.75):gap,depth:shelfDepth,itemDepth:rod?1.5:Math.min(shelfDepth*0.58,8),
+      length,gap:rod?rodDrop(wall,board):gap,depth:shelfDepth,itemDepth:rod?1.5:Math.min(shelfDepth*0.58,8),
     });
   }
 

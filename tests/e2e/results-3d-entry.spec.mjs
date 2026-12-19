@@ -50,6 +50,9 @@ test('a walk-in AI plan reaches the 3D view through the button on the plan hero'
   await page.locator('.plan-3d-badge').click();
 
   await expect(page.locator('#screen-viewer3d')).toHaveClass(/active/, { timeout: 20_000 });
+  // A walk-in opens front-on, one wall at a time; the 3D scene is the button over it.
+  await expect(page.locator('#v3d-wall')).toHaveAttribute('data-layout', 'walkin-u', { timeout: 20_000 });
+  await page.locator('#v3d-mode-btn').click();
   const canvas = page.locator('#v3d-canvas');
   // dataset.layout is set on the line after buildScene returns, so its presence
   // is the proof that three.js loaded and the scene was actually assembled.

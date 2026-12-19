@@ -388,6 +388,19 @@
 .wv-case-closet,.wv-case-counter,.wv-case-sink{fill:#f1eadc;stroke:#d2c6b0;stroke-width:1.2}
 .wv-case-bench,.wv-case-overhead{fill:none;stroke:none}
 .wv-panel{fill:#e6dcc8;stroke:#cfc3ab;stroke-width:.8}
+.wv-case-room{fill:#f1eadc;stroke:#d2c6b0;stroke-width:1.2}
+/* A walk-in's other run of shelving, seen end on at a corner. */
+.wv-corner{fill:#e4d9c4;stroke:#cbbda3;stroke-width:.8}
+.wv-corner-board{fill:#d4bd95;stroke:#c2a97e;stroke-width:.5}
+/* A room's walls: one tab each, above the drawing. */
+.wv-walls{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:0 auto 8px}
+.wv-wall-tab{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 14px;border:1.5px solid #cfc3ab;border-radius:999px;
+  background:#fff;color:#3d3426;font-family:var(--sans);font-weight:600;font-size:var(--fs-ui);line-height:1.2;cursor:pointer}
+.wv-wall-tab.wv-wall-on{background:#3a7350;border-color:#3a7350;color:#fff;cursor:default}
+.wv-wall-n{min-width:20px;padding:1px 6px;border-radius:999px;background:rgba(0,0,0,.08);font-size:var(--fs-xs);text-align:center}
+.wv-wall-on .wv-wall-n{background:rgba(255,255,255,.22)}
+.wv-wall-tab.wv-wall-drop{outline:3px solid #7db894;outline-offset:2px;background:#eef6f0}
+.wv-topped .wv-walls{display:none}
 .wv-rod{fill:#9aa19d;stroke:#7b827e;stroke-width:.6}
 .wv-rod-end{fill:#7b827e}
 .wv-drawer-shut{fill:#e9e0cf;stroke:#c8bba2;stroke-width:1}

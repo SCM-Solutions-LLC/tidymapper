@@ -202,6 +202,94 @@ test('only the layouts with a plan are drawn from parts, and the wall view opens
   assert.deepEqual(PART_LAYOUTS.slice().sort(), ['closet-rod', 'closet-system', 'counter', 'drawer-bank', 'overhead-rack', 'under-bed', 'under-sink', 'workbench']);
   assert.equal(wallParts('shelves', geo(30, 60, 14, [{}, {}])), null);
   assert.equal(wallParts('fridge', geo(30, 60, 14, [{}, {}])), null);
-  assert.equal(wallParts('walkin-u', geo(30, 60, 14, [{}, {}])), null);
   for (const type of PART_LAYOUTS) assert.equal(wallViewFits('dresser', type), true, type);
+});
+
+/* A walk-in or an L, one wall at a time (js/wallParts.js room). The rows
+   are on the walls and boards js/three/roomBoards.js roomPlanFor gives
+   them, the ones the 3D view draws from. */
+function roomGeo(W, H, D, rows, wall, layout = {}) {
+  const map = rows.map((row, i) => ({ shelfIndex: i, items: [], ...row }));
+  const n = 3;
+  const shelfYs = boardYsFromFracs(Array.from({ length: n }, (_, i) => 0.92 * (i + 1) / (n + 1)), H);
+  return { W, H, D, T, NSH: n, shelfYs, gapAbove: gapsAboveFor(shelfYs, H), map, layout,
+    rowsByShelf: new Map(map.map((row) => [row.shelfIndex, row])), wall };
+}
+const WALKIN = [
+  { level: 'Left wall: high shelf', surface: 'shelf', wall: 'left' },
+  { level: 'Left wall: eye level', surface: 'shelf', wall: 'left' },
+  { level: 'Back wall: eye level', surface: 'shelf', wall: 'back' },
+  { level: 'Back wall: lower shelves', surface: 'shelf', wall: 'back' },
+  { level: 'Right wall: hanging rod', surface: 'rod', wall: 'right' },
+  { level: 'Floor: full run', surface: 'floor', wall: 'floor' },
+];
+
+test('a walk-in is drawn one wall at a time: every row has one place, and only the faced wall is on', () => {
+  for (const wall of ['left', 'back', 'right']) {
+    const p = wallParts('walkin-u', roomGeo(72, 96, 72, WALKIN, wall));
+    assert.equal(p.room, true);
+    assert.equal(p.wall, wall);
+    assert.deepEqual(p.walls.map((w) => w.id), ['left', 'back', 'right']);
+    // Every row once, on its own wall; the floor's rows under the back wall.
+    assert.deepEqual(p.slots.map((s) => s.index).sort(), [0, 1, 2, 3, 4, 5]);
+    for (const s of p.slots) {
+      const want = s.index < 2 ? 'left' : s.index < 4 ? 'back' : s.index === 4 ? 'right' : 'back';
+      assert.equal(s.wall, want, `row ${s.index}`);
+      assert.equal(!!s.off, s.wall !== wall, `row ${s.index} is drawn only on its own wall`);
+    }
+    // What is drawn is inside the wall faced, which is the room's width or depth across.
+    for (const s of p.slots.filter((q) => !q.off)) {
+      assert.ok(s.x - s.length / 2 >= -p.width / 2 && s.x + s.length / 2 <= p.width / 2, `row ${s.index} is on the wall`);
+      assert.ok(s.y >= 0 && s.y + s.gap <= 96);
+    }
+  }
+  // Facing a wall the plan has no rows on falls back to the back wall.
+  assert.equal(wallParts('walkin-u', roomGeo(72, 96, 72, WALKIN, 'front')).wall, 'back');
+});
+
+test('a rod in a room hangs under the board over it, and the boards it would hang through are left out', () => {
+  const p = wallParts('walkin-u', roomGeo(72, 96, 72, WALKIN, 'right'));
+  const rod = p.slots.find((s) => s.kind === 'rod');
+  assert.ok(rod && !rod.off);
+  assert.equal(p.rods.length, 1);
+  // A wall with one row has it near eye level, on the middle board; its rod hangs under the top board.
+  const g = roomGeo(72, 96, 72, WALKIN, 'right');
+  assert.ok(Math.abs(rod.rodY - (g.shelfYs[0] - 5)) < 0.01);
+  assert.ok(rod.gap >= 30, 'room enough for a shirt');
+  // No board cuts through the clothes.
+  for (const b of p.boards) assert.ok(b.y > rod.rodY || b.y <= rod.y + 0.01, `board at ${b.y}`);
+});
+
+test('an L has a long run and a short run, and the floor goes under the long run', () => {
+  const rows = [
+    { level: 'Long run: upper shelf', surface: 'shelf', wall: 'back' },
+    { level: 'Long run: eye level', surface: 'shelf', wall: 'back' },
+    { level: 'Short run: upper shelf', surface: 'shelf', wall: 'right' },
+    { level: 'Floor', surface: 'floor', wall: 'floor' },
+  ];
+  const p = wallParts('l-run', roomGeo(72, 96, 60, rows, 'side'));
+  assert.deepEqual(p.walls.map((w) => [w.id, w.label]), [['back', 'Back wall'], ['side', 'Right wall']]);
+  assert.equal(p.wall, 'side');
+  assert.equal(p.width, 60);
+  assert.deepEqual(p.slots.filter((s) => !s.off).map((s) => s.index), [2]);
+  assert.equal(p.slots.find((s) => s.index === 3).wall, 'back');
+  // An L whose short run is on the left calls it the left wall.
+  assert.equal(wallParts('l-run', roomGeo(72, 96, 60, rows, 'side', { lSide: 'left' })).walls[1].label, 'Left wall');
+});
+
+test('a room\'s rods are placed once, for the 3D view and the wall view alike', async () => {
+  const { roomRodsFor, roomPlanFor, ROD_DROP } = await import('../js/three/roomBoards.js');
+  const g = roomGeo(72, 96, 72, WALKIN, 'right');
+  const plan = roomPlanFor({ map: g.map, layout: { type: 'walkin-u' }, N: 3, boardYs: g.shelfYs, rowsByShelf: g.rowsByShelf });
+  const hangs = roomRodsFor(plan, g.shelfYs, 96, (i) => g.rowsByShelf.get(i).surface);
+  const b = plan.boardOf.get(4);
+  // Under the board over its own, down to the floor (nothing else on that wall).
+  assert.deepEqual(hangs.at.get(`right:${b}`), { rodY: g.shelfYs[b - 1] - ROD_DROP, bottom: T });
+  for (let k = b; k < 3; k++) assert.ok(hangs.skip.has(`right:${k}`));
+  assert.ok(!hangs.skip.has(`right:${b - 1}`));
+  // The other walls keep every board.
+  assert.ok([...hangs.skip].every((k) => k.startsWith('right:')));
+  // The wall view hangs the rod where this says.
+  const p = wallParts('walkin-u', g);
+  assert.equal(p.slots.find((s) => s.kind === 'rod').rodY, g.shelfYs[b - 1] - ROD_DROP);
 });

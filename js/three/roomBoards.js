@@ -549,6 +549,41 @@ export function roomPlanFor({ map, layout, N, boardYs, rowsByShelf }){
   };
 }
 
+/* Where a room's rods hang, for the 3D builders and the wall view alike
+   (js/wallParts.js room). A rod row hangs ROD_DROP inches under the board
+   over its own (the ceiling's underside for the top one), and its own board
+   is not drawn on that wall. The clothes hang down to the next board of
+   that wall that carries a row, or to the floor, so the boards between are
+   not drawn either: a shirt would hang through them. The 3D view drew the
+   rod in its own board's gap and kept every board under it.
+   @param {{walls: {id: string, rows: number[]}[], boardOf: Map<number, number>, floorRows: number[]}} plan
+   @param {number[]} boardYs @param {number} height
+   @param {(index: number) => string} surfaceOf  a row's surface
+   @returns {{ at: Map<string, {rodY: number, bottom: number}>, skip: Set<string> }}  keyed `${wall}:${board}` */
+export const ROD_DROP=5;
+export function roomRodsFor(plan, boardYs, height, surfaceOf){
+  const ys=Array.isArray(boardYs)?boardYs:[];
+  const H=Number(height)||0;
+  /** @type {Map<string, {rodY: number, bottom: number}>} */
+  const at=new Map();
+  /** @type {Set<string>} */
+  const skip=new Set();
+  if(!plan) return { at, skip };
+  for(const wall of plan.walls){
+    const onBoards=wall.rows.filter(i=>!plan.floorRows.includes(i)&&surfaceOf(i)!=='floor');
+    const used=[...new Set(onBoards.map(i=>plan.boardOf.get(i)||0))].sort((p,q)=>p-q);
+    onBoards.filter(i=>surfaceOf(i)==='rod').forEach(i=>{
+      const b=plan.boardOf.get(i)||0;
+      const lower=used.find(o=>o>b);
+      const rodY=(b>0&&ys[b-1]!=null?ys[b-1]:H-T)-ROD_DROP;
+      const bottom=lower==null?T:ys[lower];
+      at.set(`${wall.id}:${b}`, { rodY, bottom });
+      for(let k=b; k<(lower==null?ys.length:lower); k++) skip.add(`${wall.id}:${k}`);
+    });
+  }
+  return { at, skip };
+}
+
 /* The board count a fresh room geometry should carry for this plan: the
    rows per drawn wall once the unplaced ones have been dealt out, through
    boardCountFor. Null for a unit, whose count is its row count already.
