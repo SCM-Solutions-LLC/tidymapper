@@ -167,3 +167,38 @@ test('on a phone, an added thing\'s bar fits: Remove and Size on one row, the ar
   const right = await page.locator('#v3d-move [data-move="right"]').boundingBox();
   expect(right.y).toBeGreaterThan(size.y + size.height - 1);
 });
+
+/* Heavy things and glass stay at eye level or lower (js/keepLow.js): a tap
+   above the eye row puts canned soup on the eye row instead, and says so; a
+   light thing goes where it is tapped; dragging a heavy one up warns. */
+test('a heavy thing tapped onto a high shelf goes on the eye-level one, and dragging it up warns', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.getByRole('button', { name: 'View a sample plan' }).click();
+  await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 40_000 });
+  await page.locator('#res-actions .btn-primary').first().click();
+  await page.locator('#v3d-wall[data-layout]').waitFor({ state: 'attached', timeout: 20_000 });
+  await page.locator('#v3d-wall').scrollIntoViewIfNeeded();
+  const { top, eye } = await page.evaluate(() => {
+    const rows = window.__v3dView.surfaces.filter((s) => s.kind === 'shelf' && s.row).map((s) => s.row);
+    const e = rows.find((r) => r.eye);
+    return { top: rows.filter((r) => r.shelfIndex < e.shelfIndex)[0].shelfIndex, eye: e.shelfIndex };
+  });
+  const add = async (name) => {
+    await page.locator('#v3d-own-btn').click();
+    await page.locator('#v3d-own-name').fill(name);
+    await page.locator('#v3d-own-form button[type="submit"]').click();
+    const at = await page.evaluate((k) => window.__v3dView.pointOn(k, 0.5, 0.5), String(top));
+    await page.mouse.click(at.x, at.y);
+    return page.evaluate((n) => window.__v3dView.items.find((q) => q.own && q.name === n), name);
+  };
+  const soup = await add('Canned soup');
+  expect(soup.shelfIndex).toBe(eye);
+  await expect(page.locator('#toast')).toContainText('safer at eye level or lower, so “Canned soup” went on the eye-level shelf');
+  const cereal = await add('Cereal');
+  expect(cereal.shelfIndex).toBe(top);
+  // Moved up by hand, it goes, with a heads-up.
+  await page.evaluate(() => { const t = document.getElementById('toast'); if (t) t.textContent = ''; });
+  await page.locator(`.wv-item[data-item-id="${soup.id}"]`).click();
+  await page.locator('#v3d-move [data-move="up"]').click();
+  await expect(page.locator('#toast')).toContainText('“Canned soup” is above eye level');
+});

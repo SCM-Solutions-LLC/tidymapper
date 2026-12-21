@@ -26,10 +26,12 @@ import {
 import { buildWallView, attachWallDrag, wallViewFits } from '../wallView.js';
 import { PART_LAYOUTS } from '../wallParts.js';
 import { libraryFor, cleanItemName, SIZE_ORDER, SIZE_WORD } from '../itemLibrary.js';
+import { lowerRowFor, aboveEye, keepLowKind, keepLowWord } from '../keepLow.js';
 
 /* 3D screen wrapper. three.js (~680KB) loads only when this opens. */
 
 let view=null, detach=null, resizeHandler=null, contextLostHandler=null;
+let viewRows=[];     // the plan rows of the view on screen, for the keep-low check (keepLow.js)
 let layoutOverride=null;
 let dimsPreview=null;
 /* A unit's own levels (the count or heights the reader set, or a saved unit
@@ -209,6 +211,8 @@ function dragOptions(kids){
       const kidShelf=shelf.row && shelf.row.safety && shelf.row.safety.flag==='kid-safe';
       if(kids && hazardous && kidShelf){
         toast('Heads up: “'+item.userData.name+'” is within kids’ reach. We recommend a higher shelf.');
+      }else if(keepLowKind(item.userData) && aboveEye(viewRows, shelf.row)){
+        toast(`Heads up: “${item.userData.name}” is above eye level. ${keepLowWord(item.userData)} are safer at eye level or lower.`);
       }
       markDirty();
     },
@@ -363,10 +367,19 @@ function placeOwn(raw){
   announce3d(`Choose where ${name} goes: tap a shelf in the drawing.`);
   detach.pickSurface(surface=>{
     showPlaceBar('');
-    const item=view.own.add({ name }, surface);
+    /* Heavy things and glass go at eye level or lower: a tap above the eye
+       puts them on the eye row of that wall instead, and says so. */
+    const low=surface&&lowerRowFor({ name }, viewRows, surface.row);
+    const to=(low&&(view.surfaces||[]).find(s=>s.index===low.shelfIndex&&s.rack==null&&!s.off))||surface;
+    const item=view.own.add({ name }, to);
     if(!item) return;
     markDirty();
     view._select(item);
+    if(to!==surface){
+      const where=low.eye?'the eye-level shelf':'a lower shelf';
+      toast(`${keepLowWord({ name })} are safer at eye level or lower, so “${name}” went on ${where}.`);
+      announce3d(`${name} went on ${where}, not overhead.`);
+    }
   });
 }
 function initOwn(){
@@ -708,6 +721,7 @@ function buildView({ geometry, map, resolved, placements }){
   if(canvas) canvas.classList.toggle('hide', wall);
   if(wallHost) wallHost.classList.toggle('hide', !wall);
   const kids=state.household.kids.present==='yes';
+  viewRows=Array.isArray(map)?map:[];
   if(wall){
     if(canvas) delete canvas.dataset.layout;
     view=buildWallView({ geometry, map, placements, containers:binsCarried(), extras:ownCarried(), host:wallHost, layout:resolved, organizerPlan:organizerPlan(), readOnly:!!state.shareView, flashNeedKey, wall:wallFace });
