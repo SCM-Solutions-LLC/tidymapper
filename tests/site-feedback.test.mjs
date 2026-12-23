@@ -18,7 +18,7 @@ test('a site note is sent as its own kind and resolves only on confirmation', as
    ever land out of order, only the new form may fail. */
 test('the new columns are written by site notes only, and a migration adds each', () => {
   const plan = fn.slice(fn.lastIndexOf("admin.from('feedback')"));
-  const sql = read('supabase/migrations/20261223233000_site_feedback.sql');
+  const sql = read('supabase/migrations/20261223233229_site_feedback.sql');
   for (const col of ['topic', 'page', 'reply_email']) {
     assert.match(site, new RegExp(`${col}:`), `site notes do not write ${col}`);
     assert.doesNotMatch(plan, new RegExp(`${col}:`), `plan feedback writes ${col}`);

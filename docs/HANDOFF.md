@@ -18,8 +18,7 @@ trail `main`. When it and `git log --oneline -20` disagree, git is right
   footer), `index.html?feedback=<page>` from pages that do not load the app.
   `js/screens/siteFeedback.js` -> `submit-form` kind `site` -> `feedback`.
   A row with `topic` set is a site note; the plan questions leave it null.
-- **Apply `20261223233000_site_feedback.sql` before merging.** Without its
-  columns the form fails (and says so); plan feedback is unaffected.
+- Its columns come from `20261223233229_site_feedback.sql`, applied 12-23.
 - Nothing notifies the owner of a new row. Read them in the Supabase table.
 
 ## What the 2026-12-23 QA rerun found
