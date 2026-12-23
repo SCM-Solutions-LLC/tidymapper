@@ -1,4 +1,4 @@
-// Feedback and Founding Circle invite requests.
+// Plan feedback, site feedback and Founding Circle invite requests.
 //
 // Both tables used to be written straight from the browser through PostgREST
 // under `insert to anon with check (true)`, which meant three things: the
@@ -38,10 +38,11 @@ Deno.serve(async (req) => {
   const body = parsed as unknown as {
     kind?: string; email?: string; useful?: unknown; pay?: unknown; vs?: unknown;
     comments?: unknown; next_space?: unknown; nextSpace?: unknown;
+    topic?: unknown; page?: unknown;
   };
 
   const kind = String(body.kind ?? '');
-  if (kind !== 'feedback' && kind !== 'invite') return json(req, 400, { error: 'bad_kind' });
+  if (kind !== 'feedback' && kind !== 'site' && kind !== 'invite') return json(req, 400, { error: 'bad_kind' });
 
   const admin = adminClient();
   const caller = await getCaller(req);
@@ -66,6 +67,27 @@ Deno.serve(async (req) => {
     // signup is what keeps this from answering "is this address registered?".
     if (error && error.code !== '23505') {
       console.error('invite insert failed', error);
+      return json(req, 500, { error: 'internal' });
+    }
+    return json(req, 200, { ok: true });
+  }
+
+  // A note about the site from any visitor. Its own insert, so the columns only
+  // it uses can never fail the plan feedback below.
+  if (kind === 'site') {
+    const comments = text(body.comments, MAX_TEXT);
+    if (!comments) return json(req, 400, { error: 'empty' });
+    const email = text(body.email, 320);
+    if (email && !EMAIL_RE.test(email)) return json(req, 400, { error: 'bad_email' });
+    const { error } = await admin.from('feedback').insert({
+      user_id: caller.userId,
+      comments,
+      topic: text(body.topic, 60) ?? 'Not chosen',
+      page: text(body.page, 60),
+      reply_email: email,
+    });
+    if (error) {
+      console.error('site feedback insert failed', error);
       return json(req, 500, { error: 'internal' });
     }
     return json(req, 200, { ok: true });

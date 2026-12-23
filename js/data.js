@@ -162,6 +162,8 @@ export const SAVE_OPTS = [
   [SVG.columns,'Compare before &amp; after'],
   [SVG.users,'Share with family / roommate']
 ];
+// The site feedback form (js/screens/siteFeedback.js): what a note is about.
+export const FB_TOPICS = ['Something is broken', 'Something is confusing', 'An idea', 'Something else'];
 export const FB_USEFUL = ['Not useful','Somewhat useful','Very useful'];
 export const FB_PAY = ['No','Maybe','Yes, I would pay for this'];
 export const FB_VS = ['Yes, I want instructions','I mostly want the final image','I want both','I’m not sure'];

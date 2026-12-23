@@ -15,6 +15,7 @@ import { buildAll } from './screens/index.js';
 import { runDemo, requestInvite, initLanding, navHome } from './screens/landing.js';
 import { handleFiles } from './screens/capture.js';
 import { submitFeedback, sendRate } from './screens/feedback.js';
+import { openSiteFeedback, closeSiteFeedback, sendSiteFeedback, openFromLink } from './screens/siteFeedback.js';
 import { loadResults, planScreenGlobals } from './planScreens.js';
 import { setupAccount, openAuth, closeAuth, sendAuthCode, verifyAuthCode } from './screens/account.js';
 import { dashSignOut } from './screens/dashboard.js';
@@ -53,7 +54,8 @@ async function openProducts(...args){
 Object.assign(window, {
   go, goBack, goNext, restart,
   toast, toggleSiteNav,
-  runDemo, requestInvite, submitFeedback, sendRate, navHome, openProducts,
+  runDemo, requestInvite, submitFeedback, sendRate,
+  openSiteFeedback, closeSiteFeedback, sendSiteFeedback, navHome, openProducts,
   handleFiles,
   // The report's, Adjust's and the export's handlers: stand-ins until their
   // module loads (js/planScreens.js).
@@ -166,4 +168,6 @@ initializeRoute({
     persistGuestDraft();
     toast('We could not reopen your last plan, so we cleared it. Your answers are still here.');
   }catch(_){ /* storage unavailable; the message is the most we can do */ }
-});
+})
+  // After the restore, so a screen it opens cannot take focus from the dialog.
+  .then(openFromLink);

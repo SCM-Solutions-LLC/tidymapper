@@ -6,6 +6,7 @@ import { buildAll } from './screens/index.js';
 import { loadResults, loadLoading, loadCustomize, cancelAnalysis } from './planScreens.js';
 import { buildDashboard } from './screens/dashboard.js';
 import { buildFeedback } from './screens/feedback.js';
+import { closeSiteFeedback, siteFeedbackOpen } from './screens/siteFeedback.js';
 import { setArea, renderWizardScreen, wizardContextString, stepNumFor, WIZARD_STEPS } from './screens/wizard.js';
 import { closeAuth } from './screens/account.js';
 import { roomFor } from './wizard-data.js';
@@ -129,8 +130,9 @@ export function initHistory(){
        navigating the screen behind it. pushState does not re-fire popstate, so
        this cannot loop. */
     const modal=document.getElementById('auth-modal');
-    if(modal && !modal.classList.contains('hide')){
-      closeAuth();
+    const authOpen=modal && !modal.classList.contains('hide');
+    if(authOpen || siteFeedbackOpen()){
+      if(authOpen) closeAuth(); else closeSiteFeedback();
       // The entry we just popped off carried the PREVIOUS screen's fragment, so
       // the URL has to be rebuilt from the screen actually on display.
       history.pushState({ screen:current, gen:generation },'', urlFor(current));
