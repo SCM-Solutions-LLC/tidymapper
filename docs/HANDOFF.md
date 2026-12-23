@@ -19,7 +19,10 @@ trail `main`. When it and `git log --oneline -20` disagree, git is right
   `js/screens/siteFeedback.js` -> `submit-form` kind `site` -> `feedback`.
   A row with `topic` set is a site note; the plan questions leave it null.
 - Its columns come from `20261223233229_site_feedback.sql`, applied 12-23.
-- Nothing notifies the owner of a new row. Read them in the Supabase table.
+- Each site note emails the owner through Resend (`_shared/feedbackAlert.js`),
+  at most 20 a day so a flood cannot spend the sign-in codes' quota. Needs the
+  function secrets `RESEND_API_KEY` (send-only) and `FEEDBACK_ALERT_TO` (kept
+  out of this public repo). Without them the note is stored and no email goes.
 
 ## What the 2026-12-23 QA rerun found
 
