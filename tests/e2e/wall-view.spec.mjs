@@ -33,7 +33,7 @@ for (const device of [null, 'iPhone 13']) {
       await expect(page.locator('#v3d-title')).toContainText('shelf by shelf');
       await expect(page.locator('.wv-item')).toHaveCount(14);
       await expect(page.locator('.wv-zone')).toHaveCount(5);
-      await expect(page.locator('.wv-zone').first()).toContainText('Bulk overflow');
+      await expect(page.locator('.wv-zone').first()).toContainText('Backup paper goods');
       // The job only: the place is where the tag hangs (the 3D view does the same).
       await expect(page.locator('.wv-zone').first()).not.toContainText('Top shelf');
       expect(three).toEqual([]);
@@ -78,7 +78,7 @@ test('a chosen item moves with the arrow buttons and the keyboard', async ({ pag
   await openWall(page);
   await page.locator('.wv-item[data-item-id^="0-0-"]').click();
   await expect(page.locator('#v3d-move')).toBeVisible();
-  await expect(page.locator('#v3d-move-name')).toContainText('Bulk overflow');
+  await expect(page.locator('#v3d-move-name')).toContainText('Paper goods');
   await page.locator('#v3d-move [data-move="down"]').click();
   expect(await placementOf(page, '0-0-')).toMatchObject({ shelfIndex: 1 });
   await page.locator('.wv-item[data-item-id^="0-0-"]').focus();

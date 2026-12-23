@@ -1469,6 +1469,7 @@ export function applyCategoryEdits(normalized, cats, { offered, archetype } = {}
       if (flags.length && !(fit.safety && fit.safety.flag) && householdNeedsBadge(normalized)) {
         fit.safety = { flag: 'keep-high', why: 'Cleaners, medicine and sharp things stay up here, out of reach.' };
       }
+      if (flags.length) correctSoftTopNote(normalized, fit);
       allZoneNames.add(catStem(cat));
       /* The title says what the shelf holds, so it says this too. A chip for
          "Canned goods" under "Granola bars · Crackers" read as a mistake,
@@ -1500,6 +1501,16 @@ function safeRowFor(rows) {
     || top(rows.filter(m => flag(m) === 'lock-or-latch' && !low(m)))
     || top(rows.filter(m => !low(m) && flag(m) !== 'kid-safe'))
     || null;
+}
+
+/* The linen plan says only soft things are kept overhead. Once a cleaner or a
+   medicine goes on that shelf, out of reach, the note is untrue, so it says
+   how the two share the shelf instead. */
+const SOFT_TOP_NOTE = /^only light, soft items overhead/i;
+function correctSoftTopNote(normalized, row) {
+  if (!row.safety || row.safety.flag !== 'keep-high' || !Array.isArray(normalized.safetyNotes)) return;
+  normalized.safetyNotes = normalized.safetyNotes.map(n => SOFT_TOP_NOTE.test(n)
+    ? 'Cleaners and medicine share the top shelf with the soft things. Keep them in a lidded bin at one end, so pulling a blanket down never brings a bottle with it.' : n);
 }
 
 /* The Add button on "Also in your photo". spotted[index] is something the
@@ -1567,6 +1578,7 @@ export function includeSpotted(normalized, index, offered = null, { archetype } 
     if (flags.length && !(fit.safety && fit.safety.flag)) {
       fit.safety = { flag: 'keep-high', why: 'Cleaners, medicine and sharp things stay up here, out of reach.' };
     }
+    if (flags.length) correctSoftTopNote(normalized, fit);
   }
 
   /* The chip that IS this thing, before the chip whose word it contains. The

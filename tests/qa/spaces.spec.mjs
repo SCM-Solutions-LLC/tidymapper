@@ -379,7 +379,8 @@ async function behaviourCase(page, c, f, extra) {
       await viewerChecks(page, { viewLine: '2 zones, one per bay', layout: 'Under-bed drawers' }, f);
       break;
     case 'SC-VAN-B1': {
-      hasNote(notes, 'Cleaning chemicals live in one caddy on the highest level, behind a latch if small kids are in the house.', f, 'chemicals');
+      // The workbook says "on the highest level"; under a sink that was untrue (12-23).
+      hasNote(notes, 'Cleaning chemicals live in one caddy, behind a latch if small kids are in the house.', f, 'chemicals');
       const r = rowWith(rows, /cleaning/i);
       if (!r.some((x) => x.lv === 'Cabinet: upper zone')) f.push(`Cleaning supplies on ${r.map((x) => x.lv).join(', ') || 'no row'}, not Cabinet: upper zone`);
       const tag = await page.locator('#res-map .shelf', { hasText: /Cleaning/i }).filter({ hasText: /lock or latch/i }).count();
@@ -387,9 +388,11 @@ async function behaviourCase(page, c, f, extra) {
       break;
     }
     case 'SC-LIN-B1': {
-      hasNote(notes, 'Only light, soft items overhead. Pulling a blanket down should never bring anything hard with it.', f, 'overhead');
+      // The case ticks cleaners, which go up out of reach, so since 12-23 the
+      // note says how they share that shelf instead of "only soft items".
+      hasNote(notes, 'Cleaners and medicine share the top shelf with the soft things. Keep them in a lidded bin at one end, so pulling a blanket down never brings a bottle with it.', f, 'overhead');
       const top = rows[0];
-      if (top && top.items.some((i) => /cleaning|bottle|jar|tool/i.test(i.name))) f.push(`Top shelf holds ${top.items.map((i) => i.name).join(', ')}`);
+      if (top && top.items.some((i) => /jar|tool/i.test(i.name))) f.push(`Top shelf holds ${top.items.map((i) => i.name).join(', ')}`);
       break;
     }
     case 'SC-GAR-B1': {

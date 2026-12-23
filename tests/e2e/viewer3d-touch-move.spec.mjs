@@ -92,7 +92,7 @@ for (const device of TOUCH_DEVICES) {
     const items = await itemsOnScreen(page);
     const t = await touch(page);
     const spices = items.find((i) => i.name === 'Spices');
-    const target = items.find((i) => i.name === 'Heavy items');
+    const target = items.find((i) => i.name === 'Bulk overflow');
     await t.tap(spices.x, spices.y);
     await expect(page.locator('#v3d-move')).toBeVisible();
     await t.drag(spices.x, spices.y, target.x - spices.x, target.y - spices.y);

@@ -5,6 +5,8 @@ import { normalizeAi, buildAnalysisContext } from '../js/plan.js';
 import { getDemoScenario } from '../js/demo-scenarios.js';
 import { scenarioKeyFor, SETUP_TYPES, SETUP_DIMS, midSentence } from '../js/wizard-data.js';
 import { SETUP_ARCHETYPE, SCENARIO_ARCHETYPE } from '../js/layout.js';
+import { lowerRowFor } from '../js/keepLow.js';
+import { applyCategoryEdits } from '../js/personalize.js';
 import { ARCHETYPE_LEVELS, ARCHETYPE_LEVELS_FOR_SOURCE, ARCHETYPE_SURFACES, SETUP_NOUN, levelRole, alignTargetZones } from '../js/setupStructure.js';
 
 /* Two archetypes serve both shelved spaces and clothes closets and pick
@@ -1173,4 +1175,54 @@ test('a need is never wider or deeper than the setup it is recommended for', () 
   const hooks = wardrobe.productNeeds.find(n => n.type === 'hook-rack');
   assert.ok(hooks, 'the closet still recommends its hook rack');
   assert.equal(hooks.maxDims.h_in, 60, 'a wall-mounted rack keeps its own size');
+});
+
+/* ---------- built-in plans follow the site's own safety rule ----------
+   The 12-23 QA pass: AI plans go through lowerHeavyOverhead, the built-in
+   ones never did, so 13 setups put bulk packs, platters or luggage on the top
+   shelf under a note saying nothing heavy could fall from above. */
+
+test('no built-in plan puts a heavy or breakable thing above the eye-level row', () => {
+  for (const s of ALL_SETUPS) {
+    for (const household of [NO_KIDS, KIDS]) {
+      for (const cats of [null, SPACE_CFG[s.space].categories]) {
+        const p = planFor(s, { household });
+        if (cats) applyCategoryEdits(p, cats, { offered: cats, archetype: SETUP_ARCHETYPE[s.id] });
+        for (const row of p.map) {
+          for (const item of row.items || []) {
+            assert.equal(lowerRowFor(item, p.map, row), null, `${s.space}/${s.id}: "${item.name}" on ${row.lv}`);
+          }
+          if (row.safety && row.safety.flag === 'keep-high') {
+            for (const item of row.items || []) {
+              // String lights weigh nothing and are looked for once a year.
+              if (/lights/i.test(item.name)) continue;
+              assert.ok(!(item.flags || []).includes('fragile'), `${s.space}/${s.id}: breakable "${item.name}" on ${row.lv}`);
+            }
+          }
+        }
+        const top = p.steps.map(x => x.t).find(x => /top shelf/i.test(x) && /\b(?:bulk|serving dishes|luggage|heavy)\b/i.test(x));
+        assert.equal(top, undefined, `${s.space}/${s.id}: a step sends heavy things up: "${top}"`);
+      }
+    }
+  }
+});
+
+test('a linen plan with cleaners on its top shelf does not call that shelf soft things only', () => {
+  const s = { space: 'linen', id: SETUP_TYPES.linen[0].id };
+  const cats = SPACE_CFG.linen.categories;
+  const soft = (p) => p.safetyNotes.some(n => /only light, soft items overhead/i.test(n));
+  assert.ok(soft(planFor(s)), 'the plan without cleaners keeps its note');
+  const p = applyCategoryEdits(planFor(s), cats, { offered: cats, archetype: SETUP_ARCHETYPE[s.id] });
+  assert.ok(p.map[0].items.some(i => (i.flags || []).includes('chemical')), 'the cleaners went up');
+  assert.ok(!soft(p));
+  assert.ok(p.safetyNotes.some(n => /lidded bin/.test(n)));
+});
+
+test('cleaners under a sink are not described as up high', () => {
+  for (const id of ['undersink', 'vanitydr']) {
+    const p = planFor({ space: 'bathroom', id }, { household: KIDS });
+    const text = [...p.map.map(m => `${m.zone} ${m.why}`), ...p.safetyNotes, ...p.steps.map(x => x.t)].join(' | ');
+    assert.doesNotMatch(text, /(?:caddy|chemical|cleaning)[^|]*(?:up high|highest)/i, id);
+  }
+  assert.match(planFor({ space: 'bathroom', id: 'wallshelf' }).map.map(m => m.zone).join(' | '), /up high/, 'open shelves do have a high shelf');
 });
