@@ -24,7 +24,7 @@ import { toast } from '../ui.js';
 // Each button carries its state as aria-pressed, the way the wizard's
 // single-select cards do: a chosen answer marked only by a class looks chosen
 // and reads unchosen.
-function optionList(el, items, cls, onPick, selected){
+export function optionList(el, items, cls, onPick, selected){
   if(!el) return;
   el.innerHTML='';
   items.forEach(t=>{

@@ -176,6 +176,35 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
   </div>
 </div>
 
+<!-- Site feedback: open to any visitor, on any screen, plan or no plan. The
+     questions about a finished plan are a different thing and stay on the
+     report (js/screens/feedback.js). See js/screens/siteFeedback.js. -->
+<div class="modal-backdrop hide" id="sitefb-modal" onclick="if(event.target===this)closeSiteFeedback()">
+  <div class="modal sitefb-modal" role="dialog" aria-modal="true" aria-labelledby="sitefb-title">
+    <button class="modal-x" type="button" onclick="closeSiteFeedback()" aria-label="Close feedback">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6l-12 12M6 6l12 12"/></svg>
+    </button>
+    <form id="sitefb-form" novalidate onsubmit="sendSiteFeedback();return false;">
+      <h2 class="auth-title" id="sitefb-title">Send us feedback</h2>
+      <p class="small muted sitefb-sub">Something broken, confusing or missing? Tell us in your own words.</p>
+      <div class="chips" id="sitefb-topics" role="group" aria-label="What is it about?"></div>
+      <label class="field"><span>Your feedback</span>
+        <textarea id="sitefb-text" rows="5" maxlength="2000" aria-describedby="sitefb-msg"></textarea>
+      </label>
+      <label class="field"><span>Email, only if you want a reply</span>
+        <input type="email" id="sitefb-email" placeholder="you@example.com" autocomplete="email" spellcheck="false" maxlength="320" aria-describedby="sitefb-msg">
+      </label>
+      <p class="small sitefb-msg" id="sitefb-msg" role="status" aria-live="polite"></p>
+      <button class="btn btn-primary btn-block" type="submit" id="sitefb-send">Send feedback</button>
+    </form>
+    <div class="hide" id="sitefb-done">
+      <h2 class="auth-title" id="sitefb-thanks" tabindex="-1">Thanks, we got it.</h2>
+      <p class="small muted sitefb-sub">If you left an email, that is where any reply will come.</p>
+      <button class="btn btn-primary btn-block" type="button" onclick="closeSiteFeedback()">Close</button>
+    </div>
+  </div>
+</div>
+
 <main id="main" tabindex="-1">
 
 <!-- ============================================================ 1. LANDING -->
@@ -1208,6 +1237,9 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
   </div>
 </section>
 
+<!-- The planner hides the site footer, and with it the footer's link, so the
+     planner's steps carry their own. -->
+<p class="flow-feedback small"><button class="home-link" type="button" onclick="openSiteFeedback()">Something not working? Tell us</button></p>
 </main>
 
 <footer class="site-footer">
@@ -1222,7 +1254,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     <div class="footer-legal">
       <span>&copy; <span data-year>2026</span> SCM Solutions LLC</span>
       <span>Your photos stay private. We never sell your data.</span>
-      <span class="footer-nav"><button class="home-link" onclick="openProducts()">Products</button> <a href="guides.html">Organizing guides</a> <a href="privacy.html">Privacy</a> <a href="terms.html">Terms</a> <a href="security.html">Security</a> <a href="cookies.html">Cookies</a> <a href="accessibility.html">Accessibility</a> <a href="affiliate-disclosure.html">Affiliate links</a></span>
+      <span class="footer-nav"><button class="home-link" onclick="openSiteFeedback()">Give feedback</button> <button class="home-link" onclick="openProducts()">Products</button> <a href="guides.html">Organizing guides</a> <a href="privacy.html">Privacy</a> <a href="terms.html">Terms</a> <a href="security.html">Security</a> <a href="cookies.html">Cookies</a> <a href="accessibility.html">Accessibility</a> <a href="affiliate-disclosure.html">Affiliate links</a></span>
     </div>
   </div>
 </footer>

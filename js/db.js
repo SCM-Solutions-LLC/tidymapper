@@ -741,6 +741,11 @@ export async function submitFeedbackRow(row, send=submitForm){
   confirmSubmitted(await send({ kind:'feedback', ...row }));
 }
 
+// A note from any visitor about the site itself, not about a plan.
+export async function submitSiteFeedback(note, send=submitForm){
+  confirmSubmitted(await send({ kind:'site', ...note }));
+}
+
 // Founding Circle: store the request where the owner can see it. An address
 // already on the list is success for the person asking, and the function
 // answers it identically to a fresh signup so the response cannot be used to

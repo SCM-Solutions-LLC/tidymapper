@@ -11,6 +11,17 @@ section condensed here) is in [`docs/handoff-archive.md`](handoff-archive.md).
 trail `main`. When it and `git log --oneline -20` disagree, git is right
 (CLAUDE.md). Re-derive specifics before acting on them (open item 8).
 
+## Site feedback form (2026-12-23)
+
+- Any visitor can send a note about the site: "Give feedback" in every footer,
+  "Something not working? Tell us" on the planner's steps (which hide the
+  footer), `index.html?feedback=<page>` from pages that do not load the app.
+  `js/screens/siteFeedback.js` -> `submit-form` kind `site` -> `feedback`.
+  A row with `topic` set is a site note; the plan questions leave it null.
+- **Apply `20261223233000_site_feedback.sql` before merging.** Without its
+  columns the form fails (and says so); plan feedback is unaffected.
+- Nothing notifies the owner of a new row. Read them in the Supabase table.
+
 ## What the 2026-12-23 QA rerun found
 
 - The automated pass (`tests/qa/`) follows the photos-first step order again

@@ -108,3 +108,26 @@ export function setAppbarHeightVar(){
   if(bar) document.documentElement.style.setProperty('--appbar-h', bar.offsetHeight+'px');
 }
 
+
+// Keeps Tab inside an open modal. Called from the modal's keydown handler.
+export function trapTab(e, modal){
+  if(e.key!=='Tab') return;
+  if(!modal) return;
+  /* Visible, not merely present. The sign-in modal carries both of its steps in the
+     DOM at once and hides one with `.hide` (display:none), which
+     querySelectorAll does not consider — so the trap's `last` was routinely a
+     control on the step that is not on screen. Tabbing off the last VISIBLE
+     control then matched nothing and let focus escape to the page behind the
+     modal, and shift-tabbing off the first sent it to an element nobody can
+     see. A trap anchored to elements the user cannot reach is not a trap.
+
+     (`input:not([type=hidden])` was already here and is not the issue: it
+     covers the input TYPE, not CSS visibility.) */
+  const isVisible=el=>!!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+  const focusable=[...modal.querySelectorAll('input:not([type=hidden]),textarea,button:not([disabled]),[tabindex]:not([tabindex="-1"])')]
+    .filter(isVisible);
+  if(!focusable.length) return;
+  const first=focusable[0], last=focusable[focusable.length-1];
+  if(e.shiftKey && document.activeElement===first){ e.preventDefault(); last.focus(); }
+  else if(!e.shiftKey && document.activeElement===last){ e.preventDefault(); first.focus(); }
+}
