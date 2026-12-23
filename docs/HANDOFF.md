@@ -18,12 +18,15 @@ trail `main`. When it and `git log --oneline -20` disagree, git is right
 - Fixed: the built-in plans' notes for homes with children said heavy things
   go up high, against every other rule here; and a tap in the open space over
   a dresser did not add a thing to its top (`topY` in `js/wallView.js`).
-- **Open, owner's call:** the built-in (no photo) plans for pantry, kitchen
-  cabinets and closets put heavy or breakable things on the top shelf, against
-  their own safety notes ("Bulk overflow", "Serving dishes", luggage). Only AI
-  plans go through `lowerHeavyOverhead`. The landing sample repeats the pantry
-  one. Linen closet: ticked cleaning supplies go on the top shelf
-  (`safeRowFor`, on purpose) under a note that says only light things go there.
+- **Built-in plans keep heavy things low (owner's call, 12-23).** Pantry,
+  cabinet and closet templates put bulk packs, platters and luggage on the top
+  shelf, against their own notes; only AI plans go through
+  `lowerHeavyOverhead`. The templates are fixed at the source, with a sweep
+  over all setups in `tests/setup-structure.test.mjs`. Under-sink plans no
+  longer say "up high", and the linen note changes when cleaners go on the top
+  shelf (`correctSoftTopNote`). `js/data.js` mirrors the pantry template, and
+  the landing copy, `hero-3d` and `og.png` show it: change them together. A
+  zone phrase with no matching item is drawn as an extra thing.
 
 ## What the 2026-12-15 safety session changed (PR 294)
 

@@ -27,7 +27,7 @@ try {
 }
 
 /* A straight capture is about 300KB; tests/images.test.mjs holds the card to
-   150KB. A 256-colour palette brings it well under with no visible banding on
+   150KB. A 128-colour palette brings it well under with no visible banding on
    a flat paper ground. Needs ImageMagick (`convert`). */
 const out = new URL('assets/og.png', root).pathname;
-execFileSync('convert', [out, '-dither', 'None', '-colors', '256', '-define', 'png:compression-level=9', `PNG8:${out}`]);
+execFileSync('convert', [out, '-dither', 'None', '-colors', '128', '-define', 'png:compression-level=9', `PNG8:${out}`]);
