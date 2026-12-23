@@ -1301,6 +1301,11 @@ const SCENARIO_FNS = {
   other:   otherScenario
 };
 
+/* The note for a home with children when the sample has none of its own. It
+   used to say heavy things are kept on upper shelves, the opposite of the rule
+   every plan follows (nothing heavy above eye level). */
+const KIDS_SAFETY_NOTE = 'In a home with children, cleaners, medicine and sharp things belong up high or behind a latch.';
+
 /* ---------- Goal-based adaptations ---------- */
 
 function applyGoal(plan, goal) {
@@ -1309,7 +1314,7 @@ function applyGoal(plan, goal) {
   switch (goal) {
     case 'kid':
       if (!plan.safetyNotes.some(n => /kid|child/i.test(n))) {
-        plan.safetyNotes.push('All heavy and sharp items are placed above kid reach or behind latched containers.');
+        plan.safetyNotes.push(KIDS_SAFETY_NOTE);
       }
       // Tag lower-shelf items as kid-accessible. The floor is 1, not 0: on a
       // two-level plan (an overhead rack, an under-bed bay) "the bottom two"
@@ -1747,7 +1752,7 @@ function applyHousehold(plan, household) {
        longer a candidate for it. */
     enforceHazardZones(plan, household);
     if (!plan.safetyNotes.some(n => /kid|child/i.test(n))) {
-      plan.safetyNotes.push('With children in the household, heavy and hazardous items are kept on upper shelves.');
+      plan.safetyNotes.push(KIDS_SAFETY_NOTE);
     }
     // Ensure at least one kid-safe zone — but never by overwriting a hazard
     // flag. map[len-2] is the chemicals caddy in the bathroom scenario, so

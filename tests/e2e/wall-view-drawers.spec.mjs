@@ -126,6 +126,19 @@ test('a dresser: things stand on its top, one is dragged into another drawer, an
   await expect(page.locator('#toast')).toContainText('Arrangement saved');
 });
 
+test('a tap in the open space over a dresser puts an added thing on its top', async ({ page }) => {
+  // The 12-23 QA pass: only a thin strip along the edge took the tap, so an
+  // added thing could not be put on top the way anyone would try it.
+  await openSpace(page, 'dresser', 'dresser', 'drawer-bank');
+  await page.locator('#v3d-own-btn').click();
+  await page.locator('#v3d-own-name').fill('Jewelry box');
+  await page.locator('#v3d-own-form button[type="submit"]').click();
+  const top = await page.evaluate(() => window.__v3dView.surfaces.find((s) => s.kind !== 'drawer').key);
+  const at = await page.evaluate((k) => window.__v3dView.pointOn(k, 0.75, 0.5), top);
+  await page.mouse.click(at.x, at.y);
+  await expect.poll(() => page.evaluate(() => window.__v3dView.items.filter((i) => i.own).map((i) => i.sk))).toEqual([top]);
+});
+
 test('under a bed the drawers lie side by side, and the move bar goes to the next one', async ({ page }) => {
   await openSpace(page, 'dresser', 'underbed', 'under-bed');
   const drawn = await boxes(page);

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '../e2e/fixtures.mjs';
+import { openPlan3d } from '../e2e/helpers.mjs';
 
 /* The QA plan's site-wide cases (the 'Test cases' tab) that a browser can
    judge on its own, at phone, iPad and desktop sizes. Cases that need a real
@@ -114,8 +115,7 @@ qa('HP-05', 'sample 3D opens and rotates', async ({ page, f }) => {
   await page.goto('/index.html?ref=qa');
   await page.getByRole('button', { name: 'View a sample plan' }).first().click();
   await page.locator('#screen-results.active').waitFor({ timeout: 40_000 });
-  await page.locator('.plan-3d-badge').click();
-  await page.locator('#v3d-canvas[data-layout]').waitFor({ state: 'attached', timeout: 20_000 });
+  await openPlan3d(page);
   const h = await page.locator('#screen-viewer3d h1, #screen-viewer3d h2').first().textContent();
   if (!/standing up/.test(h)) f.push(`3D heading "${h}"`);
   if ((await sideScroll(page)) > 1) f.push('3D page scrolls sideways');
@@ -133,7 +133,7 @@ qa('HP-06', 'ten space tiles open Step 2 for that space', async ({ page, f }) =>
     if (!(await t.isVisible())) continue;
     await t.click();
     const active = await page.locator('.screen.active').getAttribute('id');
-    if (active !== 'screen-setup') { f.push(`tile "${names[i].trim()}" opened ${active}`); continue; }
+    if (active !== 'screen-capture') { f.push(`tile "${names[i].trim()}" opened ${active}`); continue; }
     checked++;
   }
   if (checked < 10) f.push(`only ${checked} tiles opened Step 2 (of ${n} buttons)`);
@@ -184,7 +184,7 @@ qa('PR-01', 'products page, search and filters', async ({ page, f }) => {
 qa('PL-04', 'out-of-range width', async ({ page, f }) => {
   await startPlanner(page);
   await page.locator('#space-cards .room-card', { hasText: 'Pantry' }).first().click();
-  await next(page); await next(page);
+  await next(page); await next(page); await next(page);
   for (const v of ['0', '-3']) {
     await page.fill('#m-num-w', v);
     await page.locator('#m-num-h').focus();
@@ -201,7 +201,7 @@ qa('PL-04', 'out-of-range width', async ({ page, f }) => {
 qa('PL-06', 'photo count limit and wrong file type', async ({ page, f }) => {
   await startPlanner(page);
   await page.locator('#space-cards .room-card', { hasText: 'Pantry' }).first().click();
-  await next(page); await next(page); await next(page);
+  await next(page);
   await page.setInputFiles('#photo-input', Array.from({ length: 8 }, (_, i) => ({ name: `p${i}.webp`, mimeType: 'image/webp', buffer: fs.readFileSync(PHOTO) })));
   await expect(page.locator('#photo-tiles .wz-photo')).toHaveCount(6);
   const t = await page.locator('#toast').textContent();
@@ -284,9 +284,9 @@ qa('PL-19', 'switching space asks first', async ({ page, f }) => {
   page.on('dialog', (d) => { msg = d.message(); d.dismiss(); });
   await startPlanner(page);
   await page.locator('#space-cards .room-card', { hasText: 'Pantry' }).first().click();
-  await next(page); await next(page);
+  await next(page); await next(page); await next(page);
   await page.fill('#m-num-w', '5');
-  await page.locator('#flow-back').click(); await page.locator('#flow-back').click();
+  await page.locator('#flow-back').click(); await page.locator('#flow-back').click(); await page.locator('#flow-back').click();
   await page.locator('#space-cards .room-card', { hasText: 'Closet' }).first().click();
   if (!/^Switching to/.test(msg)) f.push(`switch confirm "${msg}"`);
 });

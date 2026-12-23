@@ -583,3 +583,18 @@ test('the fridge plan reads true under every fridge card', () => {
     }
   }
 });
+
+test('a kids note never says heavy things go up high', () => {
+  // Found in the 12-23 QA pass: a home with children was told "heavy and
+  // hazardous items are kept on upper shelves", against the plan's own rule.
+  let seen = 0;
+  for (const key of SCENARIO_KEYS) {
+    for (const goal of ['find', 'kid']) {
+      const plan = getDemoScenario(key, goal, toddlerHousehold, { household: toddlerHousehold });
+      const notes = (plan.safetyNotes || []).filter(n => KID_WORDS.test(n));
+      seen += notes.length;
+      for (const n of notes) assert.doesNotMatch(n, /heavy[^.;]*(upper|above|up high|top shel)/i, `${key} / ${goal}: ${n}`);
+    }
+  }
+  assert.ok(seen > 0, 'no kids note was checked');
+});
