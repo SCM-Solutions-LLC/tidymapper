@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '../e2e/fixtures.mjs';
+import { openPlan3d } from '../e2e/helpers.mjs';
 
 /* The QA plan's 60 space cases, walked the way the plan tells a person to
    walk them, at phone, iPad and desktop sizes. Expectations come from
@@ -62,11 +63,19 @@ async function check(findings, label, actual, expected) {
   expect.soft(norm(actual), label).toBe(norm(expected));
 }
 
-async function openPlanner(page, c) {
+/* Step 1 picks the space, Step 2 takes the photos, Step 3 asks how it is
+   built (photos moved ahead of the setup question in PR #286). */
+async function openPlanner(page, c, { photos = false } = {}) {
   await page.goto('/index.html?ref=qa');
   await page.locator('#screen-landing .btn-primary').first().click();
   await expect(page.locator('#screen-space')).toHaveClass(/active/);
   await page.locator('#space-cards .room-card', { hasText: c.spaceCard }).first().click();
+  await next(page);
+  await expect(page.locator('#screen-capture')).toHaveClass(/active/);
+  if (photos) {
+    await page.setInputFiles('#photo-input', [PHOTO, PHOTO]);
+    await expect(page.locator('#photo-tiles .wz-photo')).toHaveCount(2);
+  }
   await next(page);
   await expect(page.locator('#screen-setup')).toHaveClass(/active/);
 }
@@ -75,11 +84,10 @@ async function openPlanner(page, c) {
 async function questionsCase(page, c, f) {
   await openPlanner(page, c);
   const cards = await texts(page, '#setup-cards .wz-setup .ws-ttl');
-  await check(f, 'Step 2 cards', cards.join(', '), c.cards);
+  await check(f, 'Step 3 cards', cards.join(', '), c.cards);
   await page.locator('#setup-cards .wz-setup').first().click();
   await next(page);
   await next(page); // measure
-  await next(page); // photos
   const walls = await page.locator('#constraints-block:visible #constraint-chips').getByText('Nothing drilled or mounted').count();
   if (Boolean(walls) !== c.walls) f.push(`Step 5 walls question: expected ${c.walls ? 'shown' : 'hidden'}, it is ${walls ? 'shown' : 'hidden'}`);
   expect.soft(Boolean(walls), 'walls question').toBe(c.walls);
@@ -110,17 +118,12 @@ async function questionsCase(page, c, f) {
 
 /* ---------- walk a build case to the plan ---------- */
 async function buildCase(page, c, f, plan, { photos }) {
-  await openPlanner(page, c);
+  await openPlanner(page, c, { photos });
   await page.locator('#setup-cards .wz-setup', { has: page.locator('.ws-ttl', { hasText: new RegExp(`^${c.setup.replace(/[+]/g, '\\+')}$`) }) }).first().click();
-  await noSideScroll(page, 'Step 2', f);
-  await next(page);
-  if (c.measure) await check(f, 'Step 3 sentence', await page.locator('#measure-summary').textContent(), c.measure);
   await noSideScroll(page, 'Step 3', f);
   await next(page);
-  if (photos) {
-    await page.setInputFiles('#photo-input', [PHOTO, PHOTO]);
-    await expect(page.locator('#photo-tiles .wz-photo')).toHaveCount(2);
-  }
+  if (c.measure) await check(f, 'Step 4 sentence', await page.locator('#measure-summary').textContent(), c.measure);
+  await noSideScroll(page, 'Step 4', f);
   await next(page);
   // Step 5
   if (c.kids) await page.locator('button.wc-btn[data-k="kidCount"][data-d="1"]').click();
@@ -184,8 +187,7 @@ async function levels(page) {
 }
 
 async function viewerChecks(page, c, f) {
-  await page.locator('.plan-3d-badge').click();
-  await page.locator('#v3d-canvas[data-layout]').waitFor({ state: 'attached', timeout: 20_000 });
+  await openPlan3d(page); // the plan opens the front-on editor first; 3D is its preview
   if (c.shot) {
     fs.mkdirSync(shotDir, { recursive: true });
     await page.waitForTimeout(400);

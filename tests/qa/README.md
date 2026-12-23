@@ -2,7 +2,7 @@
 
 Replaces the paid human run of the QA plan
 (`TidyMaps-QA-test-plan-v3.xlsx`, project files `fiverr/`). Not in CI: about
-250 browser runs, and its job is a results log, not a merge gate.
+360 browser runs, and its job is a results log, not a merge gate.
 
 ```
 python3 -I scripts/qa/extract-space-cases.py <path to the plan .xlsx>   # only when the plan changes
@@ -14,6 +14,10 @@ node scripts/qa/summarize.mjs > /tmp/qa-results.md
   reading the expected wording from `space-cases.json` (extracted from the
   workbook, so the two cannot drift). `site.spec.mjs` covers the *Test cases*
   rows a browser can judge alone.
+- `editor.spec.mjs` walks the front-on editor ("Arrange your shelves") in all
+  37 setups: add a thing, its size, a heavy thing aimed high, a bin and its
+  label, a shelf from above, save, 3D and back, reopen. 111 runs, about 6
+  minutes; run it alone with `editor.spec` at the end of the command.
 - Three projects: phone 390x844 (touch), iPad 820x1180 (touch), desktop
   1440x900. Each run is a fresh context, so Step 5 starts at 2 adults, 0 kids,
   no chips.

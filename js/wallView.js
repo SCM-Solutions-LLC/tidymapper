@@ -709,7 +709,9 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     maxX=Math.max(doorRows.length?doorX1:Wv/2,...shown.map(q=>q.px1))+1.5;
   }
   extents(Math.max(240, host.clientWidth||600));
-  const minY=-4, maxY=(parts?parts.top:H)+1.5;
+  // How high the drawing goes: over a dresser that is past its own top, where
+  // things stand in the open.
+  const topY=parts?parts.top:H, minY=-4, maxY=topY+1.5;
   let s=6, ox=0, oy=0, pxW=0, pxH=0;
   const X=x=>ox+(x-minX)*s;
   const Y=y=>oy+(maxY-y)*s;
@@ -1346,7 +1348,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     let bestSf=null, bestD=Infinity;
     surfaces.forEach(sf=>{
       if(!allowed(item, sf)) return;
-      const top=sf.y+(sf.kind==='door'?sf.gap:Math.min(sf.gap,H-sf.y));
+      const top=sf.y+(sf.kind==='door'?sf.gap:Math.min(sf.gap,topY-sf.y));
       const dy=yIn<sf.y?sf.y-yIn:yIn>top?yIn-top:0;
       const dx=xIn<sf.x0?sf.x0-xIn:xIn>sf.x1?xIn-sf.x1:0;
       const d=dx*1.4+dy;
@@ -1396,7 +1398,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
   function surfaceUnder(clientX, clientY){
     const r=stage.getBoundingClientRect();
     const xIn=minX+(clientX-r.left-ox)/s, yIn=maxY-(clientY-r.top-oy)/s;
-    return surfaces.find(sf=>xIn>=sf.x0-1.5&&xIn<=sf.x1+1.5&&yIn>=sf.y-1.5&&yIn<=sf.y+(sf.kind==='door'?sf.gap:Math.min(sf.gap,H-sf.y)))||null;
+    return surfaces.find(sf=>xIn>=sf.x0-1.5&&xIn<=sf.x1+1.5&&yIn>=sf.y-1.5&&yIn<=sf.y+(sf.kind==='door'?sf.gap:Math.min(sf.gap,topY-sf.y)))||null;
   }
   function onDown(e){
     if(picking){

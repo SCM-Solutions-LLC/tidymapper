@@ -3,13 +3,27 @@
 What is deployed, what is true of production, what is open, and why the code
 does the things that look arbitrary. Read it before changing anything.
 
-**Last refreshed: 2026-12-15 (household safety, PR 294).** History (dated
+**Last refreshed: 2026-12-23 (full QA rerun).** History (dated
 sessions, scorecard, closed items, and the full pre-trim text of every
 section condensed here) is in [`docs/handoff-archive.md`](handoff-archive.md).
 
 **Git wins.** This doc is refreshed per session, not per merge, so it can
 trail `main`. When it and `git log --oneline -20` disagree, git is right
 (CLAUDE.md). Re-derive specifics before acting on them (open item 8).
+
+## What the 2026-12-23 QA rerun found
+
+- The automated pass (`tests/qa/`) follows the photos-first step order again
+  and gained `editor.spec.mjs`: the front-on editor in all 37 setups.
+- Fixed: the built-in plans' notes for homes with children said heavy things
+  go up high, against every other rule here; and a tap in the open space over
+  a dresser did not add a thing to its top (`topY` in `js/wallView.js`).
+- **Open, owner's call:** the built-in (no photo) plans for pantry, kitchen
+  cabinets and closets put heavy or breakable things on the top shelf, against
+  their own safety notes ("Bulk overflow", "Serving dishes", luggage). Only AI
+  plans go through `lowerHeavyOverhead`. The landing sample repeats the pantry
+  one. Linen closet: ticked cleaning supplies go on the top shelf
+  (`safeRowFor`, on purpose) under a note that says only light things go there.
 
 ## What the 2026-12-15 safety session changed (PR 294)
 
