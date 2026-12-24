@@ -131,8 +131,10 @@ export function initHistory(){
        this cannot loop. */
     const modal=document.getElementById('auth-modal');
     const authOpen=modal && !modal.classList.contains('hide');
-    if(authOpen || siteFeedbackOpen()){
-      if(authOpen) closeAuth(); else closeSiteFeedback();
+    const reminder=document.getElementById('reminder-modal');
+    const reminderOpen=reminder && !reminder.classList.contains('hide');
+    if(authOpen || reminderOpen || siteFeedbackOpen()){
+      if(authOpen) closeAuth(); else if(reminderOpen) /** @type {any} */ (window).closeReminder(); else closeSiteFeedback();
       // The entry we just popped off carried the PREVIOUS screen's fragment, so
       // the URL has to be rebuilt from the screen actually on display.
       history.pushState({ screen:current, gen:generation },'', urlFor(current));

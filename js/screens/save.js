@@ -1,6 +1,6 @@
 import { SAVE_OPTS } from '../data.js';
 import { toast, scrollIntoViewSafely } from '../ui.js';
-import { loadPlanExport } from '../planScreens.js';
+import { loadPlanExport, loadReminder } from '../planScreens.js';
 import { go, restart } from '../router.js';
 import { backendConfigured } from '../config.js';
 import { getSession } from '../auth.js';
@@ -76,6 +76,7 @@ export function buildSave(){
       // Fetched with the report, so these wait on nothing (js/planScreens.js).
       if(t==='Download checklist'){ loadPlanExport().then(m=>m.downloadChecklist()); return; }
       if(t==='Print or save as PDF'){ loadPlanExport().then(m=>m.printPlan()); return; }
+      if(t==='Set a tidy-up reminder'){ loadReminder().then(m=>m.openReminder()); return; }
       if(t==='Send shopping list'){ loadPlanExport().then(m=>m.sendShoppingList()); return; }
       toast(t.replace('&amp;','&')+' is coming soon');
     };

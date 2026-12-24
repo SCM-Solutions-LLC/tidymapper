@@ -124,7 +124,7 @@ export function trapTab(e, modal){
      (`input:not([type=hidden])` was already here and is not the issue: it
      covers the input TYPE, not CSS visibility.) */
   const isVisible=el=>!!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
-  const focusable=[...modal.querySelectorAll('input:not([type=hidden]),textarea,button:not([disabled]),[tabindex]:not([tabindex="-1"])')]
+  const focusable=[...modal.querySelectorAll('a[href],input:not([type=hidden]),select,textarea,button:not([disabled]),[tabindex]:not([tabindex="-1"])')]
     .filter(isVisible);
   if(!focusable.length) return;
   const first=focusable[0], last=focusable[focusable.length-1];

@@ -10,7 +10,7 @@ import { EVENT_NAMES, sanitizeEvent, sanitizeBatch } from '../supabase/functions
 test('allowlist covers exactly the product events', () => {
   assert.deepEqual([...EVENT_NAMES].sort(), [
     'after_render_requested', 'feedback_submitted', 'plan_created',
-    'plan_rated', 'product_clicked', 'screen_viewed', 'setup_mismatch_choice',
+    'plan_rated', 'product_clicked', 'reminder_created', 'screen_viewed', 'setup_mismatch_choice',
     'share_link_created', 'shared_plan_viewed', 'space_saved', 'step_checked',
   ]);
 });

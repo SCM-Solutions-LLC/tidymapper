@@ -116,6 +116,7 @@ test('owner-only actions are hidden from a visitor', async ({ page }) => {
   for (const label of ['Adjust this plan', 'Save & share']) {
     await expect(page.locator(`#res-actions button:has-text("${label}")`)).toBeHidden();
   }
+  await expect(page.locator('.keep-tidy')).toBeHidden();
   // The drawing is not owner-only: a shared plan is still walkable. (A walk-in
   // opens front-on, so the button says so.)
   await expect(page.locator('#res-actions button:has-text("Arrange your shelves")')).toBeVisible();
