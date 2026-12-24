@@ -289,3 +289,35 @@ test('the fifth live run draws its butter and leaves no door bin empty', async (
   expect(doors).toHaveLength(6);
   expect(doors.every((n) => n > 0), 'a door bin drawn empty').toBe(true);
 });
+
+/* The sixth live run (12-24) planned no freezer though both frozen chips were
+   ticked, and the page then drew the frozen food on the eye-level shelf. */
+for (const setup of ['frenchdoor', 'topfreezer', 'bottomfreezer', 'sidebyside']) {
+  test(`ticked frozen food is drawn in the freezer of a ${setup} fridge`, async ({ page }) => {
+    const cats = ['Leftovers', 'Raw meat & fish', 'Frozen meals', 'Frozen vegetables & fruit'];
+    const raw = structuredClone(PLAN_RERUN5);
+    raw.map.pop();
+    raw.steps.pop();
+    raw.geometry = { ...raw.geometry, shelfCount: 11, shelfYFracs: raw.geometry.shelfYFracs.slice(0, 11) };
+    raw.layout.sections[1].rows = [4, 5];
+    const served = validatePlan(raw, { scan: SCAN_RERUN5, categories: cats, categoriesTouched: true, setup: { id: setup } });
+    expect(served.ok, served.errors.join('; ')).toBe(true);
+    await page.goto('/index.html');
+    await page.waitForFunction(() => typeof window.openPlanView === 'function');
+    await page.evaluate(async ({ plan, setup, cats }) => {
+      const [{ normalizeAi }, { state }, { applyCategoryEdits }] = await Promise.all([import('/js/plan.js'), import('/js/state.js'), import('/js/personalize.js')]);
+      state.space = 'fridge'; state.setup = setup; state.dims = null;
+      state.ai = normalizeAi(plan);
+      applyCategoryEdits(state.ai, cats, { archetype: 'fridge' });
+      await window.openPlanView();
+    }, { plan: served.value, setup, cats });
+    await page.locator('#v3d-wall[data-layout="fridge"]').waitFor({ state: 'attached', timeout: 20_000 });
+    const { frozen, others } = await page.evaluate(() => {
+      const items = window.__v3dView.items;
+      const on = (re) => [...new Set(items.filter((i) => re.test(i.name)).map((i) => i.sk))];
+      return { frozen: on(/^Frozen/), others: on(/^(?!Frozen)/) };
+    });
+    expect(frozen).toHaveLength(1);
+    expect(others).not.toContain(frozen[0]);
+  });
+}

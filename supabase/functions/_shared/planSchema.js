@@ -12,6 +12,7 @@ export { hazardFlagFor, overheadKind } from './hazards.js';
 export const PRODUCT_TYPES = ['clear-bin', 'basket', 'turntable', 'can-riser', 'shelf-riser', 'door-rack', 'airtight-container', 'drawer-organizer', 'hook-rack', 'label-set', 'safety-latch'];
 export const SAFETY_FLAGS = ['kid-safe', 'keep-high', 'lock-or-latch'];
 export const ITEM_SIZES = ['s', 'm', 'l'];
+const SECTIONS_MAX = 8;
 // A fridge's door layout, the fridge setup cards' ids (js/wizard-data.js).
 // Every fridge is one archetype, so seenLayout cannot tell them apart.
 export const FRIDGE_SETUPS = ['topfreezer','bottomfreezer','sidebyside','frenchdoor'];
@@ -206,7 +207,7 @@ const spottedSchema = z.array(z.object({
 
 const layoutSchema = z.object({
   type: z.enum(ARCHETYPES),
-  sections: z.array(layoutSectionSchema).max(8).optional(),
+  sections: z.array(layoutSectionSchema).max(SECTIONS_MAX).optional(),
 }).nullable().optional();
 
 export const planSchema = z.object({
@@ -1440,6 +1441,37 @@ export function moveFrozenOutOfFridge(plan) {
   }
 }
 
+/* Ticked frozen food and no freezer row. Re-run 6 (12-24): both frozen chips
+   were ticked, the photos showed only the fresh part, and the plan came back
+   with "No frozen food is visible, so the freezer drawer is not planned
+   here". Every fridge card has a freezer, so the food the user says they have
+   gets its row there, filed in a section of its own and left in place of the
+   note that denied it. Runs before moveFrozenOutOfFridge, which then has a
+   row to move to. */
+const FREEZER_DENIED = /\b(?:no frozen|not planned|isn['’]t planned|not (?:shown|visible|included|covered)|left out)\b/i;
+function giveFrozenFoodAFreezer(plan, context = {}) {
+  if (!plan.layout || plan.layout.type !== 'fridge' || !listConfirmed(context)) return;
+  const chips = context.categories.filter((c) => typeof c === 'string' && /\bfrozen\b/i.test(c)).map((c) => c.trim());
+  if (!chips.length || !plan.map.length || plan.map.length >= PLAN_ROWS_MAX) return;
+  const sections = plan.layout.sections || [];
+  if (plan.map.some((r) => FREEZER_ROW.test(`${r.level} ${r.zone}`)) || sections.some((sec) => FREEZER_ROW.test(`${sec.id || ''} ${sec.label || ''}`) && (sec.rows || []).length)) return;
+  const setup = context.setup && context.setup.id;
+  const drawer = setup === 'frenchdoor' || setup === 'bottomfreezer';
+  const placed = new Set(plan.map.flatMap((r) => (r.items || []).map((it) => thingKey(it.name))));
+  const last = plan.map.reduce((a, b) => (b.shelfIndex > a.shelfIndex ? b : a));
+  const row = insertRow(plan, {
+    level: drawer ? 'Freezer drawer' : 'Freezer', icon: 'drawer', surface: 'drawer', zone: chips.join(' · '),
+    why: 'Frozen food stays frozen here, off the fridge shelves.',
+    items: chips.filter((c) => !placed.has(thingKey(c))).map((name) => ({ name, size: 'm', flags: [] })),
+  }, last);
+  // insertRow files a row with its neighbour; the freezer is its own part.
+  for (const sec of sections) sec.rows = (sec.rows || []).filter((r) => r !== row.shelfIndex);
+  const own = sections.find((sec) => FREEZER_ROW.test(`${sec.id || ''} ${sec.label || ''}`));
+  if (own) own.rows = [row.shelfIndex];
+  else if (sections.length && sections.length < SECTIONS_MAX) sections.push({ id: 'freezer', label: 'Freezer', rows: [row.shelfIndex] });
+  if (Array.isArray(plan.safetyNotes)) plan.safetyNotes = plan.safetyNotes.filter((n) => !(/\bfreez/i.test(n) && FREEZER_DENIED.test(n)));
+}
+
 /* Words that say what a thing is in, not what it is: "Salsa jar" and
    "Mateo's medium salsa" are one salsa. */
 const PACKAGING = new Set(['jar', 'bottle', 'can', 'box', 'pack', 'container', 'tub', 'carton', 'bag', 'jug', 'or', 'of', 'the', 'a']);
@@ -2039,6 +2071,7 @@ export function validatePlan(raw, context = {}) {
   repairOptionalFields(structural.data, context);
   dropItemsMovedOff(structural.data);
   dropMisreadIceCream(structural.data, context);
+  giveFrozenFoodAFreezer(structural.data, context);
   moveFrozenOutOfFridge(structural.data);
   dropDuplicatePlacements(structural.data, context);
   dropSameNameTwice(structural.data);
