@@ -30,7 +30,9 @@ const UPKEEP = {
   garage: ['quarterly', 'Clear the floor back to its zones', 'Bring this season’s gear to the front'],
   workbench: ['monthly', 'Clear the work surface', 'Return tools to their spots'],
 };
-const upkeep = (space) => (Object.hasOwn(UPKEEP, space || '') ? UPKEEP[space] : UPKEEP.pantry);
+// A plan saved before spaces had types, or with one since dropped, reads as a pantry.
+export const spaceKind = (space) => (Object.hasOwn(UPKEEP, space || '') ? space : 'pantry');
+const upkeep = (space) => UPKEEP[spaceKind(space)];
 
 export function defaultRhythm(space, steps) {
   // A plan that tells its reader to do a weekly reset must not open a dialog

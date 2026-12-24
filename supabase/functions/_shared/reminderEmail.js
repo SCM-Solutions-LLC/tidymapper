@@ -1,6 +1,6 @@
 // The reminder email and the run that sends whatever is due. Every outside
 // call is passed in, so the Node suite drives the whole run with no network.
-import { MINUTES, nextSend, reminderNotes, reminderParts, rhythmText } from './reminder.js';
+import { MINUTES, nextSend, reminderNotes, reminderParts, rhythmText, spaceKind } from './reminder.js';
 
 const FROM = 'TidyMapper <noreply@tidymapper.com>';
 const SITE = 'https://tidymapper.com/';
@@ -33,7 +33,7 @@ const table = (attrs, rows) => `<table role="presentation" cellpadding="0" cells
 const GRAIN = `background-image:url(${SITE}assets/email/paper-grain.png)`;
 const INK = '#23201c';
 
-function emailHtml({ name, parts, tape, open, off, why }) {
+function emailHtml({ name, kind, parts, tape, open, off, why }) {
   const steps = parts.steps.map((s, i) => `<tr><td width="42" valign="top" style="padding:0 0 12px">`
     + table('width="28"', `<tr><td align="center" height="28" bgcolor="${INK}" style="border-radius:14px;font:700 14px/28px ${SANS};color:#fbf9f5">${i + 1}</td></tr>`)
     + `</td><td valign="top" style="padding:2px 0 12px;font:16px/1.5 ${SERIF};color:${INK}">${html(s)}</td></tr>`).join('');
@@ -51,8 +51,9 @@ function emailHtml({ name, parts, tape, open, off, why }) {
     + `<p style="margin:0 0 6px;font:700 14px/1.4 ${SANS};color:${INK}">Time for a ${MINUTES}-minute tidy</p>`
     + `<h1 style="margin:0;font:800 27px/1.2 ${SANS};letter-spacing:-.5px;color:${INK}">${html(name)}</h1></td></tr>`
     + `<tr><td bgcolor="#fbf9f5" style="padding:24px 28px 32px;border-radius:0 0 14px 14px">`
-    // Plays once (scripts/render-email-tidy.mjs). Decoration, so no alt text.
-    + `<img src="${SITE}assets/email/tidy.gif" width="504" alt="" style="display:block;width:100%;max-width:504px;height:auto;margin:0 0 20px">`
+    // This kind of space being tidied, once (scripts/render-email-tidy.mjs).
+    // Decoration, so no alt text.
+    + `<img src="${SITE}assets/email/tidy-${kind}.gif" width="504" alt="" style="display:block;width:100%;max-width:504px;height:auto;margin:0 0 20px">`
     + `<p style="margin:0 0 20px;font:16px/1.5 ${SERIF};color:${INK}">${html(parts.intro)}</p>`
     + table('width="100%"', steps)
     + (shelves ? `<h2 style="margin:20px 0 14px;font:700 17px/1.4 ${SANS};color:${INK}">Where things go</h2>${table('width="100%"', shelves)}` : '')
@@ -83,7 +84,7 @@ export function buildReminderEmail(row, space, functionUrl) {
     // Says what it is: beside other mail, a space's name alone reads as nothing.
     subject: `Tidy reminder: ${name}`,
     text: `${reminderNotes(space.space_type, map)}\n\nOpen your plan: ${open}\n\n${why}\nStop these emails: ${off}\n`,
-    html: emailHtml({ name, parts: reminderParts(space.space_type, map), tape: tapeFor(space.space_type), open, off, why }),
+    html: emailHtml({ name, kind: spaceKind(space.space_type), parts: reminderParts(space.space_type, map), tape: tapeFor(space.space_type), open, off, why }),
     headers: {
       'List-Unsubscribe': `<${functionUrl}?off=${row.token}>`,
       'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',

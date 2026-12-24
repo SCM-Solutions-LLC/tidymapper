@@ -196,11 +196,19 @@ test('the email escapes names, can be stopped, and never names the household', a
   await assert.rejects(() => postToResend(mail, { apiKey: 'k', idempotencyKey: 'i', fetchFn }), /resend_422/);
 });
 
-test('every picture the email loads is on the site, and the animation never loops', () => {
-  const { html } = buildReminderEmail(row(1), { name: 'Pantry', space_type: 'pantry', plan: null }, 'https://f.example');
-  const files = [...new Set([...html.matchAll(/https:\/\/tidymapper\.com\/(assets\/[^")]+)/g)].map((m) => m[1]))];
-  assert.equal(files.length, 3);
-  for (const f of files) assert.ok(readFileSync(new URL(`../${f}`, import.meta.url)).length < 300_000, f);
-  // A looping GIF carries this block. Mail apps have no pause button.
-  assert.ok(!readFileSync(new URL('../assets/email/tidy.gif', import.meta.url)).includes('NETSCAPE2.0'));
+test('each kind of space opens with its own animation, and none of them loops', () => {
+  const kinds = Object.values(AREAS).flat().map((a) => a.id);
+  const pictures = (space_type) => {
+    const { html } = buildReminderEmail(row(1), { name: 'Space', space_type, plan: null }, 'https://f.example');
+    return [...html.matchAll(/https:\/\/tidymapper\.com\/(assets\/[^")]+)/g)].map((m) => m[1]);
+  };
+  for (const kind of kinds) {
+    const gif = `assets/email/tidy-${kind}.gif`;
+    assert.ok(pictures(kind).includes(gif), kind);
+    for (const f of pictures(kind)) assert.ok(readFileSync(new URL(`../${f}`, import.meta.url)).length < 300_000, f);
+    // A looping GIF carries this block. Mail apps have no pause button.
+    assert.ok(!readFileSync(new URL(`../${gif}`, import.meta.url)).includes('NETSCAPE2.0'), kind);
+  }
+  // An old plan with no type still gets a picture that exists.
+  for (const odd of [null, 'attic', 'toString']) assert.ok(pictures(odd).includes('assets/email/tidy-pantry.gif'));
 });
