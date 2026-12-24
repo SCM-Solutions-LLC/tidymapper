@@ -27,6 +27,8 @@ import { buildWallView, attachWallDrag, wallViewFits } from '../wallView.js';
 import { PART_LAYOUTS } from '../wallParts.js';
 import { libraryFor, cleanItemName, SIZE_ORDER, SIZE_WORD } from '../itemLibrary.js';
 import { initApart, openApart, closeApart, isApart, resizeApart, canLookInside } from './viewer3dApart.js';
+import { initAround, followView, showGuide, guideOpen } from './viewer3dAround.js';
+import { insideLine } from '../contentsExamples.js';
 import { lowerRowFor, aboveEye, keepLowKind, keepLowWord } from '../keepLow.js';
 
 /* 3D screen wrapper. three.js (~680KB) loads only when this opens. */
@@ -230,6 +232,9 @@ function dragOptions(kids){
       closeShelfBar();
       moveBarWords(!!surface);
     },
+    /* Two quick presses on a box in the 3D view look inside it. Later, not
+       now: taking the drawing apart takes these rules off mid-press. */
+    onOpen(item){ if(mode==='3d'&&canLookInside(item)) setTimeout(()=>takeApart(item.userData.itemId)); },
     onSurfaceTap(surface){
       if(!surface||!openShelfBar(surface)) closeShelfBar();
     },
@@ -301,10 +306,14 @@ export function organizerDetail(spec){
 function showOrganizerDetail(item){
   const line=document.getElementById('v3d-move-detail');
   if(!line) return;
-  const org=item&&mode==='3d'&&item.userData.organizer;
+  const d=mode==='3d'&&item?item.userData:null, org=d&&d.organizer;
+  // What is in it first: that is what a box gets chosen for.
+  const inside=d&&(org||(d.things||[]).length>1)?insideLine(d.things,d.example):'';
   const text=org?organizerDetail(org.userData.spec):'';
-  line.textContent=text;
-  line.classList.toggle('hide',!text);
+  const b=document.createElement('b');
+  b.textContent=inside?`${inside}.`:'';
+  line.replaceChildren(b,inside&&text?' ':'',text);
+  line.classList.toggle('hide',!text&&!inside);
 }
 
 /* The bar of move buttons under a chosen item. A share-link visitor is
@@ -511,6 +520,17 @@ function initMoveBar(){
   const canvas=document.getElementById('v3d-canvas');
   if(canvas) canvas.addEventListener('touchend',e=>{ if(e.cancelable) e.preventDefault(); },{ passive:false });
   const steps={ up:[-1,0], down:[1,0], left:[0,-1], right:[0,1] };
+  /* The bar can come up under the pointer, and the second press of a
+     double-click on a low box then landed on whichever button was there. So
+     a press on the bar, at once and on the spot of the first, is that one. */
+  let last=null;
+  if(canvas) canvas.addEventListener('pointerdown',e=>{ last={ x:e.clientX, y:e.clientY, at:e.timeStamp }; });
+  bar.addEventListener('click',e=>{
+    if(!last||e.detail<1||e.timeStamp-last.at>400||Math.hypot(e.clientX-last.x,e.clientY-last.y)>10) return;
+    e.stopImmediatePropagation();
+    const item=detach&&detach.selected&&detach.selected();
+    if(mode==='3d'&&item&&canLookInside(item)) takeApart(item.userData.itemId);
+  },{ capture:true });
   bar.addEventListener('click',e=>{
     const btn=e.target.closest('[data-move]');
     if(!btn||!detach) return;
@@ -791,6 +811,8 @@ function buildView({ geometry, map, resolved, placements }){
   }
   updateModeButton();
   initApart(takeApart, !wall);
+  initAround(noHover());
+  followView(wall?null:view);
 }
 
 /* Take the 3D drawing apart (viewer3dApart.js), or go straight to one box of
@@ -1082,8 +1104,8 @@ function updateHeading(){
       ? `Drag any one thing to another ${ww.word} or along one. Things sit side by side with no gaps. Tap an item to move it with the arrows. Tap a ${ww.word}'s name to see that ${ww.word} from above. `
       : `Drag any one thing to another ${ww.word} or along one. Things sit side by side with no gaps. Click an item to move it with the arrows. Click a ${ww.word}'s name to see that ${ww.word} from above. `)
     : noHover()
-    ? 'Drag to spin it around, pinch to zoom. Tap an item to choose it, then drag it or use the arrows to move it. '
-    : 'Drag to spin it around, scroll to zoom. Drag an item to move it, or click it to use the arrows. ')
+    ? 'Drag to turn it, pinch to zoom. Zoomed in, drag to slide to the other shelves. Tap a box to see what is inside. '
+    : 'Drag to turn it, scroll to zoom. Zoomed in, drag to slide to the other shelves. Click a box to see what is inside. ')
     + (shelfEditAllowed(currentLayout())&&!(mode==='wall'&&ww.parts)?`${noHover()?'Tap':'Click'} a shelf to raise, lower, add or remove it. `:'') + {
     shared: 'The model follows this plan\'s layout and size.',
     photos: 'The model follows your photos and your answers.',
@@ -1862,8 +1884,11 @@ function initKeysButton(){
   if(!btn||!keys||btn.dataset.wired) return;
   btn.dataset.wired='1';
   btn.addEventListener('click', ()=>{
-    const open=keys.hidden;
-    keys.hidden=!open;
+    /* In 3D it is the guide for this device, with the keys under the drawing
+       where there is likely to be a keyboard. */
+    const open=mode==='3d'?!guideOpen():keys.hidden;
+    showGuide(open&&mode==='3d');
+    keys.hidden=!open||(mode==='3d'&&noHover());
     btn.setAttribute('aria-expanded', open?'true':'false');
   });
 }

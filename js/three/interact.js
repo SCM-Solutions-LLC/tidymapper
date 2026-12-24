@@ -18,7 +18,7 @@ import {
 export const TOUCH_SLOP_PX=10;
 export const TOUCH_PICK_PX=28;
 
-export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSelect, onSurfaceTap }={}){
+export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSelect, onSurfaceTap, onOpen }={}){
   const { renderer, camera, controls, items, shelves, reflow, requestRender }=view;
   const surfaces=(view.surfaces||shelves).slice().sort((a,b)=>a.index-b.index);
   const canvas=renderer.domElement;
@@ -35,6 +35,7 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
   let selected=null;
   let pending=null;     // a touch that has not yet moved far enough to be a turn
   let pressAt=null;     // where a mouse press started, to tell a click from a drag
+  let pressed=null;     // what it was on, where the press does not pick it up
   const touches=new Set();
 
   function cast(e, targets, recursive=false){
@@ -193,7 +194,25 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
   let surfacePicker=null, surfacePress=null;
   function pickSurface(fn){ surfacePicker=fn||null; surfacePress=null; if(fn) select(null); }
 
+  /* Two quick presses on one thing open it. The drawing eats a finger's own
+     click (see the viewer's initMoveBar), so there is no dblclick to wait for. */
+  const TWICE_MS=400;
+  let tap=null, lastTap=null;
+  const tapDown=e=>{ tap=e.isPrimary&&!e.button&&!surfacePicker?{ x:e.clientX, y:e.clientY, item:itemNear(e, e.pointerType==='touch'?TOUCH_PICK_PX:0) }:null; };
+  function tapUp(e){
+    const t=tap;
+    tap=null;
+    // The first press may still be setting the thing down, so the second is
+    // known by its place and not by what it hits.
+    const near=lastTap&&e.timeStamp-lastTap.at<TWICE_MS&&Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<=TOUCH_PICK_PX;
+    if(t&&near) t.item=lastTap.item;
+    if(!onOpen||!t||!t.item||!e.isPrimary||e.type==='pointercancel'||Math.hypot(e.clientX-t.x,e.clientY-t.y)>TOUCH_SLOP_PX){ lastTap=null; return; }
+    lastTap=near?null:{ item:t.item, at:e.timeStamp, x:e.clientX, y:e.clientY };
+    if(near) onOpen(t.item);
+  }
+
   function onDown(e){
+    tapDown(e);
     if(surfacePicker){
       if(e.pointerType==='touch') touches.add(e.pointerId);
       surfacePress=touches.size>1?null:{ x:e.clientX, y:e.clientY, id:e.pointerId };
@@ -213,7 +232,10 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
     }
     pressAt={ x:e.clientX, y:e.clientY };
     const picked=itemNear(e, 0);
-    if(!picked) return;
+    if(!picked||e.button) return;
+    /* Zoomed in, things fill the drawing and a drag slides the view, so a
+       mouse follows the finger's rule: only the chosen thing is picked up. */
+    if(view.around&&view.around.zoomed()&&picked!==selected){ pressed=picked; return; }
     startDrag(picked, e);
   }
 
@@ -270,10 +292,11 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
       return;
     }
     const click=pressAt&&Math.hypot(e.clientX-pressAt.x, e.clientY-pressAt.y)<=TOUCH_SLOP_PX;
-    pressAt=null;
+    const on=pressed;
+    pressAt=null; pressed=null;
     if(!dragging){
       // A click on nothing clears the choice; a drag on nothing turned the view.
-      if(click&&e.pointerType!=='touch'){ select(null); surfaceTapped(e); }
+      if(click&&!e.button&&e.pointerType!=='touch'){ select(on); if(!on) surfaceTapped(e); }
       return;
     }
     const item=dragging;
@@ -485,7 +508,7 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
   }
   const onDownR=withRender(onDown);
   const onMoveR=withRender(onMove);
-  const onUpR=withRender(onUp);
+  const onUpR=withRender(e=>{ onUp(e); tapUp(e); });
   const onLeaveR=withRender(onLeave);
   const onKeyR=withRender(onKey);
   const onBlurR=withRender(onBlur);

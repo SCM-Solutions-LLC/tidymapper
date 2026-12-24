@@ -252,6 +252,29 @@
 }
 .v3d-labels-btn:hover{background:var(--tint)}
 .v3d-labels-btn.hide{display:none}
+/* Getting round the drawing (js/screens/viewer3dAround.js): a column under the
+   ? button, the shelf's name beside its up and down, the guide over the foot. */
+.v3d-pad{position:absolute;top:62px;right:10px;z-index:1;display:grid;gap:4px;width:44px}
+.v3d-pad.hide,.v3d-pad .hide,.v3d-guide.hide,.v3d-tags.hide{display:none}
+.v3d-pad-btn{width:44px;height:44px;border:var(--rule);border-radius:var(--radius-lg);background:var(--stock);color:var(--ink);
+  font-family:var(--sans);font-size:var(--fs-lg);font-weight:700;line-height:1;display:grid;place-items:center;box-shadow:var(--shadow-sm);cursor:pointer;touch-action:manipulation}
+.v3d-pad-btn:hover{background:var(--tint)}
+.v3d-pad-btn[aria-disabled="true"]{color:#a59f94;background:var(--tint)}
+.v3d-pad-btn[data-around="up"],.v3d-pad-btn[data-around="down"]{font-size:var(--fs-sm)}
+.v3d-pad-word{font-size:var(--fs-sm)}
+.v3d-pad-name{position:absolute;top:122px;right:52px;margin:0;padding:6px 10px;max-width:180px;width:max-content;
+  border-radius:var(--radius-pill);background:var(--primary);color:#fff;font-family:var(--sans);font-size:var(--fs-sm);font-weight:700;line-height:1.25;pointer-events:none}
+.v3d-tags{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.v3d-tag{position:absolute;top:0;left:0;width:max-content;padding:4px 8px;border:var(--rule);border-radius:var(--radius-lg);background:var(--stock);
+  font-family:var(--sans);font-size:var(--fs-sm);line-height:1.25;color:var(--ink)}
+.v3d-tag b{display:block}
+.v3d-tag span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;color:var(--ink-2)}
+.v3d-guide{position:absolute;left:8px;bottom:8px;z-index:2;width:min(340px,calc(100% - 16px));max-height:calc(100% - 16px);overflow-y:auto;
+  padding:12px 14px 14px;border:var(--rule);border-radius:var(--radius-lg);background:var(--stock);box-shadow:var(--shadow-sm);font-family:var(--sans);font-size:var(--fs-sm);line-height:1.4}
+.v3d-guide-title{margin:0;font-family:var(--sans);font-weight:800;font-size:var(--fs-lg);line-height:1.25}
+.v3d-guide-steps{margin:8px 0 10px;padding:0;list-style:none;display:grid;gap:6px}
+.v3d-guide-ok,.v3d-move .v3d-look{background:var(--primary);border-color:var(--primary);color:#fff}
+.v3d-guide-ok{min-height:44px;padding:0 18px;border:var(--rule);border-radius:var(--radius-pill);font-family:var(--sans);font-size:var(--fs-sm);font-weight:700;cursor:pointer}
 .v3d-place-cancel{width:auto;padding:0 14px;font-weight:700}
 /* The inventory tray: a tall modal with its own scroll, one product a row. */
 .v3d-inv-modal{max-width:520px;max-height:min(86vh,720px);display:flex;flex-direction:column}

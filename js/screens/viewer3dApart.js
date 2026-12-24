@@ -45,7 +45,7 @@ export function partFacts(part, kindOf=()=>''){
   let note='', head='Inside';
   if(d.example){ head='Things like'; note='Typical things for this group. Your plan names the group, not each thing in it.'; }
   else if(d.bin) note=inside.length?'':'This bin is empty.';
-  return { title:d.name, about:reason, rows, head, inside:d.example||d.bin?inside:[], note };
+  return { title:d.name, about:reason, rows, head, inside:d.example||d.bin||org||inside.length>1?inside:[], note };
 }
 
 function card(){
@@ -97,7 +97,8 @@ function insets(focused){
   const tools=document.querySelector('.v3d-tools'), box=$('v3d-apart-card'), canvas=$('v3d-canvas');
   const top=tools?tools.offsetTop+tools.offsetHeight+6:10;
   const over=focused&&box&&getComputedStyle(box).position==='absolute';
-  return { top, bottom:12, right:12, left:over?box.offsetLeft+box.offsetWidth+8:12, height:canvas?canvas.clientHeight:0 };
+  const pad=$('v3d-pad');
+  return { top, bottom:12, right:pad&&pad.offsetWidth?pad.offsetWidth+18:12, left:over?box.offsetLeft+box.offsetWidth+8:12, height:canvas?canvas.clientHeight:0 };
 }
 
 function show(id){

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { makeLabelSprite } from './labels.js';
+import { createMoveAbout } from './moveAbout.js';
 import { LAYOUT_BUILDERS } from './layouts/index.js';
 import { COLORS, ITEM_PALETTE, slug, createMaterials } from './layouts/helpers.js';
 import { semanticItemHeight, semanticItemKind, isPotato } from './itemKinds.js';
@@ -479,6 +480,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
      zone) even though the function that closes over it is only CALLED
      later. A real browser load caught this; no unit test could have. */
   let raf=0, disposed=false;
+  let turned=false;     // the reader has moved the view (see cameraPose)
   const renderer=createRenderer(canvas);
   renderer.setPixelRatio(Math.min(devicePixelRatio||1, 2));
   renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -527,10 +529,9 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
 
   const controls=new OrbitControls(camera, canvas);
   controls.target.copy(target);
-  controls.enablePan=false;
   controls.enableDamping=true;
   controls.dampingFactor=0.08;
-  controls.minDistance=S*0.7;
+  controls.minDistance=S*0.22;
   controls.maxDistance=S*3.2;
   controls.maxPolarAngle=Math.PI*0.52;
   controls.update();
@@ -1296,6 +1297,8 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
   }
   const apart=createTeardown({ scene, camera, controls, canvas, items, surfaces, background:COLORS.bg, glide,
     visualsOf, organizersOf, thingVisual, requestRender:()=>requestRender() });
+  const around=createMoveAbout({ moved:()=>onTurn(), camera, controls, surfaces, items, apart, requestRender:()=>requestRender(),
+    box:new THREE.Box3(new THREE.Vector3(-W/2,0,-D/2),new THREE.Vector3(W/2,H,D/2)) });
   function setCarried(item){ glide.quick(item?groupOf(item).concat(item.userData.label||[]):[]); }
   function gliding(){
     const list=[];
@@ -1393,7 +1396,11 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     camera.aspect=w/h;
     camera.updateProjectionMatrix();
     if(apart.active()){ apart.resize(); requestRender(); return; }
-    fitWidthInFrame();
+    /* The opening view, fitted afresh, is what "zoomed in" is measured from.
+       Once the reader has moved, a resize leaves them where they are. */
+    const near=camera.position.distanceTo(controls.target);
+    if(!turned||!around.zoomed()) fitWidthInFrame();
+    if(!turned||camera.position.distanceTo(controls.target)>near) around.settle();
     requestRender();
   }
   setSize();
@@ -1446,7 +1453,21 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
   }
 
   function updateZoneLabels(){
+    /* A name held in hand or chosen is drawn to the unit's scale, which close
+       up is a banner. Never more than a shelf's name on screen. */
+    const tall=renderer.domElement.clientHeight;
+    items.forEach(m=>{
+      const l=m.userData.label;
+      if(!l||!l.visible||!tall) return;
+      const b=l.userData.baseScale||(l.userData.baseScale=l.scale.clone());
+      const most=LABEL_PX*1.2/tall*2*camera.position.distanceTo(l.position)*Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
+      l.scale.copy(b).multiplyScalar(Math.min(1,most/b.y));
+    });
     if(!zoneLabelsOn || !zoneLabels.length) return;
+    /* Close up, each thing wears its own tag and the shelf is named beside the
+       buttons (viewer3dAround.js). The shelves' names, pushed in from out of
+       frame, only piled up over them. */
+    if(around.zoomed()){ zoneLabels.forEach(l=>{ l.visible=false; }); return; }
     camera.getWorldDirection(camDir);
     camera.updateMatrixWorld();
     camRight.setFromMatrixColumn(camera.matrixWorld, 0);
@@ -1566,6 +1587,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     if(disposed) return;
     const flying=apart.fly();
     controls.update();
+    const going=around.tick(flying);
     if(!apart.active()) updateZoneLabels();
     /* Drawn on the way to where things are, then put back where they are:
        nothing outside this function ever reads a place in between. */
@@ -1575,7 +1597,8 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     drawnFrom.copy(camera.position);
     glide.restore();
     apart.end();
-    if(moving||flying||fading) requestRender();
+    around.drawn();
+    if(moving||flying||fading||going) requestRender();
   }
   function requestRender(){
     if(disposed) return;
@@ -1604,19 +1627,19 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
      to the opening view. Null until they turn it: an untouched view still
      frames a changed unit afresh. Kept as a direction and a share of the
      unit's size, because the size may be what changed. */
-  let turned=false;
   const onTurn=()=>{ if(!apart.active()) turned=true; };
   controls.addEventListener('start', onTurn);
   function cameraPose(){
     if(!turned) return null;
     const at=apart.home();     // taken apart, the camera is not where the reader left it
     const v=at?at.position.clone().sub(at.target):camera.position.clone().sub(controls.target);
-    return { layout:layoutType, dir:v.clone().normalize().toArray(), dist:v.length()/S };
+    return { layout:layoutType, dir:v.clone().normalize().toArray(), dist:v.length()/S, slid:around.slid(at) };
   }
   function setCameraPose(pose){
     if(!pose||pose.layout!==layoutType) return;
     turned=true;
     camera.position.fromArray(pose.dir).multiplyScalar(Math.min(controls.maxDistance,Math.max(controls.minDistance,pose.dist*S))).add(controls.target);
+    if(pose.slid) around.slideTo(pose.slid);
     controls.update();
     requestRender();
   }
@@ -1648,6 +1671,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
        cannot obtain a context at all, which is the very failure it looks like
        it would prevent. */
     apart.dispose();
+    around.dispose();
     models.dispose();
     renderer.dispose();
   }
@@ -1657,6 +1681,8 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     unplacedOrganizerQty, mountedElsewhere, setZoneLabels, zoneLabelsOn(){ return zoneLabelsOn; },
     /* The space taken apart, box by box (teardown.js). */
     apart,
+    /* Closer, further and along, by drag or by button (moveAbout.js). */
+    around,
     /* The bins packed by hand, where they now stand, and the places of
        everything drawn here, what is in a bin included. */
     containers(){

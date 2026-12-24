@@ -8,9 +8,9 @@
    place that shows them says they are examples and not something read off
    anybody's photo.
 
-   A rule matches the whole name, so "Snack bars" is a thing and stays one.
-   A name
-   whose words do not say what it looks like carries the kind to draw
+   A rule matches the whole name, so "Snack bars" is a thing and stays one. A
+   line that names several things itself ("Granola bars and crackers") is those
+   things, by the plan's own words, and is no example. A name whose words do not say what it looks like carries the kind to draw
    (three/itemKinds.js) after a colon. */
 
 const KINDS = [
@@ -77,11 +77,44 @@ const KINDS = [
   [/batteries (?:&|and) cords/, ['AA batteries', 'Charging cable', 'Extension cord']],
   [/safety gear/, ['Work gloves:linen', 'Safety glasses case:container', 'Dust masks:container']],
   [/sports equipment/, ['Sports balls:container', 'Rackets bag', 'Helmet:container']],
+  [/work(?:shop)? (?:supplies|gear)|tool box(?:es)?/, ['Hammer', 'Screwdriver', 'Pliers:tool', 'Tape measure:tool']],
+  [/chemicals?|hazardous items|household chemicals/, ['Bleach bottle', 'Drain cleaner', 'Weed killer:bottle']],
+  [/active projects?/, ['Glue bottle', 'Screws:tool', 'Sandpaper:container']],
+  [/buckets (?:&|and) large items/, ['Buckets:container', 'Watering can:container', 'Storage tub:container']],
+  // Any room.
+  [/(?:kids['’]? )?toys(?: (?:&|and) games)?|playthings/, ['Building blocks:container', 'Toy cars:container', 'Stuffed animals:linen', 'Puzzle:container']],
+  [/(?:board )?games(?: (?:&|and) puzzles)?|board games/, ['Board game:container', 'Card games:container', 'Puzzle:container']],
+  [/medicines?|medications?|medicine cabinet/, ['Pain reliever:bottle', 'Allergy tablets:container', 'Cough syrup:bottle', 'Vitamins:bottle']],
+  [/(?:arts? (?:&|and) )?crafts?(?: supplies)?|art supplies/, ['Markers:container', 'Craft paper:container', 'Glue bottle', 'Paint brushes:tool']],
+  [/office supplies|school supplies|stationery/, ['Notebooks:container', 'Pens:tool', 'Sticky notes:container', 'Scissors']],
+  [/pet supplies|pet food/, ['Pet treats:container', 'Pet food:container', 'Leash:tool']],
+  [/electronics|cables|cords/, ['Charging cable', 'Headphones case:container', 'Power adapter:container']],
+  [/gift wrap(?:ping)?(?: supplies)?|wrapping supplies/, ['Wrapping paper:tool', 'Ribbon:container', 'Gift bags']],
+  [/bulky gadgets|small appliances|gadgets/, ['Blender:container', 'Toaster:container', 'Hand mixer:container']],
+  [/workout (?:gear|clothes)|gym clothes/, ['Leggings:linen', 'T-shirts:linen', 'Sports socks:linen']],
+  [/seasonal bedding|spare bedding|(?:guest|queen|twin|king|full) sets?|bedding/, ['Fitted sheet:linen', 'Flat sheet:linen', 'Pillowcases:linen']],
   [/holiday boxes|seasonal lights/, ['String lights:container', 'Ornaments:container', 'Garland:container']],
 ].map(([re, names]) => [new RegExp(`^(?:${re.source})$`, 'i'), names.map(n => {
   const [name, kind = null] = n.split(':');
   return { name, kind };
 })]);
+
+/* "Pasta, rice and lentils" is three things. What reads as a list but is one
+   thing, or whose parts say nothing on their own, is left whole. */
+const ONE_THING = /\b(?:mac(?:aroni)? (?:&|and) cheese|salt (?:&|and) pepper|peanut butter (?:&|and) jelly|odds (?:&|and) ends|lost (?:&|and) found)\b/i;
+const VAGUE = /^(?:more|others?|other (?:stuff|things|items)|misc(?:ellaneous)?|etc\.?|so on|similar|extras?|stuff|things|items)$/i;
+// Half of a description ("Hot and cold drinks"), not a thing of its own.
+const HALF = /^(?:hot|cold|small|medium|large|big|little|old|new|clean|dirty|black|white|red|blue|green|dark|light|long|short|wet|dry|loose|open|daily|weekly|work|casual|formal|indoor|outdoor|winter|summer|kids?|baby|adult|guest|spare|extra|sweet|savou?ry|fresh|frozen|raw|cooked)$/i;
+const MOST = 6;
+function named(text) {
+  if (ONE_THING.test(text) || /[()]/.test(text)) return [];
+  const parts = text.split(/\s*,\s*(?:(?:and|&|or)\s+)?|\s+(?:and|&|or)\s+|\s+\+\s+/i).map(t => t.trim())
+    .filter(t => t && !VAGUE.test(t));
+  if (parts.some(t => HALF.test(t))) return [];
+  const seen = new Set();
+  return parts.filter(t => { const k = t.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; })
+    .slice(0, MOST).map(t => t[0].toUpperCase() + t.slice(1));
+}
 
 /**
  * @param {string} name a plan line's item name
@@ -93,6 +126,17 @@ const KINDS = [
 export function contentsFor(name) {
   const text = String(name || '').replace(/\s+/g, ' ').trim();
   const hit = KINDS.find(([re]) => re.test(text));
-  return hit ? { example: true, things: hit[1].map(t => ({ ...t })) }
-    : { example: false, things: [{ name: text, kind: null }] };
+  if (hit) return { example: true, things: hit[1].map(t => ({ ...t })) };
+  const several = named(text);
+  return { example: false, things: several.length > 1 ? several.map(t => ({ name: t, kind: null })) : [{ name: text, kind: null }] };
+}
+
+/** What is inside, in a line of words, for the bar and the tag on a box.
+ *  Typical things are never said to be the ones in there. */
+export function insideLine(things, example) {
+  const count = new Map();
+  (things || []).forEach(t => count.set(t.name, (count.get(t.name) || 0) + 1));
+  const list = [...count].map(([t, n]) => (n > 1 ? `${t} × ${n}` : t));
+  if (!list.length) return '';
+  return `${example ? 'Things like' : 'Inside'}: ${list.map((t, i) => (i && /^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t)).join(', ')}`;
 }

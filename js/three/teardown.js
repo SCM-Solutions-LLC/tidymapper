@@ -343,6 +343,9 @@ export function createTeardown({ scene, camera, controls, canvas, items, surface
 
   return { enter, exit, focus:bring, resize, pick, fly, begin, end, dispose,
     active:()=>on, focused:()=>focus,
+    /* How far off the camera stands to see it all, and back to there. */
+    stand:()=>on?standOff():0,
+    fit:()=>{ if(on) flyTo(facing(),new THREE.Vector3()); },
     /* The camera as the reader left it, for a rebuild made while apart. */
     home:()=>home,
     parts:()=>parts.map(p=>({ id:p.id, item:p.item, surface:p.surface })),

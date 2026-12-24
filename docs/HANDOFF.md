@@ -43,6 +43,28 @@ trail `main`. When it and `git log --oneline -20` disagree, git is right
 - During a pointer drag the shelf and slot are really set, so the row makes
   room. `interact.js` remembers the old places for a refused or dropped drag.
 
+## 3D viewer: getting round it close up (2026-12-24)
+
+Saawan: "hard to look at other shelves when you're zoomed in", wants first-use
+directions by device, and "still can't see what is in the containers".
+
+- `js/three/moveAbout.js` owns the movement. Seen whole, a drag turns; zoomed in
+  past `CLOSE`, a drag slides and the right button or two fingers turn. Zoom goes
+  to the pointer. How far the view may slide grows with the zoom and is nothing
+  at the opening view, so zooming out always recentres.
+- Close up, a mouse press on an unchosen thing slides the view (`interact.js`);
+  click it first, then drag to move it. Seen whole, one drag still moves it.
+- `js/screens/viewer3dAround.js` holds the buttons (+, -, a shelf up or down,
+  All), the guide and the tags. The guide opens once per device
+  (`localStorage tm_v3d_guide`) and lives behind the "?" button. The Playwright
+  config marks it seen; the spec about it starts with empty storage.
+- Tags name what is in each box close up; the shelves' own labels are hidden
+  then. Two quick presses on a box look inside.
+- `contentsFor` splits a line that names several things ("Granola bars and
+  crackers") into the plan's own things. Only a line that names a kind gets
+  examples, always worded "Things like".
+- Not tried on a real phone.
+
 ## 3D viewer: take it apart and look inside (2026-12-24)
 
 - "Take it apart" lays every box and loose thing out facing the reader; a tap
