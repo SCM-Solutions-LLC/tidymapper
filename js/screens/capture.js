@@ -17,7 +17,9 @@ import { toast, escapeHtml } from '../ui.js';
 import { backendConfigured } from '../config.js';
 import { assessImageFile, qualityLabel } from '../imageQuality.js';
 import { MAX_PHOTOS } from '../media.js';
-import { runPhotoScan, renderScanSummary } from '../photoScan.js';
+import { runPhotoScan, renderScanSummary, readingPhotos } from '../photoScan.js';
+import { SAFETY_OPTIONS, safetySelection, toggleSafety } from './wizard.js';
+import { startQuickPlan } from '../router.js';
 
 /* Per-file quality verdicts, keyed by the File object so they survive reorder
    and removal. Advisory only: a flagged photo still uploads if the user keeps it. */
@@ -69,7 +71,7 @@ export function renderPhotoTiles(){
       if(u){ try{ URL.revokeObjectURL(u); }catch(_){} previewUrls.delete(file); }
       state.uploadedFiles.splice(i, 1);
       renderPhotoTiles();
-      if(backendConfigured()) runPhotoScan();
+      if(backendConfigured()) readPhotos();
     };
     tile.appendChild(rm);
     grid.appendChild(tile);
@@ -95,6 +97,7 @@ export function renderPhotoTiles(){
     }
   }
   renderScanSummary();
+  renderQuickPlan();
   // Advisory line: a retake usually gives a better plan, but nothing is blocked.
   const note = document.getElementById('photo-quality-note');
   if(note){
@@ -127,6 +130,7 @@ export function handleFiles(fileList){
   if(room <= 0){ toast(MAX_PHOTOS + ' photos is plenty. Remove one to add another.'); return; }
   if(newFiles.length > room) toast('Using the first ' + room + '. ' + MAX_PHOTOS + ' photos is plenty.');
   const added = newFiles.slice(0, room);
+  const first = !state.uploadedFiles.length;
   state.uploadedFiles = state.uploadedFiles.concat(added);
   state.capture = 'photos';
   renderPhotoTiles();
@@ -137,8 +141,60 @@ export function handleFiles(fileList){
       if(a){ photoQuality.set(file, a); if(state.uploadedFiles.includes(file)) renderPhotoTiles(); }
     });
   });
-  if(backendConfigured()) runPhotoScan();
+  if(backendConfigured()) readPhotos();
   else runLocalDetection();
+  /* On a phone the tiles fill the screen and the quick plan starts under the
+     Continue bar, where nobody would learn it is there. Once, for the first
+     photos: later ones leave the page where the reader put it. */
+  if(first) document.getElementById('quick-plan')?.scrollIntoView({ block: 'nearest' });
+}
+
+/* The read runs in the background; the quick plan's button follows it. */
+function readPhotos(){
+  runPhotoScan().then(renderQuickPlan);
+  renderQuickPlan();
+}
+
+/* ---------- the quick plan ----------
+   With a photo in, the plan can be built from this step: one safety question,
+   then the same analysis Review starts. Continue still walks the rest. */
+function renderQuickPlan(){
+  const panel = document.getElementById('quick-plan');
+  const wrap = document.getElementById('quick-plan-chips');
+  const build = /** @type {HTMLButtonElement|null} */ (document.getElementById('quick-plan-build'));
+  if(!panel || !wrap || !build) return;
+  panel.classList.toggle('hide', !state.uploadedFiles.length);
+  const on = safetySelection();
+  // Updated in place, so a tap keeps keyboard focus on the chip it was on.
+  if(!wrap.children.length){
+    SAFETY_OPTIONS.forEach(option => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.textContent = option;
+      chip.onclick = () => { toggleSafety(option); renderQuickPlan(); };
+      wrap.appendChild(chip);
+    });
+  }
+  SAFETY_OPTIONS.forEach((option, i) => {
+    wrap.children[i].className = 'chip' + (on.includes(option) ? ' sel' : '');
+    wrap.children[i].setAttribute('aria-pressed', String(on.includes(option)));
+  });
+  if(on.length) setQuickPlanNote('');
+  const reading = readingPhotos();
+  build.disabled = reading;
+  build.textContent = reading ? 'Reading your photos…' : 'Build my plan now';
+  build.onclick = () => {
+    if(!safetySelection().length){
+      setQuickPlanNote('Pick an answer first, so we know what to keep out of reach.');
+      /** @type {HTMLElement} */ (wrap.children[0]).focus();
+      return;
+    }
+    startQuickPlan();
+  };
+}
+function setQuickPlanNote(text){
+  const note = document.getElementById('quick-plan-note');
+  if(note) note.textContent = text;
 }
 
 /* Design-spec detection affordance for the no-backend path: a short look,

@@ -3,13 +3,29 @@
 What is deployed, what is true of production, what is open, and why the code
 does the things that look arbitrary. Read it before changing anything.
 
-**Last refreshed: 2026-12-23 (full QA rerun).** History (dated
+**Last refreshed: 2026-12-24 (quick plan).** History (dated
 sessions, scorecard, closed items, and the full pre-trim text of every
 section condensed here) is in [`docs/handoff-archive.md`](handoff-archive.md).
 
 **Git wins.** This doc is refreshed per session, not per merge, so it can
 trail `main`. When it and `git log --oneline -20` disagree, git is right
 (CLAUDE.md). Re-derive specifics before acting on them (open item 8).
+
+## Quick plan from the photos step (2026-12-24)
+
+- With a photo in, the photos step shows "Build my plan now" and one question
+  (kids under 10, dog, cat, other pet, none). `startQuickPlan` in
+  `js/router.js` starts the analysis Review starts; Continue still walks every
+  step. The button waits for the photo read, because the read picks the setup
+  and size the plan is built on.
+- The question writes the household (`toggleSafety` in `js/screens/wizard.js`).
+  `householdQuick` marks it as who, not how many: counts go to the model as
+  null and the report's chip says "Kids under 10", not "1 kid". Moving a
+  counter on the household step clears the flag.
+- A pet the photos showed arrives ticked, but children stay unanswered, so the
+  validator still treats that home as guarded.
+- No new telemetry event: `screen_viewed` going `capture` to `loading` is a
+  quick plan. The frozen-food question is not asked on this path.
 
 ## Site feedback form (2026-12-23)
 

@@ -22,6 +22,9 @@ import { applyScanAnswers, retractScanAnswers } from './screens/wizard.js';
 
 let controller = null;
 let lastKey = '';
+/* A read is in flight. The quick plan waits for it: the read picks the setup
+   and size that plan is built on. */
+export const readingPhotos = () => !!controller;
 /* Reads already paid for in this page, by photo set. Removing a photo and
    putting it back, or going back a step and forward again, used to send the
    same photos to the model again. Small and page-scoped: a reload reads

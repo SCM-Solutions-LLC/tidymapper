@@ -475,6 +475,15 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
        phones get a second tile for it (js/screens/capture.js). -->
   <input type="file" id="camera-input" accept="image/*" capture="environment" class="hide">
   <p class="small hide" id="photo-quality-note" style="margin:12px 0 0;color:var(--clay)"></p>
+  <div class="wz-quick hide" id="quick-plan" role="group" aria-labelledby="quick-plan-h">
+    <h2 class="wd-h" id="quick-plan-h">Want your plan now?</h2>
+    <p class="wd-sub">Answer one safety question and we'll build it from your photos.</p>
+    <p class="wk-h" id="quick-plan-q">Do any of these live with you? <span class="muted">(pick any)</span></p>
+    <div class="chips" id="quick-plan-chips" role="group" aria-labelledby="quick-plan-q"></div>
+    <p class="wq-tradeoff" id="quick-plan-tradeoff">A quick plan won't be as tailored to you. For a stronger one, press Continue.</p>
+    <button type="button" class="btn btn-primary" id="quick-plan-build" aria-describedby="quick-plan-tradeoff">Build my plan now</button>
+    <p class="small" id="quick-plan-note" role="alert"></p>
+  </div>
   <div class="wz-analyzing hide" id="photo-analyzing">
     <span class="wz-spin"></span>
     <span>Looking at your photos&hellip;</span>

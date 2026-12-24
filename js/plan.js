@@ -416,20 +416,24 @@ export function buildAnalysisContext(){
        reached the model: only the yes/no. A household of one and a household of
        six got the same plan, while the header chip dutifully echoed "6 adults"
        back, which is how an answer looks alive while being discarded. */
-    adults:Math.max(0, Number(h.adults)||0),
+    /* After the photo step's one question the counts are placeholders, so
+       they stay home: the model gets who is here, not a number nobody gave. */
+    adults:state.householdQuick ? null : Math.max(0, Number(h.adults)||0),
     /* `ageYears` alongside `ages`: the prompt's hard safety rules are written in
        numbers ("kids ages 0-9", "your 3-year-old") and the wizard collects four
        words, so the model was being asked to guess what a "Big kid" is before it
        could apply a rule that decides where the bleach goes. */
-    kids:{present:h.kids.present==='yes', count:Math.max(0, Number(h.kidCount)||0),
-      ages:h.kids.ages.slice(), ageYears:kidAgeYears(h.kids.ages),
+    kids:{present:h.kids.present==='yes', count:state.householdQuick ? null : Math.max(0, Number(h.kidCount)||0),
+      ages:h.kids.ages.slice(),
+      // "Kids under 10" is the whole answer until they name an age.
+      ageYears:kidAgeYears(h.kids.ages) || (state.householdQuick && h.kids.present==='yes' ? { min:0, max:9 } : null),
       /* `answered` separates "no kids" from a question nobody answered. The
          steppers start at zero, so 'no' is also what a person who never
          touched them sends; only a moved counter (or a yes) is an answer.
          The validator treats an unanswered household conservatively:
          hazards still go out of reach (hazards.js householdRisk). */
       answered:!!state.householdTouched || h.kids.present==='yes'},
-    pets:{present:h.pets.present==='yes', count:Math.max(0, Number(h.petCount)||0), types:h.pets.types.slice(),
+    pets:{present:h.pets.present==='yes', count:state.householdQuick ? null : Math.max(0, Number(h.petCount)||0), types:h.pets.types.slice(),
       answered:!!state.householdTouched || h.pets.present==='yes'},
     mobility:h.mobility.slice(),
     notes,
