@@ -91,7 +91,7 @@ test.describe('zoomed in', () => {
     await settled(page);
     const box = await page.locator('#v3d-canvas').boundingBox();
     const from = { x: box.x + 200, y: box.y + box.height - 60 };
-    for (let i = 0; i < 3; i++) await drag(page, from, 0, -400);
+    for (let i = 0; i < 5; i++) await drag(page, from, 0, -400);
     const low = await look(page);
     expect(low.target[1], 'the view left the space').toBeGreaterThan(-1);
     for (let i = 0; i < 6; i++) await press(page, 'out');
