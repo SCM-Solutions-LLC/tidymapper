@@ -226,6 +226,19 @@ export async function openViewer(page, { adjust = false, sample = true } = {}) {
   if (adjust) await openAdjust(page);
 }
 
+/* "This shelf is full": put it here anyway, as its owner can. The dialog passes
+   over a press in its first moments, so a drop's own click is not an answer.
+   `ifAsked` is for a step shared by full and roomy shelves. */
+export async function putAnyway(page) {
+  await expect(page.locator('#v3d-ask')).toBeVisible();
+  await page.waitForTimeout(400);
+  await page.locator('#v3d-ask-yes').click();
+  await expect(page.locator('#v3d-ask')).toBeHidden();
+}
+export async function ifAsked(page) {
+  if (await page.locator('#v3d-ask').isVisible()) await putAnyway(page);
+}
+
 /* Switch the sidebar to Adjust by its tab, the way a reader does, and wait
    for the panel. For a spec that opened the viewer itself. */
 export async function openAdjust(page) {

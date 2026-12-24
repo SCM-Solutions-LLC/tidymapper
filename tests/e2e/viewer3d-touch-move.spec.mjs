@@ -1,5 +1,5 @@
 import { test, expect, devices } from 'playwright/test';
-import { openViewer } from './helpers.mjs';
+import { openViewer, putAnyway } from './helpers.mjs';
 
 /* Moving things with a finger (Saawan, 12-11: "on the phone it's a little
    hard to move objects around"). One finger both turned the view and dragged
@@ -114,6 +114,7 @@ for (const device of TOUCH_DEVICES) {
     await page.getByRole('button', { name: 'Down a shelf' }).click();
     expect((await placeOf(page, 'Daily snacks'))[0]).toBe(snacks.shelf + 1);
     await expect(page.locator('#v3d-move-name')).toContainText('Middle shelf');
+    await putAnyway(page);
 
     await page.getByRole('button', { name: 'Done' }).click();
     await expect(page.locator('#v3d-move')).toBeHidden();

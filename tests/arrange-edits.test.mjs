@@ -25,6 +25,13 @@ test('a list has an end, and nothing is added without a name', () => {
   assert.equal(addThing(start(), ' ', 1), null);
 });
 
+test('past the end of a list, one more goes in when its owner says so, and a save keeps it', () => {
+  const full = Array.from({ length: MOST_INSIDE }, (_, i) => ({ name: `T${i}`, kind: null }));
+  const w = addInside(start(), SNACKS, full, 'One more', { anyway: true });
+  assert.deepEqual(names(w, SNACKS, full).slice(-2), ['T11', 'One more']);
+  assert.equal(cleanEdits(JSON.parse(JSON.stringify(w.edits)))[SNACKS].things.length, MOST_INSIDE + 1);
+});
+
 test('a renamed line keeps its id and its box; its old name again is no change', () => {
   const w = renameThing(start(), SNACKS, 'Daily snacks', 'Lunch corner');
   assert.equal(shownName(w.edits, SNACKS, 'Daily snacks'), 'Lunch corner');

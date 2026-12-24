@@ -1,5 +1,5 @@
 import { test, expect, devices } from './fixtures.mjs';
-import { openViewer } from './helpers.mjs';
+import { openViewer, putAnyway } from './helpers.mjs';
 
 /* "What if i want to add or remove something from the list or rename
    something", and "something in the front of the shelf and something in the
@@ -126,6 +126,7 @@ test.describe('changing what is there', () => {
     await page.getByRole('button', { name: 'An empty bin' }).click();
     const at = await page.evaluate(() => { const v = window.__v3dView, r = v.renderer.domElement.getBoundingClientRect(), p = v.surfaces.find((s) => s.index === 3).hitbox.position.clone().project(v.camera); return [r.left + (p.x + 1) / 2 * r.width, r.top + (1 - p.y) / 2 * r.height]; });
     await page.mouse.click(...at);
+    await putAnyway(page);
     await expect(card(page)).toContainText('Nothing in here yet.');
     for (const t of ['Batteries', 'Tape']) { await page.locator('#v3d-apart-add').fill(t); await page.keyboard.press('Enter'); }
     expect(await inside(page)).toEqual(['Batteries', 'Tape']);
@@ -184,13 +185,25 @@ test.describe('changing what is there', () => {
     expect(await page.evaluate(() => window.__v3dView.items.find((i) => i.userData.name === 'Large containers').userData.lane)).toBe(0);
   });
 
-  test('where a box fills the shelf front to back, it says there is no room behind', async ({ page }) => {
+  test('where a box fills the shelf front to back, it says there is no room behind and asks', async ({ page }) => {
     await openViewer(page);
     await choose(page, 'Daily snacks');
-    const before = await page.evaluate(() => JSON.stringify(window.__v3dView.placements()));
+    const now = () => page.evaluate(() => JSON.stringify(window.__v3dView.placements()));
+    const lane = () => page.evaluate(() => window.__v3dView.placements().find((p) => /daily-snacks$/.test(p.itemId)).lane || 0);
+    const before = await now();
     await page.locator('[data-move="depth"]').click();
-    await expect(page.locator('#toast')).toContainText('No room behind');
-    expect(await page.evaluate(() => JSON.stringify(window.__v3dView.placements()))).toBe(before);
+    await expect(page.locator('#v3d-ask')).toContainText('No room behind');
+    await page.waitForTimeout(400);
+    await page.locator('#v3d-ask-no').click();
+    expect(await now()).toBe(before);
+    await page.locator('[data-move="depth"]').click();
+    await page.waitForTimeout(400);
+    await page.locator('#v3d-ask-yes').click();
+    await expect(page.locator('#v3d-move-name')).toContainText('back');
+    expect(await lane()).toBeGreaterThan(0);
+    await page.locator('[data-move="done"]').click();
+    await saveAndReopen(page);
+    expect(await lane()).toBeGreaterThan(0);
   });
 });
 

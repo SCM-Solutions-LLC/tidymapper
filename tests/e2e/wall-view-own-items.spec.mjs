@@ -1,6 +1,7 @@
 import { test, expect } from 'playwright/test';
 import { validatePlan } from '../../supabase/functions/_shared/planSchema.js';
 import { PLAN_1218, SCAN_1218 } from '../fixtures/fridge-1216.mjs';
+import { ifAsked } from './helpers.mjs';
 
 /* Adding a thing by name in the wall view (js/itemLibrary.js, js/wallView.js
    `own`, js/screens/viewer3d.js). Saawan, 12-18: things come from the photo
@@ -103,6 +104,7 @@ async function addNamed(page, name) {
   await page.locator('#v3d-own-name').fill(name);
   await page.locator('#v3d-own-form button[type="submit"]').click();
   await tapShelf(page);
+  await ifAsked(page);
   return page.evaluate((n) => { const i = window.__v3dView.items.filter((q) => q.own && q.name === n).pop(); return { id: i.id, w: i.nat, h: i.hIn }; }, name);
 }
 
@@ -199,6 +201,7 @@ test('a heavy thing tapped onto a high shelf goes on the eye-level one, and drag
     await page.locator('#v3d-own-form button[type="submit"]').click();
     const at = await page.evaluate((k) => window.__v3dView.pointOn(k, 0.5, 0.5), String(top));
     await page.mouse.click(at.x, at.y);
+    await ifAsked(page);
     return page.evaluate((n) => window.__v3dView.items.find((q) => q.own && q.name === n), name);
   };
   const soup = await add('Canned soup');
@@ -210,5 +213,6 @@ test('a heavy thing tapped onto a high shelf goes on the eye-level one, and drag
   await page.evaluate(() => { const t = document.getElementById('toast'); if (t) t.textContent = ''; });
   await page.locator(`.wv-item[data-item-id="${soup.id}"]`).click();
   await page.locator('#v3d-move [data-move="up"]').click();
+  await ifAsked(page);
   await expect(page.locator('#toast')).toContainText('“Canned soup” is above eye level');
 });

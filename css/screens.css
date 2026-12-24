@@ -307,6 +307,16 @@
 .v3d-guide-ok,.v3d-move .v3d-look{background:var(--primary);border-color:var(--primary);color:#fff}
 .v3d-guide-ok{min-height:44px;padding:0 18px;border:var(--rule);border-radius:var(--radius-pill);font-family:var(--sans);font-size:var(--fs-sm);font-weight:700;cursor:pointer}
 .v3d-place-cancel{width:auto;padding:0 14px;font-weight:700}
+/* The question about a shelf that is too full. Low on the screen and with
+   nothing dimmed behind it, so the thing it is about can be seen. */
+.v3d-ask{width:min(420px,calc(100vw - 24px));margin:auto auto max(16px,env(safe-area-inset-bottom));padding:16px 18px 18px;border:var(--rule);
+  border-radius:var(--radius-lg);background:var(--stock);color:var(--ink);box-shadow:0 10px 40px oklch(0.2 0.015 75 / .35);font-family:var(--sans)}
+.v3d-ask-top{margin:76px auto auto}
+.v3d-ask::backdrop{background:transparent}
+.v3d-ask h2{margin:0;font-family:var(--sans);font-size:var(--fs-lg);font-weight:800;line-height:1.25}
+.v3d-ask p{margin:6px 0 14px;font-size:var(--fs-sm);line-height:1.45}
+.v3d-ask-btns{display:flex;flex-wrap:wrap;gap:8px}
+.v3d-ask-btns .btn{flex:1 1 150px;min-height:44px}
 /* The inventory tray: a tall modal with its own scroll, one product a row. */
 .v3d-inv-modal{max-width:520px;max-height:min(86vh,720px);display:flex;flex-direction:column}
 .v3d-inv-title{margin:0;font-family:var(--sans);font-size:var(--fs-lg)}

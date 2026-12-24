@@ -15,24 +15,32 @@ export const PACK_GAP=1;
    about these widths answers it. A chosen product keeps its own width. */
 export const MIN_ORGANIZER_W={ 'clear-bin':6.5, tray:9, basket:8, divider:9, turntable:9, riser:11, 'door-rack':12, 'hook-rack':10 };
 
+/* Things that keep their sizes give up air before they are said not to fit. */
+const TIGHT_GAP=0.1;
+
 const widthOf=c=>c.on!=null?0:c.organizer?c.across*c.unitW+(c.across-1)*c.gap:c.units*c.unitW+(c.units-1)*c.gap;
 
 /**
  * @param {Array<{unitW:number, units?:number, gap?:number, organizer?:{type:string,qty:number,minW?:number,levels?:number,shares?:boolean}|null}>} entries in slot order
  * @param {number} usable inches of shelf
+ *   An organizer that says how it stands (`across`, `high`) keeps that.
+ * @param {{gap?:number, keep?:boolean}} [opts] `keep`: every size is settled, so nothing
+ *   is made smaller, fewer or restacked. What does not fit then overlaps evenly
+ *   along the shelf, and each column says by how many inches it is `over`.
  * @returns columns in the same order: centre, width, and how each is drawn.
  *   organizers: across x high; bare things: units. `on` is the index of the
  *   riser a bare thing stands on, when the shelf has no room beside it.
  */
-export function packShelf(entries,usable,gap=PACK_GAP){
+export function packShelf(entries,usable,{ gap=PACK_GAP, keep=false }={}){
   const cols=entries.map(e=>({
     organizer:e.organizer||null, unitW:e.unitW, gap:e.gap==null?gap:e.gap,
     units:Math.max(1,e.units||1), on:null,
-    across:e.organizer?Math.max(1,e.organizer.qty):0, high:1,
+    across:e.organizer?Math.max(1,e.organizer.across||e.organizer.qty):0, high:e.organizer&&e.organizer.high||1,
   }));
   const standing=()=>cols.filter(c=>c.on==null);
   const total=()=>standing().reduce((n,c)=>n+widthOf(c),0)+gap*Math.max(0,standing().length-1);
   const over=()=>total()-usable>1e-6;
+  if(keep) return packKept(cols,usable,gap,over);
 
   // 1. Fewer copies of a loose thing. They stand for "several", not a count.
   while(over()){
@@ -102,6 +110,70 @@ export function packShelf(entries,usable,gap=PACK_GAP){
   return cols;
 }
 
+/* The same row when everything in it already has its size: first a loose thing
+   goes back up on the riser that has a place for it, then the air between
+   things closes up, and only then is the shelf too full. */
+function packKept(cols,usable,gap,over){
+  for(let i=0;i<cols.length&&over();i++){
+    if(cols[i].organizer) continue;
+    const host=[i-1,i+1].find(j=>cols[j]&&cols[j].organizer&&!cols.some(c=>c.on===j)&&widthOf(cols[i])<=(cols[j].organizer.free||0));
+    if(host!=null) cols[i].on=host;
+  }
+  const list=cols.filter(c=>c.on==null);
+  const wide=list.reduce((n,c)=>n+widthOf(c),0), between=Math.max(0,list.length-1);
+  const least=wide+TIGHT_GAP*between, by=least-usable>0.05?least-usable:0;
+  const g=between?Math.min(gap,Math.max(TIGHT_GAP,(usable-wide)/between)):0;
+  const air=by?0:Math.max(0,usable-wide-g*between)/Math.max(1,list.length);
+  /* Too full: the first and the last stay on the shelf, and what is between
+     them closes over itself by the same share everywhere. */
+  const first=list.length?widthOf(list[0])/2:0, last=list.length?widthOf(list[list.length-1])/2:0;
+  const share=by?Math.max(0,usable-first-last)/Math.max(1e-6,least-first-last):1;
+  let x=0;
+  for(const c of list){
+    c.width=widthOf(c);
+    c.center=by?(list.length>1?-usable/2+first+(x+c.width/2-first)*share:0):-usable/2+air/2+x+c.width/2;
+    x+=c.width+g+air;
+  }
+  cols.forEach((c,j)=>{
+    const guest=cols.find(k=>k.on===j);
+    if(!guest) return;
+    const part=c.width/2, before=cols.indexOf(guest)<j?-1:1;
+    c.top={ center:c.center-before*part/2, width:part };
+    Object.assign(guest,{ center:c.center+before*part/2, width:part });
+  });
+  cols.forEach(c=>{ c.over=by; c.squeezed=by>0; });
+  return cols;
+}
+
+/**
+ * A row that is too long for its shelf, stood two deep. Going along the
+ * shelf, each thing takes the front or the back, whichever lets it start
+ * sooner; two that are together deeper than the shelf cannot share a place.
+ * @param {Array<{width:number, deep:number, back?:boolean}>} cols in slot order; `back`: its owner wants it behind
+ * @param {number} usable inches of shelf
+ * @param {number} depth inches from its front edge to its back
+ * @returns {number} inches it is still too long by. Each column is given its
+ *   `center` and its `rank` (1 is the back).
+ */
+export function twoDeep(cols,usable,depth,gap=TIGHT_GAP){
+  const placed=[[],[]];
+  const startIn=(c,rank)=>Math.max(0,...placed[rank].map(p=>p.b+gap),...placed[1-rank].filter(p=>p.deep+c.deep>depth).map(p=>p.b+gap));
+  let end=0;
+  for(const c of cols){
+    const front=startIn(c,0), behind=startIn(c,1);
+    c.rank=c.back||behind<front-1e-6?1:0;
+    const a=c.rank?behind:front;
+    c.center=a+c.width/2;
+    placed[c.rank].push({ b:a+c.width, deep:c.deep });
+    end=Math.max(end,a+c.width);
+  }
+  const by=end-usable>0.05?end-usable:0;
+  const lo=Math.min(...cols.map(c=>c.center)), hi=Math.max(...cols.map(c=>c.center));
+  const first=lo, last=end-hi, share=by&&hi>lo?Math.max(0,usable-first-last)/(hi-lo):1;
+  cols.forEach(c=>{ c.center=by?-usable/2+first+(c.center-lo)*share:c.center-end/2; });
+  return by;
+}
+
 /* Which place in the row a thing dropped at `offset` takes: after everything
    whose middle is to its left. `centers` is the row as packed without it, so
    the answer does not change as the others move aside to make room. */
@@ -133,6 +205,12 @@ export function contentsOf({ type, tall=false, tierY=null, tiers=3, w, h, d, flo
       const spots=contentsOf({ type,tall,tierY,tiers,w,h,d,floor,across,high,pitch,kind,size,baseH:baseH*less,maxH,top,by:less });
       if(spots.length>best.length) best=spots;
       if(best.length>=want) break;
+    }
+    /* More than stands in it at all, because its owner said so: heaped. */
+    const layer=best.length, lift=Math.max(...best.map(s=>s.h))*0.8;
+    while(best.length<want){
+      const k=best.length, under=best[k%layer], up=Math.floor(k/layer);
+      best.push({ ...under, x:under.x+(up%2?0.5:-0.5), y:under.y+up*lift });
     }
     return best;
   }

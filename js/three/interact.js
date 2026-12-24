@@ -18,7 +18,7 @@ import {
 export const TOUCH_SLOP_PX=10;
 export const TOUCH_PICK_PX=28;
 
-export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSelect, onSurfaceTap, onOpen }={}){
+export function attachDrag(view, { onDrop, canDrop, onRejectDrop, onOver, announce, onSelect, onSurfaceTap, onOpen }={}){
   const { renderer, camera, controls, items, shelves, reflow, requestRender }=view;
   const surfaces=(view.surfaces||shelves).slice().sort((a,b)=>a.index-b.index);
   const canvas=renderer.domElement;
@@ -127,17 +127,41 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
   const GRAB_FADE_PX=90;
   let before=null, grab=null;
 
-  function remember(){
-    before=items.map(m=>({ m, shelfIndex:m.userData.shelfIndex, slot:m.userData.slot, lane:m.userData.lane, underHost:m.userData.underHost||null }));
-  }
-  function putAllBack(){
-    (before||[]).forEach(b=>Object.assign(b.m.userData,{ shelfIndex:b.shelfIndex, slot:b.slot, lane:b.lane, underHost:b.underHost }));
+  const places=()=>items.map(m=>({ m, at:{ shelfIndex:m.userData.shelfIndex, slot:m.userData.slot, lane:m.userData.lane, tight:!!m.userData.tight, underHost:m.userData.underHost||null } }));
+  const putAt=list=>(list||[]).forEach(b=>Object.assign(b.m.userData,b.at));
+  function remember(){ before=places(); }
+  function putAllBack(){ putAt(before); }
+
+  /* A thing was set down where there is not enough room. It stays only if its
+     owner says so (onOver, which answers whether it asked): it is shown where
+     it went, at its own size, while they decide. `from` is where everything
+     stood before. */
+  function ifItFits(item, from, done){
+    const was=from.find(b=>b.m===item).at, target=surfaceOf(item);
+    const over=onOver&&view.overOf&&was.shelfIndex!==item.userData.shelfIndex?view.overOf(item):null;
+    /* The question takes the focus and the keyboard's choice with it; its
+       answer gives the focus back, so the choice comes back too. */
+    const wasChosen=chosen;
+    const rechoose=()=>{
+      if(!wasChosen||document.activeElement!==canvas) return;
+      chosen=hovered=wasChosen;
+      if(chosen.userData.label) chosen.userData.label.visible=true;
+    };
+    const back=()=>{
+      putAt(from);
+      reflow();
+      rechoose();
+      if(item===selected&&onSelect) onSelect(item, surfaceName(surfaceOf(item)));
+      say(`${item.userData.name} is back on ${surfaceName(surfaceOf(item))}.`);
+      requestRender();
+    };
+    if(!over||!onOver(item, target, over, { keep:()=>{ rechoose(); done(); requestRender(); }, back })) done();
   }
   function sit(item, shelfIndex, slot){
     items.filter(m=>m!==item&&m.userData.shelfIndex===shelfIndex).sort(bySlot)
       .forEach((m,i)=>{ m.userData.slot=i>=slot?i+1:i; });
     // The back of one shelf is not the back of the next.
-    if(item.userData.shelfIndex!==shelfIndex) item.userData.lane=0;
+    if(item.userData.shelfIndex!==shelfIndex) Object.assign(item.userData,{ lane:0, tight:false });
     item.userData.shelfIndex=shelfIndex;
     item.userData.slot=slot;
     // Moved by hand: it no longer stands under a riser (scene.js reflow).
@@ -301,7 +325,8 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
       if(click&&!e.button&&e.pointerType!=='touch'){ select(on); if(!on) surfaceTapped(e); }
       return;
     }
-    const item=dragging;
+    const item=dragging, from=before;
+    let setDown=null;
     dragging=null;
     controls.enabled=true;
     glow(item, 0x000000);
@@ -319,7 +344,7 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
       if(onRejectDrop) onRejectDrop(item, dragSurface);
     }else if(dragSurface){
       // dragTo already gave it its place.
-      if(onDrop) onDrop(item, dragSurface);
+      setDown=dragSurface;
     }
     reflow();
     if(item.userData.label) item.userData.label.visible=false;
@@ -332,6 +357,7 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
       glow(item, SELECTED_GLOW);
       if(item.userData.label) item.userData.label.visible=true;
     }
+    if(setDown) ifItFits(item, from, ()=>{ if(onDrop) onDrop(item, setDown); });
   }
 
   function onLeave(){
@@ -355,6 +381,7 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
   const ordered=()=>items.slice().sort((a,b)=>(a.userData.shelfIndex-b.userData.shelfIndex)||bySlot(a,b));
   let chosen=null;      // the item the arrows are on
   let held=null;        // the item being carried
+  let heldFrom=null;    // and where everything else stood
   let origin=null;      // where the held item came from, for Escape and a refused drop
 
   function lift(item){
@@ -368,6 +395,7 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
     glow(item, 0x000000);
   }
   function placeAt(item, shelfIndex, slot, underHost=null, lane=item.userData.shelfIndex===shelfIndex?item.userData.lane:0){
+    if(!lane) item.userData.tight=false;
     const others=items.filter(m=>m!==item&&m.userData.shelfIndex===shelfIndex).sort(bySlot);
     item.userData.shelfIndex=shelfIndex;
     item.userData.underHost=underHost;
@@ -394,11 +422,16 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
   function toDepth(item, back){
     if(!item||!view.setDepth) return false;
     const at=view.depthOf(item);
-    if(!at||!view.setDepth(item, back)) return false;
-    if(onDrop) onDrop(item, surfaceOf(item));
-    say(`${item.userData.name} is at the ${back?'back':'front'} of ${surfaceName(surfaceOf(item))}.`);
-    if(onSelect&&item===selected) onSelect(item, surfaceName(surfaceOf(item)));
-    requestRender();
+    if(!at) return false;
+    const done=()=>{
+      if(!view.setDepth(item, back, true)) return;
+      if(onDrop) onDrop(item, surfaceOf(item));
+      say(`${item.userData.name} is at the ${back?'back':'front'} of ${surfaceName(surfaceOf(item))}.`);
+      if(onSelect&&item===selected) onSelect(item, surfaceName(surfaceOf(item)));
+      requestRender();
+    };
+    if(back&&!at.can&&onOver&&onOver(item, surfaceOf(item), { behind:at.inches }, { keep:done, back:()=>{} })) return true;
+    done();
     return true;
   }
 
@@ -416,6 +449,7 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
   function pickUp(){
     if(!chosen){ choose(1); return; }
     held=chosen;
+    heldFrom=places();
     origin={ shelfIndex:held.userData.shelfIndex, slot:held.userData.slot, lane:held.userData.lane, underHost:held.userData.underHost||null };
     lift(held);
     say(`Picked up ${held.userData.name}. Up and Down carry it to another shelf, Left and Right move it along, Space puts it down, Escape puts it back.`);
@@ -451,8 +485,10 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
       putBack(item, `${item.userData.name} cannot go on ${surfaceName(target)}.`);
     }else{
       reflow();
-      if(onDrop) onDrop(item, target);
-      say(`Put down ${item.userData.name} on ${surfaceName(target)}.`);
+      ifItFits(item, heldFrom, ()=>{
+        if(onDrop) onDrop(item, target);
+        say(`Put down ${item.userData.name} on ${surfaceName(target)}.`);
+      });
     }
     origin=null;
   }
@@ -516,10 +552,13 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
       say(`${item.userData.name} is already at the ${dSlot<0?'start':'end'} of ${surfaceName(target)}.`);
       return false;
     }
+    const from=places();
     placeAt(item, target.index, slot);
-    if(onDrop) onDrop(item, target);
-    say(`${item.userData.name} on ${surfaceName(target)}, position ${slot+1} of ${others.length+1}.`);
     if(onSelect) onSelect(item, surfaceName(target));
+    ifItFits(item, from, ()=>{
+      if(onDrop) onDrop(item, target);
+      say(`${item.userData.name} on ${surfaceName(target)}, position ${slot+1} of ${others.length+1}.`);
+    });
     requestRender();
     return true;
   }

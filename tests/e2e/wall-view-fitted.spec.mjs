@@ -1,4 +1,5 @@
 import { test, expect } from 'playwright/test';
+import { ifAsked } from './helpers.mjs';
 
 /* The front-on editor for the units that are not plain shelves or drawers
    (js/wallParts.js): a closet with a rod, a counter, a sink cabinet, a
@@ -62,6 +63,7 @@ async function drag(page, id, [key, fx, fy]) {
   for (let i = 1; i <= 10; i++) await page.mouse.move(from[0] + (to.x - from[0]) * i / 10, from[1] + (to.y - from[1]) * i / 10);
   await page.mouse.up();
   await page.waitForTimeout(550);
+  await ifAsked(page);
 }
 
 for (const [space, setup, layout] of FITTED) {
@@ -150,6 +152,7 @@ test('a closet: clothes hang from the rod, fold on a shelf, and nothing that can
   at = await pointOn(page, floor.key, 0.5, 0.8);
   await page.mouse.click(at.x, at.y);
   await expect.poll(async () => (await things(page)).filter((t) => t.bin).map((t) => t.sk)).toEqual([floor.key]);
+  await ifAsked(page);
 
   // Something added on the rod is clothing, and hangs.
   await page.locator('#v3d-own-btn').click();
@@ -158,6 +161,7 @@ test('a closet: clothes hang from the rod, fold on a shelf, and nothing that can
   at = await pointOn(page, rods[0].key, 0.5, 0.1);
   await page.mouse.click(at.x, at.y);
   await expect.poll(async () => (await things(page)).find((t) => t.name === 'Winter coat')).toMatchObject({ sk: rods[0].key, hung: true });
+  await ifAsked(page);
 
   // The rod from above: the clothes across it, between the wall and the front of the closet.
   const onRod = (await things(page)).filter((t) => t.sk === rods[0].key).length;

@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures.mjs';
+import { putAnyway } from './helpers.mjs';
 
 /* The 3D drawing was a bare canvas: no role, no name, not focusable, and
    rearranging was drag-only, so from the keyboard it could be looked at and
@@ -71,6 +72,7 @@ test('Space, Down and Space carry an item to the shelf below, through the same d
   await page.keyboard.press('ArrowDown');
   expect(await live(page)).toMatch(new RegExp(`^${name} on .+, position \\d+ of \\d+\\.$`));
   await page.keyboard.press('Space');
+  await putAnyway(page);
   expect(await live(page)).toMatch(new RegExp(`^Put down ${name} on `));
   const after = await item(page, name);
   expect(after.shelf, 'the item moved down one shelf').toBe(before.shelf + 1);
@@ -82,6 +84,9 @@ test('Space, Down and Space carry an item to the shelf below, through the same d
     return window.__v3dView.placements().find((p) => p.itemId === m.userData.itemId);
   }, name);
   expect(placed.shelfIndex, 'the arrangement records the move').toBe(before.shelf + 1);
+  // The question gave the keyboard back to the drawing: the arrows go on from here.
+  await page.keyboard.press('Space');
+  expect(await live(page)).toMatch(new RegExp(`^Picked up ${name}\\.`));
 });
 
 test('Escape puts a carried item back where it was', async ({ page }) => {

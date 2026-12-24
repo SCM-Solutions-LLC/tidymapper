@@ -18,8 +18,10 @@
 import { contentsFor } from './contentsExamples.js';
 import { cleanItemName } from './itemLibrary.js';
 
-/** The most lines one box's list may hold. */
+/** As many as one box's list shows well. Past this its owner is asked, and
+ *  may go on; saved lists stop at `LONGEST`, which only a mistake reaches. */
 export const MOST_INSIDE = 12;
+const LONGEST = 100;
 
 /* The wall view stands each bottle of "Beer bottles" on its own, as `<id>~2`;
    they are one line of the plan. A thing or bin of one's own is itself. */
@@ -36,7 +38,7 @@ export function cleanEdits(raw) {
     const name = typeof e.name === 'string' ? cleanItemName(e.name) : '';
     if (name) edit.name = name;
     if (Array.isArray(e.things)) {
-      edit.things = e.things.filter(t => t && typeof t.name === 'string' && cleanItemName(t.name)).slice(0, MOST_INSIDE)
+      edit.things = e.things.filter(t => t && typeof t.name === 'string' && cleanItemName(t.name)).slice(0, LONGEST)
         .map(t => ({ name: cleanItemName(t.name), kind: typeof t.kind === 'string' ? t.kind : null }));
     }
     if (e.gone === 'all' || e.gone === 'one') edit.gone = e.gone;
@@ -129,14 +131,14 @@ export function renameThing(work, id, planName, text) {
 const inBin = (work, id) => work.placements.filter(p => binIdOf(p) === String(id)).sort((a, b) => (a.slot || 0) - (b.slot || 0));
 const plain = list => list.map(t => ({ name: t.name, kind: t.kind || null }));
 
-export function addInside(work, id, list, text) {
+export function addInside(work, id, list, text, { anyway = false } = {}) {
   const name = cleanItemName(text);
   if (!name) return null;
   if (isBin(work, id)) {
-    if (inBin(work, id).length >= MOST_INSIDE) return null;
+    if (!anyway && inBin(work, id).length >= MOST_INSIDE) return null;
     return addThing(work, name, work.containers.find(c => String(c.id) === String(id)).shelfIndex, `in:${id}`);
   }
-  return list.length >= MOST_INSIDE ? null : withEdit(work, id, { things: [...plain(list), { name, kind: null }] });
+  return (!anyway && list.length >= MOST_INSIDE) || list.length >= LONGEST ? null : withEdit(work, id, { things: [...plain(list), { name, kind: null }] });
 }
 /** `stays` on the answer: it was the plan's own, so it is out on the shelf. */
 export function removeInside(work, id, list, at) {

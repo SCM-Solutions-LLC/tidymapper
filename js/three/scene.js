@@ -12,7 +12,7 @@ import { evenShelfFracs } from './viewerOptions.js';
 import { roomPlanFor, boardYsFromFracs, gapsAboveFor, cabinetShelfGeometry, hangsDoorRows } from './roomBoards.js';
 import { measuredCapacityProfile, naturalItemWidth, naturalOrganizerWidth, visualUnitCount } from './capacity.js';
 import { createOrganizerModels, FLOOR_IN, RACK_TIERS, isTallRack, rackTierY } from './organizerModels.js';
-import { packShelf, slotForOffset, contentsOf, MIN_ORGANIZER_W } from './shelfPack.js';
+import { packShelf, twoDeep, slotForOffset, contentsOf, MIN_ORGANIZER_W, PACK_GAP } from './shelfPack.js';
 import { createGlide } from './glide.js';
 import { createTeardown } from './teardown.js';
 import { toolShape, toolParts, TOOL_ASPECT, trueColor, isBag } from './pieces.js';
@@ -688,7 +688,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
      of (js/contentsExamples.js): itself, or a few typical ones for a line
      that only names a kind, which is what `example` says. What its owner
      changed (js/arrangeEdits.js) goes over the plan's own words. */
-  function addItem({ id, name:planName, kind, size, flags, shelfIndex, slot, lane=0, underHost=null, things=null, color, h, depth }){
+  function addItem({ id, name:planName, kind, size, flags, shelfIndex, slot, lane=0, tight=false, underHost=null, things=null, color, h, depth }){
     const edit=edits[lineOf(id)]||null;
     const name=edit&&edit.name||planName;
     const made=things?{ example:false, things }:contentsWith(edit,planName);
@@ -706,7 +706,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     const mesh=createSemanticItem(first&&first.kind===kind?first.name:name,kind,color,!made.example);
     const { aspect }=mesh.userData;
     mesh.scale.set(1,h,depth);
-    mesh.userData={ itemId:id, name, planName, flags, size, kind, aspect, shelfIndex, slot, lane, underHost,
+    mesh.userData={ itemId:id, name, planName, flags, size, kind, aspect, shelfIndex, slot, lane, tight, underHost,
       things:list, example:made.example, listed:!!(things||(edit&&edit.things)),
       baseColor:color, baseH:h, displayCopies:[], visualUnitCount:1 };
     scene.add(mesh);
@@ -721,13 +721,22 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
   }
 
   const laneIn=at=>Number.isInteger(at.lane)&&at.lane>0?at.lane:0;
+  /* The plan's own shelves, thing by thing, with a stand-in for one that is
+     not drawn on its own (in a bin, or taken off). What size each thing has
+     is settled here, once (settleSizes), wherever it has been moved since. */
+  const homes=[];
+  const standIn=(it,row,idx,data)=>homes.push({ home:row.shelfIndex, idx, m:{ scale:{ y:data.baseH }, userData:{ itemId:'', things:[], size:it.size, organizer:null, ...data } } });
   let colorI=0;
   map.forEach(row=>{
     (row.items||[]).forEach((it,idx)=>{
       const planId=itemIdFor(row.shelfIndex, idx, it.name);
       const elsewhere=binned.has(planId)||!!(edits[planId]&&edits[planId].gone==='one');
       const rest=elsewhere?looseUnit(planId):null;
-      if(elsewhere&&!rest) return;   // all of it is in a bin
+      if(elsewhere&&!rest){   // all of it is in a bin
+        const kind=semanticItemKind(it.name,(row&&row.surface)||'shelf');
+        standIn(it,row,idx,{ kind, baseH:semanticItemHeight(kind,it.size), away:true });
+        return;
+      }
       /* Taken off the drawing by its owner. The box the plan bought for it
          goes too: handed on, it would turn up round some other thing. */
       const gone=isGone(edits,planId);
@@ -741,12 +750,15 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
       const mesh=gone?null:addItem({ id, name:it.name, kind, size:it.size, flags:it.flags||[], color, h,
         depth:Math.min(KIND_DEPTH[kind]||5,D*0.55),
         shelfIndex: placed?placed.shelfIndex:row.shelfIndex,
-        slot: placed?placed.slot:idx, lane:placed?laneIn(placed):0,
+        slot: placed?placed.slot:idx, lane:placed?laneIn(placed):0, tight:!!(placed&&placed.tight),
         /* Put under a shelf riser in the wall view (spot 'under:<host id>').
            Honoured by reflow while the host is on the same shelf with a
            shelf riser; dragging the item clears it (interact.js). */
         underHost: placed&&placed.shelfIndex===row.shelfIndex&&typeof placed.spot==='string'
           &&placed.spot.startsWith('under:')?placed.spot.slice(6):null });
+      if(mesh) homes.push({ home:row.shelfIndex, idx, m:mesh });
+      else standIn(it,row,idx,{ kind, baseH:h });
+      const at=homes[homes.length-1].m;
       /* Only needs that still owe something are offered to the matcher, so a
          satisfied need stops shadowing the ones behind it. */
       const availableNeeds=(organizerPlan.productNeeds||[])
@@ -782,6 +794,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
         if(claimedRowOrganizers.has(row.shelfIndex)) organizerSpec=null;
         else claimedRowOrganizers.add(row.shelfIndex);
       }
+      if(organizerSpec&&!mesh) at.userData.organizer={ userData:{ type:organizerSpec.type, spec:organizerSpec } };
       if(organizerSpec&&mesh){
         const organizer=createOrganizer(organizerSpec.type);
         organizer.userData.spec=organizerSpec;
@@ -809,7 +822,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     const rough=kind==='garment'?null:roughSize(d.name,d.size);
     addItem({ id, name:String(d.name), kind, size:d.size||'m', flags:[], color:ITEM_PALETTE[(colorI++)%ITEM_PALETTE.length],
       h:rough?rough.h:semanticItemHeight(kind,d.size), depth:Math.min(KIND_DEPTH[kind]||5,D*0.55),
-      shelfIndex:sh.index, slot:Number(placed.slot)||0, lane:laneIn(placed) });
+      shelfIndex:sh.index, slot:Number(placed.slot)||0, lane:laneIn(placed), tight:!!placed.tight }).userData.ownW=rough?rough.w:0;
   });
   bins.forEach(bin=>{
     const sh=surfaceAt(bin.shelfIndex);
@@ -818,7 +831,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     // Drawn as the first thing in it, not as a box called "Bin".
     const kind=bin.holds.length?semanticItemKind(bin.holds[0].name,'shelf'):'container';
     const mesh=addItem({ id:bin.id, name:label||'Bin', kind, size:'m', flags:[], color:ITEM_PALETTE[(colorI++)%ITEM_PALETTE.length],
-      h:bin.holds.length?semanticItemHeight(kind,'m'):6, depth:4, shelfIndex:sh.index, slot:Number(bin.slot)||0, lane:laneIn(bin),
+      h:bin.holds.length?semanticItemHeight(kind,'m'):6, depth:4, shelfIndex:sh.index, slot:Number(bin.slot)||0, lane:laneIn(bin), tight:!!bin.tight,
       things:bin.holds.length?bin.holds.map(h=>({ name:h.name, kind:null })):[{ name:label||'Bin', kind:null }] });
     mesh.userData.bin=bin;
     mesh.userData.things=bin.holds.length?mesh.userData.things:[];
@@ -875,9 +888,11 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
          in a drawer is drawn with a divider, and every pantry item with a
          basket once the plan says "reuse your baskets", so a row is rarely
          free by that test. An item carrying one of those gives it up. */
-      const free=items.find(m=>m.userData.shelfIndex===row.shelfIndex&&!m.userData.organizer)
-        ||items.find(m=>m.userData.shelfIndex===row.shelfIndex&&m.userData.organizer&&!m.userData.bin
-          &&m.userData.organizer.userData.spec.source!=='plan');
+      /* By the shelf the plan put it on, not where it now stands: a box must
+         not turn up round something because it was moved. */
+      const here=homes.filter(q=>q.home===row.shelfIndex&&!q.m.userData.away).map(q=>q.m);
+      const free=here.find(m=>!m.userData.organizer)
+        ||here.find(m=>m.userData.organizer.userData.spec.source!=='plan');
       if(!free) continue;
       if(wantH&&wantH>surfaceClearance(surface)) continue;
       if(wantD&&wantD>surfaceDepth(surface)) continue;
@@ -894,6 +909,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
         targetZone:need.targetZone||'',needKey:key,needType:need.type||'',spilled:true,
         addedByUser:!!need.addedByUser,
       };
+      if(!items.includes(free)){ free.userData.organizer={ userData:{ type, spec } }; continue; }
       const organizer=createOrganizer(type);
       organizer.userData.spec=spec;
       organizer.userData.displayCopies=[];
@@ -1054,7 +1070,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
   /* One shelf's row, measured and packed (shelfPack.js): what each thing in
      `here` is drawn as and where along the shelf it stands. Moves nothing,
      so a drag can also ask how the row stands without the thing in hand. */
-  function planRow(sh, here, underOf){
+  function planRow(sh, here, underOf, settling=false){
     const n=Math.max(1,here.length);
     /* `gap` is the pitch to the next board, and for a surface with nothing
        above it (a garage rack's top shelf, a wall shelf) the builder says so
@@ -1088,6 +1104,8 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
         row.units=representativeItems?visualUnitCount({
           availableWidth:cell*0.86,kind,size:m.userData.size,surface:sh.kind,organizerType:null,
         }):1;
+        const { fix }=m.userData;
+        if(!settling&&fix) Object.assign(row,{ unitW:fix.w, units:fix.n, unitGap:fix.gap });
         return row;
       }
       const spec=organizer.userData.spec;
@@ -1120,10 +1138,16 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
         levels:type==='clear-bin'&&!sh.openAbove?Math.max(1,Math.floor(maxH/Math.max(1,row.h))):1,
         shares:type==='riser'&&!rack,
       };
+      const { fix }=m.userData;
+      if(!settling&&fix){
+        row.unitGap=fix.gap; row.unitW=fix.w; row.d=fix.d; row.visibleQty=fix.drawn;
+        row.h=row.under?Math.max(fix.h,Math.min(underH+1.2,Math.max(0.8,maxH-0.8))):fix.h;
+        row.pack={ type, qty:fix.drawn, across:fix.across, high:fix.high, free:fix.top?fix.w-fix.top:0 };
+      }
       return row;
     });
-    const columns=packShelf(rows.map(r=>({ unitW:r.unitW, units:r.units, gap:r.unitGap, organizer:r.pack })),usable);
-    return { rows, columns, gap, maxH, usable, shelfD, drawD };
+    const columns=packShelf(rows.map(r=>({ unitW:r.unitW, units:r.units, gap:r.unitGap, organizer:r.pack })),usable,{ keep:!settling });
+    return { rows, columns, gap, maxH, usable, shelfD, drawD, over:columns.length&&columns[0].over||0 };
   }
 
   /* ---------- the front of a shelf and the back ----------
@@ -1137,26 +1161,114 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
      it goes back once the way is clear. */
   const EDGE=0.25;         // from a thing to the shelf's edge, and between the two rows
   const looseDepth=(sh,kind,shelfD)=>Math.min(sh.itemDepth||shelfD*0.55,KIND_DEPTH[kind]||6);
+  const liesOn=(sh,kind)=>!!sh.lies&&(kind==='bottle'||kind==='can');
+
+  /* ---------- a thing keeps its size ----------
+
+     Saawan, 12-24: "when moving the objects, they should not necessarily
+     change the size and shape". Every size used to come from the shelf a
+     thing stood on at that moment, so a move made it taller, narrower, or
+     one jar where there were three, and its new neighbours with it. Now the
+     shelf the plan chose gives a thing its size, once, before anything that
+     was moved is put where it is. After that a shelf can be too full
+     (packShelf `keep`, overOf), and nothing on it is made to fit. */
+  function settleSizes(){
+    const byHome=new Map();
+    homes.forEach(q=>byHome.set(q.home,(byHome.get(q.home)||[]).concat(q)));
+    byHome.forEach((list,index)=>{
+      const sh=surfaces.find(s=>s.index===index);
+      if(!sh) return;
+      const plan=planRow(sh,list.sort((a,b)=>a.idx-b.idx).map(q=>q.m),null,true);
+      plan.rows.forEach((row,i)=>{
+        const col=plan.columns[i], { userData }=row.m;
+        if(row.organizer){
+          userData.fix={ w:col.unitW, h:row.h, d:row.type==='turntable'?col.unitW:row.d, gap:col.gap, across:col.across, high:col.high,
+            drawn:Math.min(row.visibleQty,col.across*col.high), maxH:plan.maxH, top:col.top?col.top.width:0 };
+          return;
+        }
+        const host=col.on!=null?plan.rows[col.on]:null, base=userData.baseH||row.m.scale.y;
+        userData.fix={ w:col.unitW, n:col.units, gap:col.gap,
+          h:liesOn(sh,row.kind)?Math.min(base,plan.shelfD*0.8):sh.kind==='rod'?base:Math.max(1.2,Math.min(base,plan.maxH-(host?host.h:0))),
+          d:host?Math.min(host.d*0.6,KIND_DEPTH[row.kind]||6):liesOn(sh,row.kind)?Math.min(KIND_DEPTH[row.kind]||6,plan.shelfD*0.55):looseDepth(sh,row.kind,plan.shelfD) };
+      });
+    });
+    /* What its owner added has no shelf of the plan's: a single thing at the
+       size its name says, and a bin that any shelf here can take. */
+    const boards=surfaces.filter(s=>s.kind==='shelf'), on=boards.length?boards:surfaces;
+    const least=f=>Math.min(...on.map(f));
+    items.forEach(m=>{
+      const u=m.userData;
+      if(u.fix) return;
+      if(!u.bin){
+        u.fix={ w:Math.max(1.5,Math.min(u.ownW||naturalItemWidth(u.kind,u.size),KIND_MAX_W[u.kind]||10)), n:1, gap:1.1, h:u.baseH, d:KIND_DEPTH[u.kind]||6 };
+        return;
+      }
+      const head=least(s=>{ const g=s.gap||gapAbove[s.index]||8; return (s.openAbove?Math.max(g,OPEN_HEADROOM):g)-1.4; });
+      u.fix={ w:Math.min(HAND_BIN_W,least(s=>s.length||W)), h:Math.max(3,Math.min(6,head-0.8)), d:Math.max(5,Math.min(13,least(s=>(Number(s.drawDepth)||surfaceDepth(s))*0.94))),
+        gap:PACK_GAP, across:1, high:1, drawn:1, maxH:Math.max(4,head), top:0 };
+    });
+  }
+
+  /* Things standing in front of others are far enough forward to clear them,
+     past the shelf's edge if that is what it takes. */
+  function pushForward(plan, isBack){
+    const { columns, drawD }=plan, back=columns.filter(isBack);
+    columns.forEach(c=>{
+      if(isBack(c)||c.on!=null) return;
+      const behind=back.filter(b=>Math.abs(b.center-c.center)<(b.width+c.width)/2-0.05);
+      if(!behind.length) return;
+      const clear=-drawD/2+EDGE*2+Math.max(...behind.map(b=>b.deep))+c.deep/2-ITEM_NORMAL_OFFSET;
+      c.out=Math.max(c.out,Math.min(clear,drawD/2));
+    });
+    columns.forEach(c=>{ if(c.on!=null) c.out=columns[c.on].out; });
+  }
+  /* More than fits side by side stands two deep, where the shelf is deep
+     enough for that. Clothes on a rod are pushed together instead: a hanger
+     is an inch or two, whatever the width of the shirt on it. */
+  function crowd(sh, plan){
+    if(sh.kind==='rod'){ plan.over=Math.max(0,plan.over-plan.usable); return; }
+    const row=plan.columns.filter(c=>c.on==null);
+    row.forEach(c=>{ c.back=plan.rows[plan.columns.indexOf(c)].m.userData.lane>0; });
+    plan.over=twoDeep(row,plan.usable,hasBack(sh)?plan.drawD-EDGE*3:0);
+    if(!row.some(c=>c.rank)){ row.forEach((c,i)=>{ c.rank=i%2; }); }
+    row.forEach(c=>{ c.out=(c.rank?-1:1)*Math.max(0,(plan.drawD-c.deep)/2-EDGE)-ITEM_NORMAL_OFFSET; });
+    plan.columns.forEach(c=>{
+      if(c.on==null) return;
+      const host=plan.columns[c.on], part=host.width/2, side=plan.columns.indexOf(c)<c.on?-1:1;
+      c.center=host.center+side*part/2; host.top.center=host.center-side*part/2;
+    });
+    pushForward(plan,c=>c.rank===1);
+  }
   const hasBack=sh=>!['door','rod','pegboard'].includes(sh.kind)&&!sh.lies&&(Number(sh.drawDepth)||surfaceDepth(sh))>=8;
   function planShelf(sh, here, underOf){
     let backs=hasBack(sh)?here.filter(m=>m.userData.lane>0):[];
+    const forced=[];
     for(;;){
       const fronts=here.filter(m=>!backs.includes(m));
       const plan=planRow(sh,fronts,underOf);
-      const { drawD, shelfD }=plan;
-      const deepOf=(row,col)=>!row.organizer?looseDepth(sh,row.kind,shelfD):row.type==='turntable'?col.unitW:row.d;
+      const { drawD }=plan;
+      const deepOf=row=>row.m.userData.fix.d;
       plan.behind=new Set(backs);
-      plan.columns.forEach((col,i)=>{ col.deep=deepOf(plan.rows[i],col); });
+      plan.columns.forEach((col,i)=>{ col.deep=deepOf(plan.rows[i]); });
       plan.columns.forEach(col=>{
         const from=col.on==null?col:plan.columns[col.on];
         col.out=backs.length?Math.max(0,(drawD-from.deep)/2-EDGE)-ITEM_NORMAL_OFFSET:0;
       });
+      if(plan.over){
+        // No room side by side: all of it together, two deep.
+        const all=backs.length?planRow(sh,here,underOf):plan;
+        all.behind=plan.behind;
+        all.columns.forEach((col,i)=>{ col.deep=deepOf(all.rows[i]); });
+        all.over=all.over||plan.over;
+        crowd(sh,all);
+        return all;
+      }
       if(!backs.length) return plan;
       // Along the shelf, how much of its depth the front row takes.
       const front=plan.columns.filter(c=>c.on==null).map(c=>({ a:c.center-c.width/2, b:c.center+c.width/2, deep:c.deep })).sort((p,q)=>p.a-q.a);
       const half=plan.usable/2, taken=[], late=[];
       planRow(sh,backs,underOf).rows.forEach(row=>{
-        const deep=deepOf(row,row);
+        const deep=deepOf(row);
         const shut=front.filter(f=>f.deep+deep+EDGE*3>drawD).concat(taken).sort((p,q)=>p.a-q.a);
         const open=[];
         let x=-half;
@@ -1167,17 +1279,28 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
         const near=!front.length?0:(k?(front[k-1]||front[front.length-1]).b:-half)/2+(front[k]?front[k].a:half)/2;
         let best=null;
         open.forEach(([a,b])=>{
-          const col=packShelf([{ unitW:row.unitW, units:row.units, gap:row.unitGap, organizer:row.pack }],b-a)[0];
+          const col=packShelf([{ unitW:row.unitW, units:row.units, gap:row.unitGap, organizer:row.pack }],b-a,{ keep:true })[0];
           if(col.squeezed) return;
           const at=Math.max(a+col.width/2,Math.min(b-col.width/2,near));
           if(!best||Math.abs(at-near)<Math.abs(best.center-near)) best=Object.assign(col,{ center:at });
         });
+        /* No room behind, and its owner said to put it there anyway. */
+        if(!best&&row.m.userData.tight){
+          best=packShelf([{ unitW:row.unitW, units:row.units, gap:row.unitGap, organizer:row.pack }],plan.usable,{ keep:true })[0];
+          best.center=Math.max(best.width/2-half,Math.min(half-best.width/2,near));
+          forced.push(best);
+        }
         if(!best){ late.push(row.m); return; }
+        best.deep=deep;
         best.out=-Math.max(0,(drawD-deep)/2-EDGE)-ITEM_NORMAL_OFFSET;
         taken.push({ a:best.center-best.width/2-0.5, b:best.center+best.width/2+0.5 });
         plan.rows.push(row); plan.columns.push(best);
       });
-      if(!late.length) return plan;
+      if(!late.length){
+        if(forced.length) pushForward(plan,c=>plan.behind.has(plan.rows[plan.columns.indexOf(c)].m));
+        return plan;
+      }
+      forced.length=0;
       backs=backs.filter(m=>!late.includes(m));
     }
   }
@@ -1188,17 +1311,19 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     const sh=surfaces.find(s=>s.index===item.userData.shelfIndex);
     if(!sh||!hasBack(sh)||item.userData.isUnder) return null;
     if(item.userData.atBack) return { back:true, can:true, inches:surfaceDepth(sh) };
-    const was=item.userData.lane;
-    item.userData.lane=1;
+    const { lane:was, tight }=item.userData;
+    item.userData.lane=1; item.userData.tight=false;
     const onShelf=items.filter(m=>m.userData.shelfIndex===sh.index), underOf=tuckedUnder(onShelf), tucked=new Set(underOf.values());
-    const can=planShelf(sh,onShelf.filter(m=>!tucked.has(m)).sort((a,b)=>a.userData.slot-b.userData.slot),underOf).behind.has(item);
-    item.userData.lane=was;
+    const plan=planShelf(sh,onShelf.filter(m=>!tucked.has(m)).sort((a,b)=>a.userData.slot-b.userData.slot),underOf);
+    const can=plan.behind.has(item)&&!plan.over;
+    item.userData.lane=was; item.userData.tight=tight;
     return { back:false, can, inches:surfaceDepth(sh) };
   }
-  function setDepth(item, back){
+  function setDepth(item, back, anyway=false){
     const at=depthOf(item);
-    if(!at||(back&&!at.can)) return false;
+    if(!at||(back&&!at.can&&!anyway)) return false;
     item.userData.lane=back?1:0;
+    item.userData.tight=!!back&&!at.can;
     reflow();
     return true;
   }
@@ -1229,9 +1354,8 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
 
   function drawOrganized(sh, row, col, plan){
     const { m, kind, organizer, spec, type, rack, under }=row;
-    const { maxH, shelfD }=plan;
-    /* Round things stay round when the shelf makes them smaller. */
-    const orgW=col.unitW, orgH=row.h, orgD=type==='turntable'?col.unitW:row.d;
+    const { maxH, shelfD }=plan, { fix }=m.userData;
+    const orgW=col.unitW, orgH=row.h, orgD=row.d;
     const pitch=orgW+col.gap;
     const drawn=Math.min(row.visibleQty,col.across*col.high);
     const organizerVisuals=ensureOrganizerCopies(organizer,drawn);
@@ -1247,8 +1371,8 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
       type, tall, tiers:RACK_TIERS, tierY:rack?t=>rackTierY(orgH,t):null,
       w:orgW, h:orgH, d:orgD, floor:FLOOR_IN[type]||0.45,
       across:col.across, high:Math.min(col.high,Math.ceil(drawn/col.across)), pitch,
-      kind, size:m.userData.size, baseH:m.userData.baseH||m.scale.y, maxH,
-      top:col.top?{ center:col.top.center-col.center, width:col.top.width }:null,
+      kind, size:m.userData.size, baseH:m.userData.baseH||m.scale.y, maxH:Math.max(fix.maxH,orgH+1.2),
+      top:fix.top?{ center:col.top?col.top.center-col.center:0, width:fix.top }:null,
       want:m.userData.listed?m.userData.things.length:0,
     });
     /* A list its owner made is drawn as many as it says; an empty one is an
@@ -1285,21 +1409,23 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     organizer.userData.fits=row.requestedQty<=row.fitQty&&row.naturalW<=row.available&&
       (!row.requestedD||row.requestedD<=shelfD)&&orgH<=Math.max(maxH,surfaceClearance(sh));
     if(under) placeUnder(under,sh,{ offset:col.center, out:col.out, w:orgW, h:orgH*0.74, d:orgD });
-    return { labelY:Math.max(topY,orgH), front:orgD/2 };
+    return { labelY:Math.max(topY,orgH*col.high), front:orgD/2 };
   }
 
   function drawLoose(sh, row, col, plan){
     const { m, kind }=row;
-    const { maxH, drawD, shelfD }=plan;
+    const { maxH, drawD }=plan, { fix }=m.userData;
     const unitCount=col.units, w=col.unitW;
     /* On a bottle rack a bottle lies on its side, neck out: it is as tall
        there as it is wide, and its length runs front to back. */
-    const lies=!!sh.lies&&(kind==='bottle'||kind==='can');
+    const lies=liesOn(sh,kind);
     /* Up on a riser it stands at the riser's height, under the same board. */
     const host=col.on!=null?plan.rows[col.on]:null;
     const up=host?host.h:0;
-    const itemH=lies?w:Math.max(1.2,Math.min(m.userData.baseH||m.scale.y,maxH-up));
-    const itemD=host?Math.min(host.d*0.6,KIND_DEPTH[kind]||6):looseDepth(sh,kind,shelfD);
+    /* Clothes off the rod are folded to the shelf; everything else is as tall
+       here as anywhere. */
+    const itemH=lies?w:kind==='garment'&&sh.kind!=='rod'?Math.max(1.2,Math.min(fix.h,maxH-up)):fix.h;
+    const itemD=fix.d;
     const visuals=ensureDisplayCopies(m,unitCount);
     /* Two ranks where the shelf is deep enough for one, so a stocked shelf
        reads as depth rather than as a line of identical fronts. Odd copies
@@ -1320,7 +1446,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
         out:col.out-back+(wobble?wobble.depth*itemD*WOBBLE_DEPTH:0), up, w:own.w, h:own.h, d:itemD,
         yaw:wobble?wobble.yaw*WOBBLE_YAW:0,
       });
-      if(lies) visual.scale.set(w,Math.min(m.userData.baseH||8,shelfD*0.8),w);
+      if(lies) visual.scale.set(w,fix.h,w);
       visual.userData.depthRank=back?1:0;
     });
     m.userData.visualUnitCount=unitCount;
@@ -1339,10 +1465,12 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
       const n=here.length;
       if(!n) return;
       const plan=planShelf(sh,here,underOf);
+      sh.overBy=plan.over;
       onShelf.forEach(m=>{ m.userData.atBack=plan.behind.has(m); });
       plan.rows.forEach((row,i)=>{
         const col=plan.columns[i];
         const { labelY, front }=row.organizer?drawOrganized(sh,row,col,plan):drawLoose(sh,row,col,plan);
+        row.m.userData.topY=labelY;
         const lift=n>3?(i%2)*2.2:0;
         const center=col.top?col.top.center:col.center;
         const at=pointOnSurface(sh,center,ITEM_NORMAL_OFFSET+col.out+front+0.5);
@@ -1353,6 +1481,18 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
       });
     });
     requestRender();
+  }
+
+  /* By how many inches a thing where it now stands is more than its shelf
+     holds: across the shelf, under the board above, past the front edge. Null
+     when it fits. Asked after a move, for the owner to say whether it stays. */
+  function overOf(item){
+    const sh=surfaces.find(s=>s.index===item.userData.shelfIndex), u=item.userData;
+    if(!sh||u.isUnder||!u.fix) return null;
+    const flat=sh.kind==='rod'||sh.kind==='pegboard', lies=liesOn(sh,u.kind)&&!u.organizer;
+    const more=v=>(v>0.25?v:0);
+    const over={ wide:more(sh.overBy||0), tall:flat?0:more(u.topY-surfaceClearance(sh)), deep:flat?0:more((lies?u.fix.h:u.fix.d)-surfaceDepth(sh)) };
+    return over.wide||over.tall||over.deep?over:null;
   }
 
   /* ---------- carrying ----------
@@ -1408,6 +1548,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     return list;
   }
 
+  settleSizes();
   reflow();
   /* Everything still owed, not just what some row got partway through. A need
      no row ever matched used to be excluded here, which is how the warning
@@ -1778,7 +1919,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
   }
 
   return { scene, renderer, camera, controls, items, organizers, shelves, surfaces, reflow, setSize, dispose,
-    requestRender, slotFor, depthOf, setDepth, carry, setCarried, cameraPose, setCameraPose,
+    requestRender, slotFor, depthOf, setDepth, overOf, carry, setCarried, cameraPose, setCameraPose,
     unplacedOrganizerQty, mountedElsewhere, setZoneLabels, zoneLabelsOn(){ return zoneLabelsOn; },
     /* The space taken apart, box by box (teardown.js). */
     apart,
@@ -1788,16 +1929,16 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
        everything drawn here, what is in a bin included. */
     containers(){
       return items.filter(m=>m.userData.bin).map(m=>{
-        const { holds:_holds, lane:_lane, ...bin }=m.userData.bin, { shelfIndex, slot, lane }=m.userData;
-        return { ...bin, shelfIndex, slot, ...(lane?{ lane }:{}) };
+        const { holds:_holds, lane:_lane, tight:_tight, ...bin }=m.userData.bin, { shelfIndex, slot, lane, tight }=m.userData;
+        return { ...bin, shelfIndex, slot, ...(lane?{ lane }:{}), ...(lane&&tight?{ tight }:{}) };
       });
     },
     placements(){
       const out=[];
       items.forEach(m=>{
-        const { itemId, shelfIndex, slot, lane, bin, isUnder, underHost }=m.userData;
+        const { itemId, shelfIndex, slot, lane, tight, bin, isUnder, underHost }=m.userData;
         if(bin) bin.holds.forEach(h=>out.push({ itemId:h.p.itemId, shelfIndex, slot:h.p.slot, spot:`in:${bin.id}` }));
-        else out.push({ itemId, shelfIndex, slot, ...(lane?{ lane }:{}), ...(isUnder?{ spot:`under:${underHost}` }:{}) });
+        else out.push({ itemId, shelfIndex, slot, ...(lane?{ lane }:{}), ...(lane&&tight?{ tight }:{}), ...(isUnder?{ spot:`under:${underHost}` }:{}) });
       });
       return out;
     } };

@@ -105,6 +105,56 @@ function rejectReason(item){
   return '“'+name+'” doesn’t hang on a rod, so it went back where it was.';
 }
 
+/* ---------- too full, and put there anyway ----------
+
+   Saawan, 12-24: "if the user wants to override and add more than what should
+   be allowed, then they should let it happen but ask them if they want to
+   override". So room is never a refusal: the thing stands where it was put,
+   at its own size, and this asks whether it stays. The measurements are
+   rough, and the owner can see the shelf. */
+let askDone=null;
+function screenY(item){
+  if(!item||!view) return 0;
+  if(item.el) return item.el.getBoundingClientRect().bottom;
+  if(!view.renderer||!item.position) return 0;
+  const r=view.renderer.domElement.getBoundingClientRect(), p=item.position.clone().project(view.camera);
+  return r.top+(1-p.y)/2*r.height;
+}
+function askAnyway({ title, text, yes='Put it here anyway', no='Put it back', about=null, keep, back }){
+  const box=document.getElementById('v3d-ask');
+  if(!box||!box.showModal){ keep(); return; }
+  document.getElementById('v3d-ask-title').textContent=title;
+  document.getElementById('v3d-ask-text').textContent=text;
+  const yesBtn=document.getElementById('v3d-ask-yes'), noBtn=document.getElementById('v3d-ask-no');
+  yesBtn.textContent=yes; noBtn.textContent=no;
+  // At the foot of the screen, or the top when the thing itself is low on it.
+  box.classList.toggle('v3d-ask-top', screenY(about)>innerHeight*0.6);
+  const at=performance.now();
+  askDone=answer=>{ askDone=null; box.close(); (answer?keep:back)(); };
+  /* The finger that set the thing down is still sending its click, and a
+     button of this may now be under it. */
+  const press=answer=>e=>{ if(askDone&&!(e.detail&&performance.now()-at<350)) askDone(answer); };
+  yesBtn.onclick=press(true); noBtn.onclick=press(false);
+  box.oncancel=e=>{ e.preventDefault(); if(askDone) askDone(false); };
+  box.showModal();
+}
+/* A shelf its owner has said yes to is not asked about again for its width. */
+const filledAnyway=new Set();
+const inchesOver=v=>fmtIn(Math.max(1,v), isMetric());
+function askOver(item, surface, over, { keep, back }){
+  const { name }=item.userData;
+  const word=over.bin?'bin':mode==='wall'?wallWord().word:surface&&surface.kind==='drawer'?'drawer':'shelf';
+  const key=surface?surface.index:-1;
+  if(over.wide&&!over.tall&&!over.deep&&filledAnyway.has(key)) return false;
+  const say=over.bin?(over.big?['Too big for this bin',`“${name}” is wider than “${over.bin}”.`]:['This bin is full',`“${over.bin}” has no room left for “${name}”.`])
+    :over.behind?['No room behind',`“${name}” does not fit behind the others: this ${word} is ${fmtIn(over.behind, isMetric())} deep. The ones in front will stick out.`]
+    :over.tall?['Too tall for this spot',`“${name}” is about ${inchesOver(over.tall)} taller than the space here.`]
+    :over.deep?[`Too deep for this ${word}`,`“${name}” will stick out about ${inchesOver(over.deep)} past the front.`]
+    :[`This ${word} is full`,`With “${name}” here it is about ${inchesOver(over.wide)} over.`];
+  askAnyway({ title:say[0], text:say[1], about:item, keep:()=>{ if(over.wide) filledAnyway.add(key); keep(); }, back });
+  return true;
+}
+
 /* What a keyboard move did, for the live region beside the drawing. Cleared
    first so the same sentence twice in a row is read twice. */
 function announce3d(text){
@@ -227,7 +277,7 @@ function dragOptions(kids){
       showMoveBar(item, where);
       showBinPanel(item&&item.userData&&item.userData.container?item.userData.id:null);
     },
-    onBinFull(bin, big){ toast(big?'That is too big for a bin. It stays on the shelf.':`“${bin.name}” is full. Take something out, or add another bin.`); },
+    onOver(item, surface, over, answers){ return askOver(item, surface, over, answers); },
     onTop(surface){
       wallTop=surface?surface.key:null;
       closeShelfBar();
@@ -418,6 +468,14 @@ function redrawFrom(w){
   try{ rebuildScene(); } finally{ redrawing=false; placementsCarried=null; }
   markDirty();
 }
+/* Something new, put on a shelf: asked about when there is no room for it. */
+function addAndAsk(next, id, after){
+  const was=work();
+  if(!change(next,{ select:id })) return;
+  const item=view.items.find(m=>m.userData.itemId===id), over=item&&view.overOf&&view.overOf(item);
+  const keep=()=>{ if(after) after(); }, surface=over&&view.surfaces.find(s=>s.index===item.userData.shelfIndex);
+  if(!over||!askOver(item, surface, over, { keep, back:()=>change(was) })) keep();
+}
 /* `undo` is what to say beside the Undo button; `select` the thing to choose
    after. Taken apart, the same box is in front again. */
 function change(next,{ select=null, undo='' }={}){
@@ -451,15 +509,20 @@ function showUndo(){
   bar.classList.toggle('hide',!show);
   if(show) document.getElementById('v3d-undo-text').textContent=undoTo.text;
 }
-const FULL_LIST='That is as many as one box can list.';
 /* What the look-inside card may do (viewer3dApart.js); nothing for a visitor. */
 function boxEdits(){
   if(state.shareView) return null;
   const of=item=>[item.userData.itemId, item.userData.things];
-  const done=(next,opts)=>{ if(!next) toast(FULL_LIST); return change(next,opts); };
   return {
     rename:(item,text)=>change(renameThing(work(),item.userData.itemId,item.userData.planName,text)),
-    add:(item,text)=>done(addInside(work(),...of(item),text)),
+    add(item,text){
+      const next=addInside(work(),...of(item),text);
+      if(next||!cleanItemName(text)) return change(next);
+      askAnyway({ title:'This box is full', text:`It already lists ${item.userData.things.length} things. “${cleanItemName(text)}” would be piled on top.`,
+        yes:'Add it anyway', no:'Leave it out', back(){},
+        keep(){ change(addInside(work(),...of(item),text,{ anyway:true })); document.getElementById('v3d-apart-add')?.focus({ preventScroll:true }); } });
+      return false;
+    },
     renameInside:(item,at,text)=>change(renameInside(work(),...of(item),at,text)),
     removeInside(item,at){
       const next=removeInside(work(),...of(item),at), name=item.userData.things[at].name;
@@ -516,7 +579,7 @@ function placeOwn(raw){
   if(detach.clearSelection) detach.clearSelection();
   showPlaceBar(`${noHover()?'Tap':'Click'} the shelf for “${name}”.`);
   announce3d(`Choose where ${name} goes: tap a shelf in the drawing.`);
-  const add3d=(to)=>setTimeout(()=>{ const next=addThing(work(),name,to.index); change(next,{ select:next.id }); });
+  const add3d=(to)=>setTimeout(()=>{ const next=addThing(work(),name,to.index); addAndAsk(next,next.id); });
   detach.pickSurface(surface=>{
     showPlaceBar('');
     /* Heavy things and glass go at eye level or lower: a tap above the eye
@@ -528,6 +591,8 @@ function placeOwn(raw){
       if(!item) return;
       markDirty();
       view._select(item);
+      const over=view.overOf(item);
+      if(over) askOver(item, to, over, { keep(){}, back(){ view.own.remove(item.id); } });
     }else add3d(to);
     if(to!==surface){
       const where=low.eye?'the eye-level shelf':'a lower shelf';
@@ -567,7 +632,7 @@ function showBinPanel(id){
   document.getElementById('v3d-bin-sugg').innerHTML=info.suggestions.filter(t=>t!==info.label)
     .map(t=>chip('',`data-bin-label="${escapeHtml(t)}"`,`Call it “${t}”`)).join('');
   document.getElementById('v3d-bin-in').innerHTML=info.inside.map(i=>chip('',`data-bin-take="${escapeHtml(i.id)}" aria-label="Take ${escapeHtml(i.name)} out"`,`${i.name} ×`)).join('');
-  document.getElementById('v3d-bin-near').innerHTML=info.nearby.map(i=>chip('',`data-bin-put="${escapeHtml(i.id)}" aria-label="Put ${escapeHtml(i.name)} in${i.fits?'':' (no room)'}"`,`+ ${i.name}`,!i.fits)).join('');
+  document.getElementById('v3d-bin-near').innerHTML=info.nearby.map(i=>chip('',`data-bin-put="${escapeHtml(i.id)}" aria-label="Put ${escapeHtml(i.name)} in${i.fits?'':' (no room)'}"`,`+ ${i.name}`)).join('');
 }
 function initBins(){
   const btn=document.getElementById('v3d-bin-btn');
@@ -599,13 +664,15 @@ function placeBin(){
     showPlaceBar('');
     if(!view.bin){
       // In 3D the new bin comes forward, ready for its first thing.
-      setTimeout(()=>{ const next=addBin(work(),surface.index); if(change(next)) takeApart(next.id); });
+      setTimeout(()=>{ const next=addBin(work(),surface.index); addAndAsk(next,next.id,()=>takeApart(next.id)); });
       return;
     }
     const bin=view.bin.add(surface);
     if(!bin) return;
     markDirty();
     view._select(bin);
+    const over=view.overOf(bin);
+    if(over) askOver(bin, surface, over, { keep(){}, back(){ showBinPanel(null); view.bin.remove(bin.id); } });
     announce3d('Bin added. Drag things onto it, or use the list under the drawing.');
   });
 }
@@ -614,7 +681,12 @@ function binPanelPress(e, again){
   const t=e.target.closest('button');
   if(!t) return;
   if(t.dataset.binTake){ view.bin.take(t.dataset.binTake); again(); }
-  else if(t.dataset.binPut){ view.bin.put(t.dataset.binPut, openBin); again(); }
+  else if(t.dataset.binPut){
+    const id=t.dataset.binPut, into=openBin, info=view.bin.info(into), one=info&&info.nearby.find(i=>i.id===id);
+    const put=()=>{ view.bin.put(id, into, true); again(); };
+    if(!one||one.fits) put();
+    else askOver(view.items.find(i=>i.id===one.id), null, { bin:info.name, big:one.big }, { keep:put, back(){} });
+  }
   else if(t.dataset.binLabel){
     view.bin.label(openBin, t.dataset.binLabel);
     const input=document.getElementById('v3d-bin-name');
@@ -704,6 +776,7 @@ function initMoveBar(){
     if(move==='depth'){
       const at=detach.depthOf&&detach.depthOf();
       if(!at) return;
+      // Only a bin as deep as the shelf has no back to go to.
       if(detach.toDepth(!at.back)) return;
       const word=mode==='wall'?wallWord().word:'shelf';
       toast(`No room behind the others: this ${word} is ${fmtIn(at.inches,isMetric())} deep.`);
@@ -1134,7 +1207,7 @@ function rebuildScene(){
 let openTicket=0;
 export async function openViewer3d(opts={}){
   const asked=opts&&typeof opts==='object'?opts:{};
-  if(!asked.resume){ wallSpots=new Map(); wallUnits=[]; wallBins=null; wallOwn=null; wallEdits=null; undoTo=null; wallTop=null; wallFace=''; }
+  if(!asked.resume){ wallSpots=new Map(); wallUnits=[]; wallBins=null; wallOwn=null; wallEdits=null; undoTo=null; wallTop=null; wallFace=''; filledAnyway.clear(); }
   go('viewer3d');
   /* A share-link visitor can look but not write. The report already hides its
      owner-only controls this way; the viewer had no equivalent, so Save
@@ -1356,6 +1429,7 @@ export function saveArrangement(){
 
 export function resetArrangement(){
   state.arrangement=null;
+  filledAnyway.clear();
   wallBins=null; wallOwn=null; wallEdits=null; undoTo=null;
   layoutOverride=null;
   setLiveLayoutOverride(null);
@@ -1649,8 +1723,10 @@ function chooseInventoryEntry(entry){
     const need=needFor(entry, level, idx);
     if(entry.product&&fitFor(entry.product, need)==='no-fit'){
       const m=need.maxDims;
-      toast(`That one does not fit the ${(level.lv||'shelf').toLowerCase()}${m?` (room for ${m.w_in} w × ${m.d_in} d × ${m.h_in} h in)`:''}. Tap another shelf.`);
-      return false;
+      showPlaceBar('');
+      setTimeout(()=>askAnyway({ title:'That one does not fit', text:`The ${(level.lv||'shelf').toLowerCase()} has room for ${m?`${m.w_in} w × ${m.d_in} d × ${m.h_in} h in`:'less than that'}.`,
+        yes:'Add it anyway', no:'Pick another shelf', keep:()=>commitInventoryNeed(entry, need), back:()=>chooseInventoryEntry(entry) }));
+      return;
     }
     showPlaceBar('');
     return commitInventoryNeed(entry, need);

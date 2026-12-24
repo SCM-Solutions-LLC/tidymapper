@@ -1,6 +1,7 @@
 import { test, expect, devices } from 'playwright/test';
 import { validatePlan } from '../../supabase/functions/_shared/planSchema.js';
 import { PLAN_1218, SCAN_1218 } from '../fixtures/fridge-1216.mjs';
+import { ifAsked } from './helpers.mjs';
 
 /* Bins in the wall view (js/wallView.js, js/screens/viewer3d.js). Saawan,
    12-18: "have the ability for them to be able to enter objects into a
@@ -39,9 +40,10 @@ async function addBin(page, key) {
   const wall = await page.locator('#v3d-wall .wv-stage').boundingBox();
   await page.mouse.click(wall.x + wall.width / 2, tag.y - 12);
   await expect(page.locator('.wv-item.wv-box')).toHaveCount(1);
+  await ifAsked(page);
 }
 
-async function dragOnto(page, id, target, at = null) {
+async function dragOnto(page, id, target, at = null, yes = true) {
   const from = await page.locator(`.wv-item[data-item-id="${id}"]`).boundingBox();
   const to = await target.boundingBox();
   const a = [from.x + from.width / 2, from.y + from.height / 2], b = at ? [to.x + at[0], to.y + at[1]] : [to.x + to.width / 2, to.y + to.height / 2];
@@ -50,6 +52,7 @@ async function dragOnto(page, id, target, at = null) {
   for (let i = 1; i <= 10; i++) await page.mouse.move(a[0] + (b[0] - a[0]) * i / 10, a[1] + (b[1] - a[1]) * i / 10);
   await page.mouse.up();
   await page.waitForTimeout(550);
+  if (yes) await ifAsked(page);
 }
 
 test('a bin is added to a shelf, and a thing dragged onto it goes inside and is drawn inside', async ({ page }) => {
@@ -211,4 +214,63 @@ test.describe('by touch', () => {
     const wall = await page.locator('#v3d-wall').boundingBox(), panel = await page.locator('#v3d-bin').boundingBox();
     expect(panel.y).toBeGreaterThanOrEqual(wall.y + wall.height - 1);
   });
+});
+
+/* "If the user wants to override and add more than what should be allowed,
+   then they should let it happen but ask them" (Saawan, 12-24). */
+test('a full bin asks before one more goes in, and everything in it keeps its size', async ({ page }) => {
+  await openFridge(page);
+  const { key } = await busiest(page);
+  await addBin(page, key);
+  const ask = page.locator('#v3d-ask');
+  const answer = async (id) => { await page.waitForTimeout(400); await page.locator(id).click(); await expect(ask).toBeHidden(); };
+  const width = (id) => page.evaluate((q) => window.__v3dView.items.find((i) => i.id === q).wIn, id);
+  const next = page.locator('#v3d-bin-near .v3d-bin-chip').first(), held = page.locator('#v3d-bin-in .v3d-bin-chip');
+  // Things small enough for the bin, until there is no room left.
+  const small = await page.evaluate((k) => {
+    const v = window.__v3dView, sf = v.surfaces.find((s) => s.key === k);
+    return Array.from({ length: 14 }, () => v.own.add({ name: 'Yogurt', size: 'm' }, sf).id);
+  }, key);
+  await page.locator('.wv-item.wv-box').focus();
+  await page.evaluate(() => { const v = window.__v3dView; v._select(v.items.find((i) => i.container)); });
+  const first = small[0], was = await width(first);
+  let asked = null;
+  for (const id of small) {
+    const n = await held.count();
+    await page.locator(`[data-bin-put="${id}"]`).click();
+    if (await ask.isVisible()) { asked = { id, n }; break; }
+    await expect(held).toHaveCount(n + 1);
+  }
+  expect(asked, 'the bin never filled').toBeTruthy();
+  await expect(next).toBeVisible();
+  await expect(ask).toContainText('This bin is full');
+  await answer('#v3d-ask-no');
+  await expect(held).toHaveCount(asked.n);
+  await page.locator(`[data-bin-put="${asked.id}"]`).click();
+  await answer('#v3d-ask-yes');
+  await expect(held).toHaveCount(asked.n + 1);
+  expect(await width(first)).toBe(was);
+});
+
+test('a thing dragged onto a full shelf asks, and put back it is where it was', async ({ page }) => {
+  await openFridge(page);
+  const pick = await page.evaluate(() => {
+    const v = window.__v3dView, free = v.items.filter((i) => !i.container && !i.organizer && i.sk !== 'x');
+    const from = JSON.stringify(v.placements());
+    // The widest loose thing, and the fullest other shelf it is too much for.
+    for (const it of free.sort((a, b) => b.nat - a.nat)) for (const s of v.surfaces.filter((q) => q.kind === 'shelf' && q.key !== it.sk)) {
+      const used = v.items.filter((i) => i.sk === s.key).reduce((n, i) => n + i.nat, 0);
+      if (used + it.nat > s.length + 1) return { id: it.id, key: s.key, from };
+    }
+    return null;
+  });
+  expect(pick, 'no shelf is full').toBeTruthy();
+  await dragOnto(page, pick.id, page.locator(`.wv-zone[data-shelf-index="${pick.key}"]`), [60, -30], false);
+  await expect(page.locator('#v3d-ask')).toBeVisible();
+  await page.locator('#v3d-ask-no').click();
+  await expect(page.locator('#v3d-ask')).toBeHidden();
+  expect(await page.evaluate(() => JSON.stringify(window.__v3dView.placements()))).toBe(pick.from);
+  await dragOnto(page, pick.id, page.locator(`.wv-zone[data-shelf-index="${pick.key}"]`), [60, -30], false);
+  await page.locator('#v3d-ask-yes').click();
+  expect(String(await page.evaluate((id) => window.__v3dView.placements().find((p) => p.itemId === id).shelfIndex, pick.id))).toBe(pick.key);
 });

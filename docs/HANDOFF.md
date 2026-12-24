@@ -65,6 +65,30 @@ directions by device, and "still can't see what is in the containers".
   examples, always worded "Things like".
 - Not tried on a real phone.
 
+## 3D viewer: things keep their size, and a full shelf asks (2026-12-24)
+
+Saawan: "when moving the objects, they should not necessarily change the size
+and shape", and "if the user wants to override and add more than what should be
+allowed, then they should let it happen but ask them".
+
+- **One size for good.** `settleSizes()` (`js/three/scene.js`) gives each thing
+  its size once per build, from the shelf the PLAN put it on, not the one it is
+  on now. So nothing about size is saved, and a reopened plan draws the same.
+  Things taken off still hold their place in that first packing (`homes`), or
+  removing one would make its old neighbours grow.
+- After that `packShelf(..., { keep:true })` only moves things: a riser takes a
+  neighbour back, gaps close to 0.1 in, then the row stands two deep
+  (`twoDeep`), and what is still too long overlaps evenly and reports `over`.
+- `view.overOf(item)` says why a thing does not fit. `ifItFits` (interact.js)
+  and `settleDrop` (wallView.js) put it there first, then ask through `onOver`;
+  "Put it back" restores every thing, not only the one moved.
+- All questions are one dialog, `askAnyway` in `js/screens/viewer3d.js`. A
+  shelf already said yes to is not asked about again for width.
+- Boxes ask past 12 lines (`MOST_INSIDE`), wall-view bins when full or too
+  small. A back row forced where there is no depth is saved as `tight`.
+- Still changes shape, on purpose: a garment folds when it leaves a rod, and
+  bottles lie down on a bottle rack. A jar or a bin is still refused on a rod.
+
 ## 3D viewer: changing what is there, front and back (2026-12-24)
 
 Saawan: "what if i want to add or remove something from the list or rename
@@ -82,8 +106,8 @@ something", and "something in the front of the shelf and something in the back".
 - `rebuildScene` re-keys the changes when shelves are added or taken out
   (`moveEdits`), because plan item ids hold the shelf's number.
 - `lane` was the wall view's back row; 3D now draws it (`planShelf` in
-  `js/three/scene.js`). A thing goes behind only where real depth allows. The
-  sample pantry's 14 in bins on an 18 in shelf leave no room, and it says so.
+  `js/three/scene.js`). Where real depth does not allow it (the sample
+  pantry's 14 in bins on an 18 in shelf) it says so and asks, see below.
 - The wall view shows new names and removals. It does not show box lists.
 
 ## 3D viewer: take it apart and look inside (2026-12-24)
