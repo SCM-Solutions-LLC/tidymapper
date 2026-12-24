@@ -47,10 +47,12 @@ test('a French-door fridge read as 5 levels gets 5 door racks on two doors, once
   expect(state.layout.sections.map((s) => s.id)).toContain('right-door');
   const text = await page.locator('#screen-results').innerText();
   for (const rack of ['Left door: top rack', 'Left door: middle rack', 'Left door: bottom rack', 'Right door: middle rack', 'Right door: bottom rack']) {
-    const n = text.split(rack).length - 1;
-    // Its card, and at most one step that names it. Before the fix each of the five door cards was printed five times.
-    expect(n, `${rack} on the page`).toBeGreaterThanOrEqual(1);
-    expect(n, `${rack} is not repeated per rack`).toBeLessThanOrEqual(2);
+    // One row under its door's own heading, which already says which door. Before the fix each of the five was printed five times.
+    const [door, bin] = rack.split(': ');
+    const part = page.locator('#res-map .unit-part', { has: page.getByRole('heading', { name: door, exact: true }) });
+    await expect(part.locator('.lv', { hasText: new RegExp(`^${bin}`, 'i') }), `${rack} on the page, once`).toHaveCount(1);
+    // And at most one step that names it.
+    expect(text.split(rack).length - 1, `${rack} is not repeated per rack`).toBeLessThanOrEqual(1);
   }
   expect((text.match(/Butter/g) || []).length, 'butter is not repeated on every rack').toBeLessThanOrEqual(2);
   expect(text).not.toMatch(/ice cream or dessert box.*top shelf/i);

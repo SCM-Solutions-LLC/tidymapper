@@ -39,6 +39,15 @@ body[data-room="garage"]{--room-c:var(--room-garage)}
 /* The report's masthead rule is the band's edge now. */
 .report-mast.app-band{border-bottom:none}
 
+/* The report's chapters speak in the same face as its title, and its four
+   facts are tiles in the room's colour rather than a ledger. */
+.report .ch-head h2{font-family:var(--display);font-weight:800;letter-spacing:-0.025em;color:var(--ink-deep)}
+.report .kpis{gap:10px;grid-template-columns:1fr 1fr;border:none}
+.report .kpi:nth-child(n){display:block;border:none;border-radius:12px;padding:12px 14px;background:color-mix(in oklch,var(--room-c) 38%,var(--stock))}
+.report .kpi .k{font-weight:600;color:var(--ink-deep)}
+.report .kpi .v{font-family:var(--display);font-weight:800;text-align:left;color:var(--ink-deep);margin-top:2px}
+@media(min-width:700px){.report .kpis{grid-template-columns:repeat(4,1fr)}}
+
 /* ---------- Buttons: the landing's green, with its ledge ---------- */
 .btn-primary{
   background:var(--brand);border-color:var(--brand);color:var(--stock);

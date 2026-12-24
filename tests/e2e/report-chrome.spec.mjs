@@ -73,7 +73,7 @@ test('on a wizard step the toast does not sit on the Back and Continue bar', asy
   expect(toast).toBeLessThan(foot);
 });
 
-test('a step clip fills its band on a desktop instead of floating in it', async ({ page }) => {
+test('a step clip shows its whole drawing across the tile', async ({ page }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   await openSample(page);
@@ -85,11 +85,15 @@ test('a step clip fills its band on a desktop instead of floating in it', async 
   const { band, video } = await clip.evaluate((el) => {
     const v = el.querySelector('video');
     const r = el.getBoundingClientRect();
-    return { band: { w: r.width, h: r.height }, video: { w: v.videoWidth, h: v.videoHeight } };
+    return { band: { w: r.width, h: r.height }, video: { w: v.videoWidth, h: v.videoHeight, shown: { w: v.getBoundingClientRect().width, h: v.getBoundingClientRect().height } } };
   });
   expect(video.w / video.h, 'the clips are 4:1').toBeCloseTo(4, 1);
-  // The band is the clip's own shape: no flat tint on either side of it.
-  expect(Math.abs(band.w - band.h * (video.w / video.h)), 'the band is wider than the clip it holds').toBeLessThanOrEqual(2);
+  // The clip runs the tile's width, trimmed only of the empty tint at its sides.
+  expect(await clip.locator('video').evaluate((v) => getComputedStyle(v).objectFit)).toBe('cover');
+  expect(video.shown.w).toBeCloseTo(band.w, 0);
+  expect(video.shown.w / video.shown.h, 'the furniture is the middle half of the clip').toBeGreaterThan(2);
+  expect(video.shown.h).toBeLessThanOrEqual(band.h);
+  expect(band.w, 'the tile is a band across the card again').toBeLessThan(240);
 });
 
 for (const width of [390, 1280]) {
