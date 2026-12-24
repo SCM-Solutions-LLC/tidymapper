@@ -21,7 +21,7 @@
    setZoneLabels, dispose), so js/screens/viewer3d.js drives either one.
    ============================================================ */
 
-import { semanticItemKind, semanticItemHeight } from './three/itemKinds.js';
+import { semanticItemKind, semanticItemHeight, isPotato } from './three/itemKinds.js';
 import { organizerSpecFor, needKeyFor, isVisualNeed, targetScore, visualTypeFor,
   surfaceAcceptsOrganizer, isMountedOrganizer } from './three/organizerKinds.js';
 import { naturalItemWidth, naturalOrganizerWidth } from './three/capacity.js';
@@ -58,6 +58,8 @@ const SVGNS='http://www.w3.org/2000/svg';
 /* The same item colours as the 3D view (js/three/layouts/helpers.js
    ITEM_PALETTE), so a thing is the same colour in both. */
 const PALETTE=['#c98f6b','#dcb56c','#8fb393','#86a6c4','#b29bc4','#d29a9a'];
+const POTATO_COLOR='#b68d5c';
+const colorFor=(name,i)=>isPotato(name)?POTATO_COLOR:PALETTE[i%PALETTE.length];
 const ACCENT={ eye:'#3a7350', 'kid-safe':'#7db894', 'keep-high':'#c9973d' };
 const FOCAL=64;            // inches from eye to front plane, for the depth
 const ITEM_D=5;            // how deep an item reads, in inches, for its side and top faces
@@ -122,7 +124,7 @@ function assignOrganizers({ map, layout, organizerPlan, items, surfaceLength }){
     const available=needs.filter(n=>(remaining.get(needKeyFor(n))||0)>0)
       .filter(n=>targetScore(n.targetZone,row)>=(best.get(needKeyFor(n))||0));
     let spec=organizerSpecFor({ surface:surfaceKind,row,itemKind:item.kind,space:organizerPlan.space,
-      styles:organizerPlan.styles,prefs:organizerPlan.prefs,productNeeds:available,existingText:organizerPlan.existingText });
+      styles:organizerPlan.styles,prefs:organizerPlan.prefs,productNeeds:available,existingText:organizerPlan.existingText,existingUses:organizerPlan.existingUses });
     if(spec&&spec.source==='plan'){
       const key=spec.needKey||spec.productId||`${spec.type}:${spec.label||''}`;
       const claim=`${row.shelfIndex}:${key}`;
@@ -209,6 +211,12 @@ function unitShape(kind, x, w, top, h, color, uid, k){
     for(let i=0;i<n;i++) s+=`<rect x="${x}" y="${top+i*ph}" width="${w}" height="${ph-0.6}" rx="${ph*0.45}" fill="${g}"/>`;
     return s;
   }
+  case 'potato':{
+    // Longer than it is tall, lopsided, a few eyes and no stem.
+    const ph=Math.min(h,w*0.74), y=top+h-ph;
+    return `<path class="wv-potato" d="M${x+w*0.04} ${y+ph*0.58} C${x} ${y+ph*0.2} ${x+w*0.3} ${y-ph*0.04} ${x+w*0.58} ${y+ph*0.06} C${x+w*0.9} ${y+ph*0.1} ${x+w*1.03} ${y+ph*0.5} ${x+w*0.94} ${y+ph*0.78} C${x+w*0.84} ${y+ph*1.05} ${x+w*0.16} ${y+ph*1.06} ${x+w*0.04} ${y+ph*0.58} Z" fill="${g}"/>`
+      +[[0.3,0.4],[0.62,0.32],[0.5,0.7],[0.78,0.62]].map(([a,b])=>`<ellipse cx="${x+w*a}" cy="${y+ph*b}" rx="${Math.max(0.7,w*0.035)}" ry="${Math.max(0.5,w*0.02)}" fill="${dark}"/>`).join('');
+  }
   case 'produce':{
     // A loose vegetable or fruit: round, with a stem end.
     const rx=w/2, ry=h/2;
@@ -235,6 +243,10 @@ function organizerLayer(type, w, h, lift, front){
     return front
       ?`<rect x="0.5" y="${h*0.34}" width="${w-1}" height="${h*0.66-0.5}" rx="3" fill="rgba(214,236,240,.38)" stroke="rgba(110,150,160,.85)" stroke-width="1"/>`
         +`<line x1="2" y1="${h*0.34+1.5}" x2="${w-2}" y2="${h*0.34+1.5}" stroke="#fff" stroke-opacity=".9" stroke-width="1.2"/>`
+      :'';
+  case 'tray':
+    return front
+      ?`<rect class="wv-tray" x="0.5" y="${h-Math.min(9,h*0.2)}" width="${w-1}" height="${Math.min(9,h*0.2)-0.5}" rx="2.5" fill="#d8d2c6" stroke="#9c958a" stroke-width="1"/>`
       :'';
   case 'basket':
     return front
@@ -305,7 +317,7 @@ function itemSvg(item, wPx, hPx, liftPx, uid){
     // A little variety in height, so a row of three reads as three things.
     const uh=body*(units>1?[1,0.88,0.95][k]:1);
     shapes+=item.lies?endShape(item.kind, k*(uw+gap), uw, body-uh, uh, item.color, uid)
-      :unitShape(folded?'linen':item.kind, k*(uw+gap), uw, body-uh, uh, item.color, uid, k);
+      :unitShape(folded?'linen':isPotato(item.name)?'potato':item.kind, k*(uw+gap), uw, body-uh, uh, item.color, uid, k);
     item.units.push({ x:k*(uw+gap), w:uw, top:body-uh, h:uh });
   }
   return itemSvgWrap(item, wPx, hPx, liftPx, uid, shapes, false);
@@ -487,7 +499,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
       const kind=semanticItemKind(it.name, surfaceKind);
       const at=placed&&surfaceOf(placed.shelfIndex)?placed:null;
       items.push({ id, row, kind, name:it.name, size:it.size||'m', flags:it.flags||[],
-        hIn:semanticItemHeight(kind, it.size), color:PALETTE[(colorI++)%PALETTE.length],
+        hIn:semanticItemHeight(kind, it.size), color:colorFor(it.name,colorI++),
         shelfIndex:at?at.shelfIndex:row.shelfIndex, slot:at?at.slot:idx, spot:at&&typeof at.spot==='string'?at.spot:'', lane:laneIn(at) });
     });
   });
@@ -580,7 +592,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     ownSeq=Math.max(ownSeq, Number((/^own~(\d+)$/.exec(String(def.id))||[])[1])||0);
     const kind=semanticItemKind(def.name, sf.kind==='drawer'?'drawer':sf.kind==='rod'?'rod':'shelf');
     const size=def.size==='s'||def.size==='l'?def.size:'m';
-    const item={ id:String(def.id), own:true, kind, name:String(def.name), size, flags:[], color:PALETTE[(colorI++)%PALETTE.length],
+    const item={ id:String(def.id), own:true, kind, name:String(def.name), size, flags:[], color:colorFor(def.name,colorI++),
       row:sf.row||{ shelfIndex:sf.index }, count:1, organizer:null, riserKind:'', lift:0,
       shelfIndex:sf.index, slot:at?Number(at.slot)||0:1e3, spot:at&&typeof at.spot==='string'?at.spot:'', lane:laneIn(at) };
     sizeOwn(item, sf);

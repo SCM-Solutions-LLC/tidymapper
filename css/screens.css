@@ -344,6 +344,7 @@
 .v3d-organizer-chip{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border:var(--rule-2);border-radius:var(--radius-pill);background:var(--stock);font-family:var(--sans);font-size:var(--fs-sm);font-weight:700;color:var(--ink)}
 .v3d-organizer-chip i{width:10px;height:10px;border-radius:3px;background:var(--tint);border:1px solid oklch(0.27 0.02 40 / .35)}
 .v3d-organizer-chip[data-type="basket"] i{background:var(--spot)}
+.v3d-organizer-chip[data-type="tray"] i{background:var(--stock)}
 .v3d-organizer-chip[data-type="divider"] i{background:var(--stock)}
 .v3d-organizer-chip[data-type="turntable"] i{border-radius:50%;background:var(--tint-2)}
 .v3d-organizer-chip[data-type="riser"] i{background:var(--ink)}

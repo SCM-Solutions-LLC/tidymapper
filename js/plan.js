@@ -1,10 +1,11 @@
 import { state } from './state.js';
-import { evenShelfFracs } from './three/viewerOptions.js';
+import { evenShelfFracs, LEVELS_MAX } from './three/viewerOptions.js';
 import { iconKey } from './icons.js';
 import { MAP, DEMO_GEOMETRY, DEMO_SAFETY_NOTES, DEMO_PRODUCT_NEEDS } from './data.js';
 import { normalizeLayout, surfaceFromIcon, SURFACES, SETUP_ARCHETYPE } from './layout.js';
 import { kidAgeYears, optionsForHousehold, SPACE_CFG, dimsMeasured } from './wizard-data.js';
 import { WALLS } from './placement.js';
+import { categoryHeldBy } from '../supabase/functions/_shared/scanSchema.js';
 
 // The cap on spotted items, the same number the server states to the model
 // (supabase/functions/_shared/planSchema.js SPOTTED_MAX; a test holds them equal).
@@ -89,7 +90,7 @@ function normalizeGeometry(g, mapLen){
      them five times each and the 3D view filled one bin. A count below the
      map only ever stacks rows; a count above it still draws as before. */
   const asked = Math.round(positive(userShelves, positive(g&&g.shelfCount, mapLen||5)));
-  const shelfCount = Math.max(1, Math.min(12, Math.max(asked, mapLen||0)));
+  const shelfCount = Math.max(1, Math.min(LEVELS_MAX, Math.max(asked, mapLen||0)));
   let fracs = Array.isArray(g&&g.shelfYFracs) ? g.shelfYFracs.map(Number).filter(n=>Number.isFinite(n)&&n>=0&&n<=1) : [];
   if(fracs.length!==shelfCount || isLegacySpread(fracs)) fracs = evenShelfFracs(shelfCount);
   const fromPhotos = !!(g && g.fromPhotos);
@@ -141,7 +142,9 @@ function normalizeItems(arr){
    goes there, so a part that no chip shares a word with gets a chip of its
    own, up to the six a merged level is allowed. The other direction is
    left alone: chips name the actual things ("Cereal bags") under a title
-   that groups them ("Breakfast cereal"). */
+   that groups them ("Breakfast cereal"). A part that is only the kind of
+   thing the chips are is one of those groups: "Dairy" over yogurt and
+   cheese became a box of dairy on a real fridge (12-24). */
 const TITLE_STOP = new Set(['and','the','for','with','goods','items','other','things','misc','extra','extras']);
 const wordRe = (w) => new RegExp('\\b'+w.replace(/s$/,'')+'s?\\b','i');
 function coverZoneParts(items, zone){
@@ -151,6 +154,7 @@ function coverZoneParts(items, zone){
     const words = [...new Set(part.toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>=3 && !TITLE_STOP.has(w)))].map(wordRe);
     if(!words.length || out.length>=6) continue;
     if(out.some(it=>words.some(re=>re.test(it.name)))) continue;
+    if(categoryHeldBy(items.map(it=>it.name), part)) continue;
     out.push({ name: part.trim(), size: 's', flags: [] });
   }
   return out;
@@ -176,7 +180,7 @@ const FLOOR_FRAC = 0.92;
    nothing says it was the floor. Run here, the model's own word decides. */
 export function seatRawFloorRow(plan){
   if(!plan || !Array.isArray(plan.map) || !plan.geometry || !Array.isArray(plan.geometry.shelfYFracs)) return;
-  const count = Math.max(1, Math.min(12, Math.round(positive(plan.geometry.shelfCount, plan.map.length))));
+  const count = Math.max(1, Math.min(LEVELS_MAX, Math.round(positive(plan.geometry.shelfCount, plan.map.length))));
   if(plan.geometry.shelfYFracs.length !== count) return;
   const g = { shelfYFracs: plan.geometry.shelfYFracs.map(Number), shelfCount: count };
   if(!g.shelfYFracs.every(Number.isFinite)) return;

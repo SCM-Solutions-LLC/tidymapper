@@ -4,7 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { makeLabelSprite } from './labels.js';
 import { LAYOUT_BUILDERS } from './layouts/index.js';
 import { COLORS, ITEM_PALETTE, slug, createMaterials } from './layouts/helpers.js';
-import { semanticItemHeight, semanticItemKind } from './itemKinds.js';
+import { semanticItemHeight, semanticItemKind, isPotato } from './itemKinds.js';
 import { organizerSpecFor, needKeyFor, isVisualNeed, targetScore, visualTypeFor,
   surfaceAcceptsOrganizer, isMountedOrganizer } from './organizerKinds.js';
 import { evenShelfFracs } from './viewerOptions.js';
@@ -184,6 +184,7 @@ function addChild(parent,geometry,material,position,rotation){
   return child;
 }
 
+const POTATO_COLOR=0xb68d5c;
 function createSemanticItem(name,kind,color){
   const mat=itemMaterial(color);
   let mesh;
@@ -216,6 +217,10 @@ function createSemanticItem(name,kind,color){
   }else if(kind==='tool'){
     mesh=new THREE.Mesh(roundedBox(0.2,1,0.2,0.05),mat);
     addChild(mesh,roundedBox(0.78,0.22,0.28,0.05),itemMaterial(0x8a8178),[0,0.42,0]);
+  }else if(kind==='produce'){
+    // Round, not a carton. A potato has no stem.
+    mesh=new THREE.Mesh(new THREE.SphereGeometry(0.5,20,14),mat);
+    if(!isPotato(name)) addChild(mesh,new THREE.CylinderGeometry(0.035,0.05,0.16,8),itemMaterial(0x5d7a4a),[0,0.52,0]);
   }else if(kind==='food'){
     mesh=new THREE.Mesh(extrudedShape([
       [-0.42,-0.5],[0.42,-0.5],[0.38,0.34],[0.27,0.5],[-0.27,0.5],[-0.38,0.34],
@@ -262,6 +267,12 @@ function createOrganizer(type){
     addChild(group,new THREE.BoxGeometry(0.045,0.52,1),clear,[0.48,-0.22,0]);
     addChild(group,new THREE.BoxGeometry(1.03,0.035,0.05),edge,[0,0.05,0.49]);
     addChild(group,new THREE.BoxGeometry(0.34,0.12,0.055),label,[0,-0.2,0.515]);
+  }else if(type==='tray'){
+    addChild(group,new THREE.BoxGeometry(1,0.18,1),tray,[0,-0.41,0]);
+    addChild(group,new THREE.BoxGeometry(1,1,0.04),tray,[0,0,0.48]);
+    addChild(group,new THREE.BoxGeometry(1,1,0.04),tray,[0,0,-0.48]);
+    addChild(group,new THREE.BoxGeometry(0.04,1,1),tray,[-0.48,0,0]);
+    addChild(group,new THREE.BoxGeometry(0.04,1,1),tray,[0.48,0,0]);
   }else if(type==='basket'){
     addChild(group,new THREE.BoxGeometry(1,0.07,1),woven,[0,-0.47,0]);
     for(const y of [-0.38,-0.2,-0.02,0.16]){
@@ -641,7 +652,8 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
       const surfaceKind=(row&&row.surface)||(layout&&layout.surfaceFor&&layout.surfaceFor(row.shelfIndex))||'shelf';
       const kind=semanticItemKind(it.name,surfaceKind);
       const h=semanticItemHeight(kind,it.size);
-      const color=ITEM_PALETTE[(colorI++)%ITEM_PALETTE.length];
+      const dealt=ITEM_PALETTE[(colorI++)%ITEM_PALETTE.length];
+      const color=isPotato(it.name)?POTATO_COLOR:dealt;
       const mesh=createSemanticItem(it.name,kind,color);
       mesh.scale.set(1,h,Math.min(KIND_DEPTH[kind]||5,D*0.55));
       mesh.userData={ itemId:id, name:it.name, flags:it.flags||[], size:it.size,
@@ -666,6 +678,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
         prefs:organizerPlan.prefs,
         productNeeds:availableNeeds,
         existingText:organizerPlan.existingText,
+        existingUses:organizerPlan.existingUses,
       });
       if(organizerSpec&&organizerSpec.source==='plan'){
         const key=organizerSpec.needKey||organizerSpec.productId||`${organizerSpec.type}:${organizerSpec.label||''}`;
@@ -921,7 +934,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
           Number(maxDims.d_in)||Math.max(5,(sh.itemDepth||6)*1.28),Math.max(5,drawD*0.94))):0;
         const type=organizer&&organizer.userData.type;
         const organizerBaseH=organizer?Math.min(
-          Math.max(0.8,type==='turntable'?0.8:type==='riser'?3.5:type==='divider'?2.4:type==='basket'?6.5:6),
+          Math.max(0.8,type==='turntable'?0.8:type==='riser'?3.5:type==='divider'?2.4:type==='tray'?1.1:type==='basket'?6.5:6),
           Number(maxDims.h_in)||Math.max(2,maxH*0.62),
           Math.max(0.8,maxH-0.8),
         ):0;

@@ -18,6 +18,7 @@ import { updateSpacePatch, persistAnswers, coverUrl } from '../db.js';
 import { classifyAction, motifForSpace, glyphForStep, mediaKeyFor, hydrateStepMedia } from '../stepMedia.js';
 import { track } from '../telemetry.js';
 import { applyCategoryEdits, includeSpotted } from '../personalize.js';
+import { LEVELS_MAX } from '../three/viewerOptions.js';
 import { placementFor, levelLabel, whereFor, headingGroups } from '../placement.js';
 import { resolveLayout, eyeMarkFor } from '../layout.js';
 import { go } from '../router.js';
@@ -1204,7 +1205,7 @@ function unitElevation(map, P){
   /* Every zone is drawn: a seven-shelf reach-in pantry lost its floor here
      when the drawing stopped at six. Past seven the plate grows taller
      instead of the shelves growing too thin to name. */
-  const rows=(map||[]).slice(0,12); const n=Math.max(rows.length,2);
+  const rows=(map||[]).slice(0,LEVELS_MAX); const n=Math.max(rows.length,2);
   const W=760, top=24, left=30, caseW=700, shelfH=Math.max(60,Math.round(440/n)), H=top+shelfH*n+26;
   let out=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="An elevation of the plan: one shelf per zone">`
     +elevationStyle(P);
