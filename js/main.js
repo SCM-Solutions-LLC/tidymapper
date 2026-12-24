@@ -17,7 +17,7 @@ import { handleFiles } from './screens/capture.js';
 import { submitFeedback, sendRate } from './screens/feedback.js';
 import { openSiteFeedback, closeSiteFeedback, sendSiteFeedback, openFromLink } from './screens/siteFeedback.js';
 import { loadResults, planScreenGlobals } from './planScreens.js';
-import { setupAccount, openAuth, closeAuth, sendAuthCode, verifyAuthCode } from './screens/account.js';
+import { setupAccount, openAuth, registerAuthIntent, closeAuth, sendAuthCode, verifyAuthCode } from './screens/account.js';
 import { dashSignOut } from './screens/dashboard.js';
 import { initializeRoute } from './startup.js';
 
@@ -132,6 +132,12 @@ initializeRoute({
   // A reload mid-wizard goes back to the step the address names.
   hash:bootHash,
   resumeSteps:WIZARD_STEPS,
+  // The address still names the space, so a reload with a session opens it.
+  askToSignIn:()=>{
+    registerAuthIntent('open-space', ()=>location.reload());
+    toast('Sign in to open your saved plan.');
+    openAuth('open-space');
+  },
   dropRestoredPlan:()=>{ resetPlanRecord(state); persistGuestDraft(); },
   saveRestoredPlan:()=>{ saveAfterSignIn(); },
   // A guide's "Plan my pantry" link: pick the space, open the next step.
@@ -170,4 +176,13 @@ initializeRoute({
   }catch(_){ /* storage unavailable; the message is the most we can do */ }
 })
   // After the restore, so a screen it opens cannot take focus from the dialog.
-  .then(openFromLink);
+  .then(openFromLink)
+  .then(async ()=>{
+    const url=new URL(location.href);
+    const token=url.searchParams.get('reminder-off');
+    if(!token) return;
+    // Dropped once used: it is a key, and a reload would ask again.
+    url.searchParams.delete('reminder-off');
+    history.replaceState(history.state,'',url.pathname+url.search+url.hash);
+    (await import('./screens/reminderOff.js')).openReminderOff(token);
+  });

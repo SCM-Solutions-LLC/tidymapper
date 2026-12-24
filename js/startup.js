@@ -35,6 +35,7 @@ export async function initializeRoute({
   dropRestoredPlan=()=>{},
   saveRestoredPlan=()=>{},
   startPlan=(/** @type {string} */ _spaceId)=>false,
+  askToSignIn=()=>{},
 }){
   const instance=currentPlanInstance();
   const owned=()=>currentScreen()==='landing' && planInstanceIsCurrent(instance);
@@ -82,6 +83,13 @@ export async function initializeRoute({
   if(signedIn && !spaceId){
     res=restoreGuestDraft();
     if(res && res.spaceId){ spaceId=res.spaceId; fromDraft=true; }
+  }
+  /* A saved plan's link (every reminder email carries one) opened where nobody
+     is signed in. It used to be ignored in silence, which reads as the plan
+     being gone. */
+  if(spaceId && !signedIn){
+    askToSignIn();
+    return { status:'needs-sign-in' };
   }
   if(spaceId && signedIn){
     try{

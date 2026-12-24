@@ -212,7 +212,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6l-12 12M6 6l12 12"/></svg>
     </button>
     <h2 class="auth-title" id="rem-title" tabindex="-1">Set a tidy-up reminder</h2>
-    <p class="small muted sitefb-sub">A five-minute checklist from your plan, repeating in your own calendar. Delete it there any time.</p>
+    <p class="small muted sitefb-sub">A five-minute checklist from your plan, in your own calendar or by email. Stop it any time.</p>
     <div class="chips" id="rem-every" role="group" aria-label="How often"></div>
     <div class="rem-row">
       <label class="field"><span>Day</span><select id="rem-day"></select></label>
@@ -221,6 +221,11 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     <p class="small rem-when" id="rem-when" role="status" aria-live="polite"></p>
     <a class="btn btn-primary btn-block" id="rem-google" href="https://calendar.google.com/" target="_blank" rel="noopener noreferrer">Add to Google Calendar</a>
     <button class="btn btn-ghost btn-block" type="button" onclick="downloadReminder()">Apple, Outlook or other calendar</button>
+    <div class="rem-email" id="rem-email">
+      <button class="btn btn-ghost btn-block" type="button" id="rem-email-btn" onclick="emailReminder()">Email me instead</button>
+      <p class="small" id="rem-email-msg" role="status" aria-live="polite"></p>
+      <button class="hide" type="button" id="rem-email-off" onclick="stopReminder()">Turn off emails</button>
+    </div>
   </div>
 </div>
 
@@ -789,7 +794,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
         <div class="keep-tidy" data-owner-only>
           <div>
             <h3>Keep it this way</h3>
-            <p class="small muted">Five minutes now and then beats doing this again. Put a repeating reminder in your calendar.</p>
+            <p class="small muted">Five minutes now and then beats doing this again. Get a repeating reminder in your calendar or by email.</p>
           </div>
           <button type="button" class="btn btn-ghost" onclick="openReminder()">Set a reminder</button>
         </div>

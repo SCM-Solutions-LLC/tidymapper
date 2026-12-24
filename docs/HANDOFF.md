@@ -11,6 +11,23 @@ section condensed here) is in [`docs/handoff-archive.md`](handoff-archive.md).
 trail `main`. When it and `git log --oneline -20` disagree, git is right
 (CLAUDE.md). Re-derive specifics before acting on them (open item 8).
 
+## Tidy-up reminders (2026-12-24)
+
+- "Set a reminder" sits after the steps and on Save & share. Calendar: a
+  prefilled Google link or an `.ics` file, built in `js/reminder.js`; nothing
+  is stored. What a reminder says and when it falls is `_shared/reminder.js`,
+  shared with the email. Never put a row's `why` or safety note in it: those
+  can quote the household.
+- Email: only for a plan saved to an account. `space-reminder` sets a row in
+  `space_reminders` (and unsubscribes by token, signed out); pg_cron calls
+  `send-reminders` every 15 minutes when a row is due, with a key the
+  migration made in Vault. It uses the `RESEND_API_KEY` the feedback alert has.
+- At most 60 reminder emails in 24 hours, because sign-in codes share Resend's
+  100 a day. Over that they go out later, and one a day late is skipped. Raise
+  `MAX_REMINDERS_PER_DAY` only with a bigger Resend plan.
+- `20261224132641_space_reminders.sql` was applied to production on
+  2026-12-24, before the functions deployed. Pause all sending with `select cron.unschedule('send-reminders')`.
+
 ## Homepage message (2026-12-24)
 
 - The owner kept the headline ("Photograph the mess. Get a plan for every
