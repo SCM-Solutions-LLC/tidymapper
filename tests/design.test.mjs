@@ -14,7 +14,7 @@ const landing = html.slice(html.indexOf('id="screen-landing"'), html.indexOf('id
 
 test('hero leads with the practical promise', () => {
   const h1 = (landing.match(/<h1>(.+?)<\/h1>/) || [])[1]?.replace(/<[^>]+>/g, '');
-  assert.equal(h1, 'A plan for every shelf, before you buy a bin.');
+  assert.equal(h1, 'Photograph the mess. Get a plan for every shelf.');
   for (const phrase of [
     'already own',
     'Plan my space',

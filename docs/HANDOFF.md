@@ -13,8 +13,9 @@ trail `main`. When it and `git log --oneline -20` disagree, git is right
 
 ## Homepage message (2026-12-24)
 
-- The hero sells fit, household and $0 ("A plan for every shelf, before you
-  buy a bin."), not photo-to-plan, which every rival reviewed also offers.
+- The owner kept the headline ("Photograph the mess. Get a plan for every
+  shelf."). The lede under it now sells what rivals do not advertise together:
+  a reason per shelf, the kids and pets rule, and a whole plan at $0.
   Wording only; the label-maker look is unchanged.
 - The lede no longer says "about ten minutes of questions": the quick plan
   below made most of them optional. It leaves the 3D view to the sample.
