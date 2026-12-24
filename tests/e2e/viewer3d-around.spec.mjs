@@ -85,6 +85,8 @@ test.describe('zoomed in', () => {
   });
 
   test('the view cannot be slid off the space, and zooming out brings it back', async ({ page }) => {
+    // A small drawing: this is many frames, and CI draws each without a graphics card.
+    await page.setViewportSize({ width: 700, height: 900 });
     await openViewer(page);
     const whole = await look(page);
     await press(page, 'down'); await press(page, 'down');
@@ -94,7 +96,7 @@ test.describe('zoomed in', () => {
     for (let i = 0; i < 5; i++) await drag(page, from, 0, -400);
     const low = await look(page);
     expect(low.target[1], 'the view left the space').toBeGreaterThan(-1);
-    for (let i = 0; i < 6; i++) await press(page, 'out');
+    await page.locator('#v3d-pad [data-around="out"]').evaluate((b) => { for (let i = 0; i < 6; i++) b.click(); });
     await expect.poll(async () => moved((await look(page)).target, whole.target)).toBeLessThan(0.1);
   });
 

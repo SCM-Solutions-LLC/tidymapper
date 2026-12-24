@@ -1,7 +1,7 @@
 import { test, expect, devices } from 'playwright/test';
 import { validatePlan } from '../../supabase/functions/_shared/planSchema.js';
 import { PLAN_1218, SCAN_1218 } from '../fixtures/fridge-1216.mjs';
-import { ifAsked } from './helpers.mjs';
+import { ifAsked, putAnyway } from './helpers.mjs';
 
 /* Bins in the wall view (js/wallView.js, js/screens/viewer3d.js). Saawan,
    12-18: "have the ability for them to be able to enter objects into a
@@ -270,7 +270,9 @@ test('a thing dragged onto a full shelf asks, and put back it is where it was', 
   await page.locator('#v3d-ask-no').click();
   await expect(page.locator('#v3d-ask')).toBeHidden();
   expect(await page.evaluate(() => JSON.stringify(window.__v3dView.placements()))).toBe(pick.from);
+  // It glides back; taken hold of only once it is there.
+  await page.locator(`.wv-item[data-item-id="${pick.id}"]`).evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
   await dragOnto(page, pick.id, page.locator(`.wv-zone[data-shelf-index="${pick.key}"]`), [60, -30], false);
-  await page.locator('#v3d-ask-yes').click();
+  await putAnyway(page);
   expect(String(await page.evaluate((id) => window.__v3dView.placements().find((p) => p.itemId === id).shelfIndex, pick.id))).toBe(pick.key);
 });
