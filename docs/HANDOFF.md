@@ -3,7 +3,7 @@
 What is deployed, what is true of production, what is open, and why the code
 does the things that look arbitrary. Read it before changing anything.
 
-**Last refreshed: 2026-12-24 (homepage message).** History (dated
+**Last refreshed: 2026-12-24 (3D viewer models and movement).** History (dated
 sessions, scorecard, closed items, and the full pre-trim text of every
 section condensed here) is in [`docs/handoff-archive.md`](handoff-archive.md).
 
@@ -27,6 +27,21 @@ trail `main`. When it and `git log --oneline -20` disagree, git is right
   `MAX_REMINDERS_PER_DAY` only with a bigger Resend plan.
 - `20261224132641_space_reminders.sql` was applied to production on
   2026-12-24, before the functions deployed. Pause all sending with `select cron.unschedule('send-reminders')`.
+
+## 3D viewer: real-size organizers and movement (2026-12-24)
+
+- Organizers are modelled in code at their size in inches
+  (`js/three/organizerModels.js`), with no model files. `group.scale` is still
+  the size, which the fit checks read.
+- `js/three/shelfPack.js` gives everything on a shelf its own stretch. A plan
+  can recommend more than fits: clear bins stack, then organizers narrow, then
+  fewer are drawn, then all shrink. The fit verdict and counts do not change.
+  `three-no-overlap.spec.mjs` checks all 37 setups.
+- `js/three/glide.js` eases only what is drawn: positions change for the
+  render call and are put back after it, so anything reading one gets the
+  real place. Reduced motion skips it.
+- During a pointer drag the shelf and slot are really set, so the row makes
+  room. `interact.js` remembers the old places for a refused or dropped drag.
 
 ## Homepage message (2026-12-24)
 

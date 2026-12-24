@@ -1055,6 +1055,8 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
              as buttons, so a thumb can move something too small to drag. -->
         <div class="v3d-move hide" id="v3d-move" role="group" aria-label="Move the chosen item">
           <p class="v3d-move-name" id="v3d-move-name"></p>
+          <!-- The organizer it stands in: size, and why the plan has it. -->
+          <p class="v3d-move-detail hide" id="v3d-move-detail"></p>
           <div class="v3d-move-btns">
             <button type="button" class="v3d-move-btn v3d-shelf-word hide" data-move="remove" aria-label="Remove this item">Remove</button>
             <button type="button" class="v3d-move-btn v3d-shelf-word hide" data-move="size" aria-label="Change its size">Size M</button>

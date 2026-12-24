@@ -1,11 +1,7 @@
 import * as THREE from 'three';
 import {
-  ITEM_NORMAL_OFFSET,
   clampSurfaceOffset,
-  itemYForSurface,
-  pointOnSurface,
   surfaceOffsetForPoint,
-  surfaceRotationY,
 } from './surfaceMath.js';
 
 /* Pointer-drag for items: raycast pick, lift, retarget across shelf
@@ -93,10 +89,6 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
     return best;
   }
 
-  function uProject(pos, surface){
-    return surfaceOffsetForPoint(pos, surface);
-  }
-
   const SELECTED_GLOW=0x2e5a3c;
   function select(item){
     if(selected===item) return;
@@ -113,26 +105,79 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
     if(onSelect) onSelect(selected, selected?surfaceName(surfaceOf(selected)):null);
   }
 
+  /* ---------- a drag, shown as it happens ----------
+
+     The shelf used to stay as it was until the drop, and then everything on
+     it jumped. Now the row the pointer is over opens a place for what is in
+     the hand and the row it left closes up, so what the drop will do is on
+     screen before it is done. The places are real ones (shelfIndex and slot),
+     so `before` remembers where everything stood for a drop that is refused
+     or given up. */
+  const LIFT=1.2;
+  const DRAG_START_PX=4;
+  /* Pressed off its middle, a thing keeps to that side of the pointer at
+     first and is under it by the time it has gone this far, so it does not
+     jump on the press and still lands where the pointer points. */
+  const GRAB_FADE_PX=90;
+  let before=null, grab=null;
+
+  function remember(){
+    before=items.map(m=>({ m, shelfIndex:m.userData.shelfIndex, slot:m.userData.slot, underHost:m.userData.underHost||null }));
+  }
+  function putAllBack(){
+    (before||[]).forEach(b=>Object.assign(b.m.userData,{ shelfIndex:b.shelfIndex, slot:b.slot, underHost:b.underHost }));
+  }
+  function sit(item, shelfIndex, slot){
+    items.filter(m=>m!==item&&m.userData.shelfIndex===shelfIndex).sort(bySlot)
+      .forEach((m,i)=>{ m.userData.slot=i>=slot?i+1:i; });
+    item.userData.shelfIndex=shelfIndex;
+    item.userData.slot=slot;
+    // Moved by hand: it no longer stands under a riser (scene.js reflow).
+    item.userData.underHost=null;
+  }
+
   function startDrag(item, e){
     dragging=item;
     hovered=dragging;
     if(dragging.userData.label) dragging.userData.label.visible=true;
-    (dragging.userData.displayCopies||[]).forEach(copy=>{ copy.visible=false; });
     dragSurface=surfaces.find(s=>s.index===dragging.userData.shelfIndex)||null;
     controls.enabled=false;
-    dragging.position.y+=1.2;
+    const r=canvas.getBoundingClientRect();
+    projected.copy(item.position).project(camera);
+    grab={ x:e.clientX, y:e.clientY, moved:false,
+      dx:r.left+(projected.x+1)/2*r.width-e.clientX, dy:r.top+(1-projected.y)/2*r.height-e.clientY };
+    remember();
+    view.setCarried(item);
+    view.carry(item, null, null, LIFT);
     dragging.material.emissive=new THREE.Color(0x1c2b20);
     try{ canvas.setPointerCapture(e.pointerId); }catch(_){}
   }
 
-  /* A second finger mid-drag means a pinch: the item goes back where it was
-     (its shelfIndex and slot were never changed) and the view is left to
-     zoom. */
+  function dragTo(e){
+    const gone=Math.hypot(e.clientX-grab.x, e.clientY-grab.y);
+    if(!grab.moved&&gone<DRAG_START_PX) return;
+    grab.moved=true;
+    const keep=Math.max(0,1-gone/GRAB_FADE_PX);
+    const hit=cast({ clientX:e.clientX+grab.dx*keep, clientY:e.clientY+grab.dy*keep }, surfaces.map(s=>s.hitbox))[0];
+    if(!hit) return;
+    dragSurface=surfaces.find(s=>s.hitbox===hit.object);
+    const offset=clampSurfaceOffset(surfaceOffsetForPoint(hit.point, dragSurface), dragSurface.length, dragging.scale.x);
+    putAllBack();
+    if(!canDrop||canDrop(dragging, dragSurface)) sit(dragging, dragSurface.index, view.slotFor(dragSurface, offset, dragging));
+    reflow();
+    view.setCarried(dragging);
+    view.carry(dragging, dragSurface, offset, LIFT);
+  }
+
+  /* A second finger mid-drag means a pinch: everything goes back where it
+     was and the view is left to zoom. */
   function abandonDrag(){
     const item=dragging;
     dragging=null;
     controls.enabled=true;
     item.material.emissive=new THREE.Color(item===selected?SELECTED_GLOW:0x000000);
+    putAllBack();
+    view.setCarried(null);
     reflow();
   }
 
@@ -188,33 +233,7 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
       }
       return;
     }
-    const shelfHit=cast(e, surfaces.map(s=>s.hitbox))[0];
-    if(shelfHit){
-      dragSurface=surfaces.find(s=>s.hitbox===shelfHit.object);
-      const p=shelfHit.point;
-      const offset=clampSurfaceOffset(
-        surfaceOffsetForPoint(p, dragSurface),
-        dragSurface.length,
-        dragging.scale.x,
-      );
-      const position=pointOnSurface(dragSurface, offset, ITEM_NORMAL_OFFSET);
-      dragging.position.set(
-        position.x,
-        itemYForSurface(dragSurface, dragging.scale.y, 1.2),
-        position.z,
-      );
-      dragging.rotation.y=surfaceRotationY(dragSurface);
-      const labelPosition=pointOnSurface(
-        dragSurface,
-        offset,
-        ITEM_NORMAL_OFFSET+dragging.scale.z/2+0.5,
-      );
-      dragging.userData.label.position.set(
-        labelPosition.x,
-        dragging.position.y+dragging.scale.y/2+0.6,
-        labelPosition.z,
-      );
-    }
+    dragTo(e);
   }
 
   /* A tap or click that chose no item: the shelf under it, if there is one
@@ -256,26 +275,20 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
     dragging=null;
     controls.enabled=true;
     item.material.emissive=new THREE.Color(0x000000);
+    view.setCarried(null);
     /* A surface can refuse an item. Without this, anything dropped on a rod
-       was posed hanging below it — itemYForSurface keys that off the TARGET
-       surface alone — so a bottle or a stack of cans floated in mid-air under
-       the rail with its own geometry. Leaving shelfIndex and slot untouched
-       means the reflow below simply returns it to where it came from. */
+       was posed hanging below it (itemYForSurface keys that off the TARGET
+       surface alone), so a bottle or a stack of cans floated in mid-air under
+       the rail with its own geometry. Put back as it was, the reflow below
+       returns it to where it came from. */
     if(click){
       // A press that did not move is a choice, not a move.
+      putAllBack();
     }else if(dragSurface && canDrop && !canDrop(item, dragSurface)){
+      putAllBack();
       if(onRejectDrop) onRejectDrop(item, dragSurface);
     }else if(dragSurface){
-      item.userData.shelfIndex=dragSurface.index;
-      // Moved by hand: it no longer stands under a riser (scene.js reflow).
-      item.userData.underHost=null;
-      const here=items.filter(m=>m!==item && m.userData.shelfIndex===dragSurface.index)
-        .sort((a,b)=>uProject(a.position, dragSurface)-uProject(b.position, dragSurface));
-      const itemU=uProject(item.position, dragSurface);
-      let slot=here.findIndex(m=>itemU<uProject(m.position, dragSurface));
-      if(slot<0) slot=here.length;
-      here.forEach((m,i)=>{ m.userData.slot=i>=slot?i+1:i; });
-      item.userData.slot=slot;
+      // dragTo already gave it its place.
       if(onDrop) onDrop(item, dragSurface);
     }
     reflow();
@@ -316,9 +329,8 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
 
   function lift(item){
     if(item.userData.label) item.userData.label.visible=true;
-    (item.userData.displayCopies||[]).forEach(copy=>{ copy.visible=false; });
     controls.enabled=false;
-    item.position.y+=1.2;
+    view.carry(item, null, null, LIFT);
     item.material.emissive=new THREE.Color(0x1c2b20);
   }
   function settle(item){
@@ -366,7 +378,7 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
       return;
     }
     placeAt(held, target.index, slot);
-    held.position.y+=1.2;
+    view.carry(held, null, null, LIFT);
     if(held.userData.label) held.userData.label.visible=true;
     say(`${held.userData.name} on ${surfaceName(target)}, position ${slot+1} of ${others.length+1}.`);
   }

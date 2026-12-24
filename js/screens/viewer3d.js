@@ -275,6 +275,35 @@ function moveBarWords(fromAbove){
   });
 }
 
+/* What the chosen thing's organizer is, in one line: its size, and the
+   plan's own reason for it. A chosen product has a size of its own; a
+   recommendation has only the largest that fits, and says so. Text, never
+   markup: the reason is the model's. */
+const ORGANIZER_ONE={
+  'clear-bin':'Clear bin','tray':'Tray','basket':'Basket','divider':'Drawer divider',
+  'turntable':'Turntable','riser':'Shelf riser','door-rack':'Door rack','hook-rack':'Hook rack',
+};
+export function organizerDetail(spec){
+  if(!spec||!ORGANIZER_ONE[spec.type]) return '';
+  const inches=v=>String(Math.round(Number(v)*10)/10);
+  const p=spec.productDims, m=spec.maxDims;
+  const name=spec.productName||(spec.needType==='can-riser'?'Can rack':spec.needType==='airtight-container'?'Airtight container':ORGANIZER_ONE[spec.type]);
+  const size=p&&Number(p.w)&&Number(p.d)&&Number(p.h)?`${inches(p.w)} in wide, ${inches(p.d)} in deep, ${inches(p.h)} in high`
+    :m&&Number(m.w_in)?`up to ${inches(m.w_in)} in wide${Number(m.d_in)?`, ${inches(m.d_in)} in deep`:''}`:'';
+  const why=spec.source==='plan'?String(spec.label||'').trim()
+    :spec.source==='reuse'?'Already yours, nothing to buy':'Shown as an example, not on the list';
+  const qty=spec.source==='plan'&&Number(spec.qty)>1?`${spec.qty} × `:'';
+  return `${qty}${name}${size?`: ${size}`:''}.${why?` ${why.replace(/[.\s]+$/,'')}.`:''}`;
+}
+function showOrganizerDetail(item){
+  const line=document.getElementById('v3d-move-detail');
+  if(!line) return;
+  const org=item&&mode==='3d'&&item.userData.organizer;
+  const text=org?organizerDetail(org.userData.spec):'';
+  line.textContent=text;
+  line.classList.toggle('hide',!text);
+}
+
 /* The bar of move buttons under a chosen item. A share-link visitor is
    looking at someone else's plan and gets no bar, as they get no Save. */
 function showMoveBar(item, where){
@@ -286,6 +315,7 @@ function showMoveBar(item, where){
   if(!show) return;
   const remove=bar.querySelector('[data-move="remove"]');
   if(remove) remove.classList.toggle('hide', !item.userData.own);
+  showOrganizerDetail(item);
   sizeButton(item);
   const toWall=bar.querySelector('[data-move="wall"]');
   if(toWall) toWall.classList.toggle('hide', !(mode==='wall'&&view&&view.walls&&view.walls.length>1));
@@ -845,11 +875,14 @@ function rebuildScene(){
     (state.arrangement&&state.arrangement.placements)||[]);
   keepBins();
   if(detach){ detach(); detach=null; showMoveBar(null); showPlaceBar(''); showBinPanel(null); }
+  // The new drawing is seen from where the reader had turned the old one to.
+  const pose=view&&view.cameraPose?view.cameraPose():null;
   if(view){ view.dispose(); view=null; }
 
   const {geometry,map,resolved,sourceGeometry}=currentSceneInput();
   buildView({ geometry, map, resolved, placements });
   view.setSize();
+  if(pose&&view.setCameraPose) view.setCameraPose(pose);
   exposeView();
   populateZones(map, resolved, geometry);
   initZoneLabelToggle();

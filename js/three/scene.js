@@ -10,7 +10,10 @@ import { organizerSpecFor, needKeyFor, isVisualNeed, targetScore, visualTypeFor,
 import { evenShelfFracs } from './viewerOptions.js';
 import { roomPlanFor, boardYsFromFracs, gapsAboveFor, cabinetShelfGeometry, hangsDoorRows } from './roomBoards.js';
 import { measuredCapacityProfile, naturalItemWidth, naturalOrganizerWidth, visualUnitCount } from './capacity.js';
-import { ITEM_NORMAL_OFFSET, depthRankStep, displayJitter, hashString, itemYForSurface, pointOnSurface, surfaceRotationY } from './surfaceMath.js';
+import { createOrganizerModels, FLOOR_IN, RACK_TIERS, isTallRack, rackTierY } from './organizerModels.js';
+import { packShelf, slotForOffset, contentsOf, MIN_ORGANIZER_W } from './shelfPack.js';
+import { createGlide } from './glide.js';
+import { ITEM_NORMAL_OFFSET, depthRankStep, displayJitter, hashString, itemYForSurface, pointOnSurface, surfaceOffsetForPoint, surfaceRotationY } from './surfaceMath.js';
 
 /* Schematic 3D of the organized space: carcass + shelves from the plan's
    geometry, one zone per map row, items as draggable blocks. World units
@@ -84,10 +87,6 @@ function isShelfRiser(organizer){
   const data=organizer&&organizer.userData;
   return !!data&&data.type==='riser'&&!(data.spec&&data.spec.needType==='can-riser');
 }
-/* Where a row's organizers start: a plan organizer spans the shelf from its
-   middle, one the style chose sits at its item's own place. */
-const organizerBaseOffsetFor=(spec,offset)=>(spec&&spec.source==='plan'?0:offset);
-
 function lathed(profile){
   return new THREE.LatheGeometry(
     profile.map(([x,y])=>new THREE.Vector2(x,y)), LATHE_SEGMENTS);
@@ -245,72 +244,12 @@ function createSemanticItem(name,kind,color){
   return mesh;
 }
 
+/* An empty group of a type. Its model needs its size, which the shelf
+   decides, so reflow dresses it (organizerModels.js). */
 function createOrganizer(type){
   const group=new THREE.Group();
   group.name=`organizer-${type}`;
   group.userData.type=type;
-  const clear=new THREE.MeshStandardMaterial({
-    color:0xc4ddd4,transparent:true,opacity:0.38,roughness:0.22,metalness:0,
-    depthWrite:false,side:THREE.DoubleSide,
-  });
-  const edge=new THREE.MeshStandardMaterial({color:0x8fa9a0,roughness:0.55,transparent:true,opacity:0.72});
-  const woven=new THREE.MeshStandardMaterial({color:0xb88755,roughness:0.94});
-  const tray=new THREE.MeshStandardMaterial({color:0xd8d2c6,roughness:0.82});
-  const label=new THREE.MeshStandardMaterial({color:0xf7f3ea,roughness:0.85});
-  const metal=new THREE.MeshStandardMaterial({color:0xb8b9b3,metalness:0.22,roughness:0.48});
-
-  if(type==='clear-bin'){
-    addChild(group,new THREE.BoxGeometry(1,0.06,1),clear,[0,-0.47,0]);
-    addChild(group,new THREE.BoxGeometry(1,0.52,0.045),clear,[0,-0.22,0.48]);
-    addChild(group,new THREE.BoxGeometry(1,0.52,0.045),clear,[0,-0.22,-0.48]);
-    addChild(group,new THREE.BoxGeometry(0.045,0.52,1),clear,[-0.48,-0.22,0]);
-    addChild(group,new THREE.BoxGeometry(0.045,0.52,1),clear,[0.48,-0.22,0]);
-    addChild(group,new THREE.BoxGeometry(1.03,0.035,0.05),edge,[0,0.05,0.49]);
-    addChild(group,new THREE.BoxGeometry(0.34,0.12,0.055),label,[0,-0.2,0.515]);
-  }else if(type==='tray'){
-    addChild(group,new THREE.BoxGeometry(1,0.18,1),tray,[0,-0.41,0]);
-    addChild(group,new THREE.BoxGeometry(1,1,0.04),tray,[0,0,0.48]);
-    addChild(group,new THREE.BoxGeometry(1,1,0.04),tray,[0,0,-0.48]);
-    addChild(group,new THREE.BoxGeometry(0.04,1,1),tray,[-0.48,0,0]);
-    addChild(group,new THREE.BoxGeometry(0.04,1,1),tray,[0.48,0,0]);
-  }else if(type==='basket'){
-    addChild(group,new THREE.BoxGeometry(1,0.07,1),woven,[0,-0.47,0]);
-    for(const y of [-0.38,-0.2,-0.02,0.16]){
-      addChild(group,new THREE.BoxGeometry(1,0.11,0.07),woven,[0,y,0.47]);
-      addChild(group,new THREE.BoxGeometry(1,0.11,0.07),woven,[0,y,-0.47]);
-    }
-    addChild(group,new THREE.BoxGeometry(0.07,0.7,1),woven,[-0.47,-0.14,0]);
-    addChild(group,new THREE.BoxGeometry(0.07,0.7,1),woven,[0.47,-0.14,0]);
-    addChild(group,new THREE.BoxGeometry(0.32,0.12,0.08),label,[0,-0.05,0.515]);
-  }else if(type==='divider'){
-    addChild(group,new THREE.BoxGeometry(1,0.08,1),tray,[0,-0.46,0]);
-    addChild(group,new THREE.BoxGeometry(1,0.28,0.055),tray,[0,-0.32,0.47]);
-    addChild(group,new THREE.BoxGeometry(1,0.28,0.055),tray,[0,-0.32,-0.47]);
-    addChild(group,new THREE.BoxGeometry(0.055,0.28,1),tray,[-0.47,-0.32,0]);
-    addChild(group,new THREE.BoxGeometry(0.055,0.28,1),tray,[0.47,-0.32,0]);
-    for(const x of [-0.18,0.18]) addChild(group,new THREE.BoxGeometry(0.035,0.25,0.94),tray,[x,-0.31,0]);
-  }else if(type==='turntable'){
-    addChild(group,new THREE.CylinderGeometry(0.5,0.5,0.16,28),tray,[0,-0.42,0]);
-    addChild(group,new THREE.TorusGeometry(0.46,0.025,6,28),edge,[0,-0.31,0],[Math.PI/2,0,0]);
-  }else if(type==='riser'){
-    addChild(group,new THREE.BoxGeometry(1,0.12,0.54),metal,[0,-0.12,-0.22]);
-    addChild(group,new THREE.BoxGeometry(1,0.12,0.46),metal,[0,0.32,0.26]);
-    addChild(group,new THREE.BoxGeometry(0.06,0.92,0.06),metal,[-0.42,-0.06,0.25]);
-    addChild(group,new THREE.BoxGeometry(0.06,0.92,0.06),metal,[0.42,-0.06,0.25]);
-  }else if(type==='door-rack'){
-    addChild(group,new THREE.BoxGeometry(0.07,1,0.07),metal,[-0.46,0,0]);
-    addChild(group,new THREE.BoxGeometry(0.07,1,0.07),metal,[0.46,0,0]);
-    for(const y of [-0.34,0,0.34]){
-      addChild(group,new THREE.BoxGeometry(1,0.06,0.46),metal,[0,y,0]);
-      addChild(group,new THREE.BoxGeometry(1,0.18,0.05),metal,[0,y+0.08,0.22]);
-    }
-  }else if(type==='hook-rack'){
-    addChild(group,new THREE.BoxGeometry(1,0.18,0.16),metal,[0,0.28,0]);
-    for(const x of [-0.36,-0.12,0.12,0.36]){
-      addChild(group,new THREE.CylinderGeometry(0.035,0.035,0.42,10),metal,[x,0.02,0.08],[Math.PI/2,0,0]);
-      addChild(group,new THREE.TorusGeometry(0.1,0.035,6,12,Math.PI),metal,[x,-0.14,0.24],[0,Math.PI/2,0]);
-    }
-  }
   return group;
 }
 
@@ -508,7 +447,10 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
   // Walk-ins stay nearly centered so neither side wall blocks the aisle.
   const lSwing=0.68*Math.min(1, Math.max(0.4, W/D));
   const cameraX=layout&&layout.type==='walkin-u'?-0.08:
-    layout&&layout.type==='l-run'?(layout.lSide==='left'?lSwing:-lSwing):-0.68;
+    layout&&layout.type==='l-run'?(layout.lSide==='left'?lSwing:-lSwing):
+    /* A cabinet and a fridge have a side to look past: from the usual angle
+       the left wall stood in front of the first third of every shelf. */
+    layout&&(layout.type==='cabinet'||layout.type==='fridge')?-0.42:-0.68;
   /* A fridge is drawn with its doors swung open, which the envelope above
      does not count, so the camera stands a little further back. */
   /* A room's camera keeps its old standpoint as the aim moves back, so the
@@ -591,6 +533,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
 
   const items=[];
   const organizers=[];
+  const models=createOrganizerModels();
   const claimedPlanOrganizers=new Set();
   /* Rows that already carry an organizer nobody bought. A style of "woven
      baskets" or a drawer's implied divider used to give EVERY item on the
@@ -784,7 +727,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
         qty:assigned,requestedTotal:Math.max(1,Number(need.qty)||1),label:need.purpose||'',
         productId:need.productId||null,productName:need.productName||null,
         productDims:need.productDims||null,fit:need.fit||'unknown',
-        targetZone:need.targetZone||'',needKey:key,spilled:true,
+        targetZone:need.targetZone||'',needKey:key,needType:need.type||'',spilled:true,
         addedByUser:!!need.addedByUser,
       };
       const organizer=createOrganizer(type);
@@ -877,18 +820,209 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     return [organizer,...copies.slice(0,Math.max(0,count-1))];
   }
 
+  /* What stands under a shelf riser takes no slot of its own: it is drawn in
+     the riser's gap, the way the wall view packs it. One per riser. */
+  function tuckedUnder(onShelf){
+    const underOf=new Map();
+    onShelf.forEach(m=>{
+      const id=m.userData.underHost;
+      if(!id) return;
+      const host=onShelf.find(h=>h!==m&&h.userData.itemId===id&&!h.userData.underHost&&isShelfRiser(h.userData.organizer));
+      if(host&&!underOf.has(host)) underOf.set(host,m);
+    });
+    return underOf;
+  }
+
+  /* One shelf's row, measured and packed (shelfPack.js): what each thing in
+     `here` is drawn as and where along the shelf it stands. Moves nothing,
+     so a drag can also ask how the row stands without the thing in hand. */
+  function planRow(sh, here, underOf){
+    const n=Math.max(1,here.length);
+    /* `gap` is the pitch to the next board, and for a surface with nothing
+       above it (a garage rack's top shelf, a wall shelf) the builder says so
+       and the headroom is open. maxH keeps a little air under the next board
+       so items read as sitting on the shelf; the fit verdict further down
+       asks the physical question and uses the clearance. */
+    const gapRaw=sh.gap||gapAbove[sh.index]||8;
+    const gap=sh.openAbove?Math.max(gapRaw,OPEN_HEADROOM):gapRaw;
+    const maxH=Math.max(1.6,gap-1.4);
+    const usable=sh.length||(W-2*T-2);
+    const cell=usable/n;
+    /* How deep this particular surface is. For a cabinet or a reach-in the
+       room depth IS the shelf depth, but for a walk-in or an L-run, D is
+       the depth of the ROOM: 72 inches of floor, against shelves the
+       builder makes 8 to 18 inches deep. Clamping to D let an organizer
+       render far past the shelf it was sitting on. Builders whose surfaces
+       differ from the room publish `depth`; the rest are the room. */
+    const shelfD=surfaceDepth(sh);
+    /* A drawer is drawn pulled out less far than its box is deep, and
+       an organizer with no product behind it is drawn to the surface.
+       Draw it to the drawer as drawn; judge it against the box. */
+    const drawD=Number(sh.drawDepth)||shelfD;
+    const rows=here.map(m=>{
+      const kind=m.userData.kind||'container';
+      const organizer=m.userData.organizer||null;
+      const row={ m, kind, organizer, under:null };
+      if(!organizer){
+        row.unitGap=sh.kind==='rod'?0.8:1.1;
+        // Never wall to wall: a thing on a short run still has room to slide.
+        row.unitW=Math.min(naturalItemWidth(kind,m.userData.size),KIND_MAX_W[kind]||10,usable*0.86);
+        row.units=representativeItems?visualUnitCount({
+          availableWidth:cell*0.86,kind,size:m.userData.size,surface:sh.kind,organizerType:null,
+        }):1;
+        return row;
+      }
+      const spec=organizer.userData.spec;
+      const type=organizer.userData.type;
+      const maxDims=spec.maxDims||{};
+      const productDims=spec.productDims||{};
+      const rack=type==='riser'&&spec.needType==='can-riser';
+      row.spec=spec; row.type=type; row.rack=rack;
+      row.naturalW=Number(productDims.w)||naturalOrganizerWidth(type,maxDims);
+      // What the product actually claims to be, before any clamping.
+      row.requestedD=Number(productDims.d)||Number(maxDims.d_in)||0;
+      row.d=Number(productDims.d)||Math.min(
+        Number(maxDims.d_in)||Math.max(5,(sh.itemDepth||6)*1.28),Math.max(5,drawD*0.94));
+      const typicalH=type==='turntable'?1.3:rack?12:type==='riser'?5.5:type==='divider'?2.4:type==='tray'?1.8:type==='basket'?6.5:6;
+      const baseH=Math.min(typicalH,Number(maxDims.h_in)||Math.max(2,maxH*0.62),
+        Math.max(0.8,type==='riser'&&!rack?maxH*0.5:maxH-0.8));
+      row.under=underOf&&underOf.get(m)||null;
+      const underH=row.under?Math.min(row.under.userData.baseH||row.under.scale.y,Math.max(1.6,maxH*0.45)):0;
+      /* A riser with something under it stands tall enough to clear it. */
+      row.h=Math.max(Number(productDims.h)||baseH,
+        row.under?Math.min(underH+1.2,Math.max(0.8,maxH-0.8)):0);
+      row.requestedQty=Math.max(1,Number(spec.qty)||1);
+      row.available=spec.source==='plan'?usable:cell;
+      row.fitQty=Math.max(1,Math.floor((row.available+1)/(row.naturalW+1)));
+      row.visibleQty=Math.min(row.requestedQty,row.fitQty);
+      row.unitW=type==='turntable'?Math.min(row.naturalW,row.d):Math.min(row.naturalW,Number(productDims.w)?row.naturalW:usable);
+      row.pack={
+        type, qty:row.visibleQty,
+        minW:Number(productDims.w)?row.unitW:Math.min(row.unitW,MIN_ORGANIZER_W[type]||row.unitW),
+        levels:type==='clear-bin'&&!sh.openAbove?Math.max(1,Math.floor(maxH/Math.max(1,row.h))):1,
+        shares:type==='riser'&&!rack,
+      };
+      return row;
+    });
+    const columns=packShelf(rows.map(r=>({ unitW:r.unitW, units:r.units, gap:r.unitGap, organizer:r.pack })),usable);
+    return { rows, columns, gap, maxH, usable, shelfD, drawD };
+  }
+
+  /* The place in a shelf's row that a thing let go at `offset` takes. */
+  function slotFor(sh, offset, item){
+    const onShelf=items.filter(m=>m!==item&&m.userData.shelfIndex===sh.index);
+    const underOf=tuckedUnder(onShelf), tucked=new Set(underOf.values());
+    const here=onShelf.filter(m=>!tucked.has(m)).sort((a,b)=>a.userData.slot-b.userData.slot);
+    if(!here.length) return 0;
+    return slotForOffset(planRow(sh,here,underOf).columns.map(c=>c.center),offset);
+  }
+
+  /* Put one drawn unit on its shelf: `along` it, `out` from its middle, its
+     foot `up` from the board. */
+  function stand(visual, sh, { along, out=0, up=0, w, h, d, yaw=0 }){
+    const at=pointOnSurface(sh,along,ITEM_NORMAL_OFFSET+out);
+    visual.scale.set(w,h,d);
+    visual.position.set(at.x,itemYForSurface(sh,h)+up,at.z);
+    visual.rotation.y=surfaceRotationY(sh)+yaw;
+  }
+
+  function drawOrganized(sh, row, col, plan){
+    const { m, kind, organizer, spec, type, rack, under }=row;
+    const { maxH, shelfD }=plan;
+    /* Round things stay round when the shelf makes them smaller. */
+    const orgW=col.unitW, orgH=row.h, orgD=type==='turntable'?col.unitW:row.d;
+    const pitch=orgW+col.gap;
+    const drawn=Math.min(row.visibleQty,col.across*col.high);
+    const organizerVisuals=ensureOrganizerCopies(organizer,drawn);
+    organizerVisuals.forEach((visual,k)=>{
+      const level=Math.floor(k/col.across);
+      const inRow=Math.min(col.across,drawn-level*col.across);
+      models.dress(visual,type,orgW,orgH,orgD,spec);
+      stand(visual,sh,{ along:col.center+((k%col.across)-(inRow-1)/2)*pitch, up:level*orgH, w:orgW, h:orgH, d:orgD });
+    });
+
+    const tall=rack&&isTallRack(orgH);
+    const spots=contentsOf({
+      type, tall, tiers:RACK_TIERS, tierY:rack?t=>rackTierY(orgH,t):null,
+      w:orgW, h:orgH, d:orgD, floor:FLOOR_IN[type]||0.45,
+      across:col.across, high:Math.min(col.high,Math.ceil(drawn/col.across)), pitch,
+      kind, size:m.userData.size, baseH:m.userData.baseH||m.scale.y, maxH,
+      top:col.top?{ center:col.top.center-col.center, width:col.top.width }:null,
+    });
+    const visuals=ensureDisplayCopies(m,representativeItems?spots.length:1);
+    let topY=0;
+    visuals.forEach((visual,k)=>{
+      const s=spots[k];
+      /* Copy 0 IS the draggable item, so it takes no wobble. */
+      const wobble=k?displayJitter(m.userData.itemId||m.userData.name,k):null;
+      if(kind==='bottle'||kind==='can') visual.rotation.x=0;
+      stand(visual,sh,{ along:col.center+s.x, out:s.z, up:s.y, w:s.w, h:s.h, d:s.d, yaw:wobble?wobble.yaw*WOBBLE_YAW:0 });
+      visual.userData.depthRank=0;
+      topY=Math.max(topY,s.y+s.h);
+    });
+    m.userData.visualUnitCount=visuals.length;
+
+    organizer.visible=true;
+    organizer.userData.requestedQty=row.requestedQty;
+    organizer.userData.visibleQty=row.visibleQty;
+    organizer.userData.unplaced=Math.max(0,row.requestedQty-row.visibleQty);
+    /* An organizer travels with its item, so after a drag it sits on
+       the item's new row; the summary counts zones from this. */
+    organizer.userData.shelfIndex=sh.index;
+    /* The question is whether the product AS SOLD fits, so compare the depth
+       it claims, not the depth it was clamped to. Height is the same
+       question: does the product clear the board above, not does it clear it
+       with the drawing's air to spare. A drawer says its own interior height
+       here, because there is no board above a drawer's contents, only the
+       drawer box. */
+    organizer.userData.fits=row.requestedQty<=row.fitQty&&row.naturalW<=row.available&&
+      (!row.requestedD||row.requestedD<=shelfD)&&orgH<=Math.max(maxH,surfaceClearance(sh));
+    if(under) placeUnder(under,sh,{ offset:col.center, w:orgW, h:orgH*0.74, d:orgD });
+    return { labelY:Math.max(topY,orgH), front:orgD/2 };
+  }
+
+  function drawLoose(sh, row, col, plan){
+    const { m, kind }=row;
+    const { maxH, drawD, shelfD }=plan;
+    const unitCount=col.units, w=col.unitW;
+    /* On a bottle rack a bottle lies on its side, neck out: it is as tall
+       there as it is wide, and its length runs front to back. */
+    const lies=!!sh.lies&&(kind==='bottle'||kind==='can');
+    /* Up on a riser it stands at the riser's height, under the same board. */
+    const host=col.on!=null?plan.rows[col.on]:null;
+    const up=host?host.h:0;
+    const itemH=lies?w:Math.max(1.2,Math.min(m.userData.baseH||m.scale.y,maxH-up));
+    const itemD=Math.min(host?host.d*0.6:(sh.itemDepth||shelfD*0.55),KIND_DEPTH[kind]||6);
+    const visuals=ensureDisplayCopies(m,unitCount);
+    /* Two ranks where the shelf is deep enough for one, so a stocked shelf
+       reads as depth rather than as a line of identical fronts. Odd copies
+       go to the back rank, which puts them in the gaps the even ones leave;
+       the lateral spacing is unchanged, so no extra maths is needed to
+       make them peek through. */
+    const rankStep=depthRankStep({ surface:sh,shelfDepth:drawD,itemDepth:itemD,unitCount,inOrganizer:!!host });
+    visuals.forEach((visual,k)=>{
+      /* Copy 0 IS the draggable item. It stays canonical (front rank, no
+         wobble) so dragging and every test that reads an item's position see
+         exactly where it is. Only display copies move. */
+      const wobble=k?displayJitter(m.userData.itemId||m.userData.name,k):null;
+      const back=k&&rankStep&&k%2?rankStep:0;
+      if(kind==='bottle'||kind==='can') visual.rotation.x=lies?Math.PI/2:0;
+      stand(visual,sh,{
+        along:col.center+(k-(unitCount-1)/2)*(w+col.gap),
+        out:-back+(wobble?wobble.depth*itemD*WOBBLE_DEPTH:0), up, w, h:itemH, d:itemD,
+        yaw:wobble?wobble.yaw*WOBBLE_YAW:0,
+      });
+      if(lies) visual.scale.set(w,Math.min(m.userData.baseH||8,shelfD*0.8),w);
+      visual.userData.depthRank=back?1:0;
+    });
+    m.userData.visualUnitCount=unitCount;
+    return { labelY:up+itemH, front:itemD/2 };
+  }
+
   function reflow(){
     surfaces.forEach(sh=>{
       const onShelf=items.filter(m=>m.userData.shelfIndex===sh.index);
-      /* What stands under a shelf riser takes no slot of its own: it is drawn
-         in the riser's gap, the way the wall view packs it. One per riser. */
-      const underOf=new Map();
-      onShelf.forEach(m=>{
-        const id=m.userData.underHost;
-        if(!id) return;
-        const host=onShelf.find(h=>h!==m&&h.userData.itemId===id&&!h.userData.underHost&&isShelfRiser(h.userData.organizer));
-        if(host&&!underOf.has(host)) underOf.set(host,m);
-      });
+      const underOf=tuckedUnder(onShelf);
       const tucked=new Set(underOf.values());
       onShelf.forEach(m=>{ m.userData.isUnder=tucked.has(m); });
       const here=onShelf.filter(m=>!tucked.has(m))
@@ -896,153 +1030,66 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
       here.forEach((m,i)=>{ m.userData.slot=i; });
       const n=here.length;
       if(!n) return;
-      /* `gap` is the pitch to the next board, and for a surface with nothing
-         above it (a garage rack's top shelf, a wall shelf) the builder says so
-         and the headroom is open. maxH keeps a little air under the next board
-         so items read as sitting on the shelf; the fit verdict further down
-         asks the physical question and uses the clearance. */
-      const gapRaw=sh.gap||gapAbove[sh.index]||8;
-      const gap=sh.openAbove?Math.max(gapRaw,OPEN_HEADROOM):gapRaw;
-      const maxH=Math.max(1.6,gap-1.4);
-      const clearance=surfaceClearance(sh);
-      const usable=sh.length||(W-2*T-2);
-      const cell=usable/n;
-      here.forEach((m,i)=>{
-        const kind=m.userData.kind||'container';
-        const organizer=m.userData.organizer;
-        const spec=organizer&&organizer.userData.spec;
-        const maxDims=spec&&spec.maxDims||{};
-        const productDims=spec&&spec.productDims||{};
-        const organizerNaturalW=organizer?(Number(productDims.w)||
-          naturalOrganizerWidth(organizer.userData.type,maxDims)):0;
-        const organizerW=organizer?organizerNaturalW:0;
-        /* How deep this particular surface is. For a cabinet or a reach-in the
-           room depth IS the shelf depth, but for a walk-in or an L-run, D is
-           the depth of the ROOM — 72 inches of floor, against shelves the
-           builder makes 8 to 18 inches deep. Clamping to D let an organizer
-           render far past the shelf it was sitting on. Builders whose surfaces
-           differ from the room publish `depth`; the rest are the room. */
-        const shelfD=surfaceDepth(sh);
-        /* A drawer is drawn pulled out less far than its box is deep, and
-           an organizer with no product behind it is drawn to the surface.
-           Draw it to the drawer as drawn; judge it against the box. */
-        const drawD=Number(sh.drawDepth)||shelfD;
-        // What the product actually claims to be, before any clamping.
-        const organizerRequestedD=organizer
-          ?(Number(productDims.d)||Number(maxDims.d_in)||0):0;
-        const organizerD=organizer?(Number(productDims.d)||Math.min(
-          Number(maxDims.d_in)||Math.max(5,(sh.itemDepth||6)*1.28),Math.max(5,drawD*0.94))):0;
-        const type=organizer&&organizer.userData.type;
-        const organizerBaseH=organizer?Math.min(
-          Math.max(0.8,type==='turntable'?0.8:type==='riser'?3.5:type==='divider'?2.4:type==='tray'?1.1:type==='basket'?6.5:6),
-          Number(maxDims.h_in)||Math.max(2,maxH*0.62),
-          Math.max(0.8,maxH-0.8),
-        ):0;
-        const under=underOf.get(m)||null;
-        const underH=under?Math.min(under.userData.baseH||under.scale.y,Math.max(1.6,maxH*0.45)):0;
-        /* A riser with something under it stands tall enough to clear it. */
-        const organizerH=organizer?Math.max(Number(productDims.h)||organizerBaseH,
-          under?Math.min(underH+1.2,Math.max(0.8,maxH-0.8)):0):0;
-        const requestedQty=organizer?Math.max(1,Number(spec.qty)||1):0;
-        const organizerAvailable=organizer&&spec.source==='plan'?usable:cell;
-        const organizerGap=1;
-        const fitQty=organizer?Math.max(1,Math.floor((organizerAvailable+organizerGap)/(organizerNaturalW+organizerGap))):0;
-        const visibleQty=organizer?Math.min(requestedQty,fitQty):0;
-        const contentWidth=Math.max(2,organizer?Math.min(cell*0.9,
-          visibleQty*organizerW+Math.max(0,visibleQty-1)*organizerGap):cell*0.86);
-        const unitCount=representativeItems?visualUnitCount({
-          availableWidth:contentWidth,kind,size:m.userData.size,surface:sh.kind,
-          organizerType:null,
-        }):1;
-        const unitGap=unitCount>1?(sh.kind==='rod'?0.8:1.1):0;
-        const w=Math.min(
-          naturalItemWidth(kind,m.userData.size),
-          (contentWidth-unitGap*(unitCount-1))/unitCount,
-          KIND_MAX_W[kind]||10,
-        );
-        /* On a bottle rack a bottle lies on its side, neck out: it is as tall
-           there as it is wide, and its length runs front to back. */
-        const lies=!!sh.lies&&!organizer&&(kind==='bottle'||kind==='can');
-        const itemH=lies?w:Math.min(
-          m.userData.baseH||m.scale.y,
-          maxH,
-          type==='divider'?Math.max(1.4,organizerH*0.78):maxH,
-        );
-        const itemD=Math.min(
-          organizer?organizerD*0.48:(sh.itemDepth||shelfD*0.55),
-          KIND_DEPTH[kind]||6,
-        );
-        const offset=-usable/2+cell*(i+0.5);
-        const itemLift=organizer?(type==='riser'?(under?Math.max(2.8,organizerH*0.88):2.8):type==='turntable'?0.75:type==='divider'?0.28:0.45):0;
-        const visuals=ensureDisplayCopies(m,unitCount);
-        const visualStep=w+unitGap;
-        /* Two ranks where the shelf is deep enough for one, so a stocked shelf
-           reads as depth rather than as a line of identical fronts. Odd copies
-           go to the back rank, which puts them in the gaps the even ones leave
-           — the lateral spacing is unchanged, so no extra maths is needed to
-           make them peek through. */
-        const rankStep=depthRankStep({
-          surface:sh,shelfDepth:drawD,itemDepth:itemD,unitCount,inOrganizer:!!organizer,
-        });
-        visuals.forEach((visual,visualIndex)=>{
-          const visualOffset=offset+(visualIndex-(unitCount-1)/2)*visualStep;
-          /* Copy 0 IS the draggable item. It stays canonical — front rank,
-             no wobble — so dragging and every test that reads an item's
-             position see exactly what they saw before. Only display copies
-             move. */
-          const wobble=visualIndex?displayJitter(m.userData.itemId||m.userData.name,visualIndex):null;
-          const back=visualIndex&&rankStep&&visualIndex%2?rankStep:0;
-          const normalOffset=ITEM_NORMAL_OFFSET-back
-            +(wobble?wobble.depth*itemD*WOBBLE_DEPTH:0);
-          const visualPosition=pointOnSurface(sh,visualOffset,normalOffset);
-          if(lies) visual.scale.set(w,Math.min(m.userData.baseH||8,shelfD*0.8),w);
-          else visual.scale.set(w,itemH,itemD);
-          if(kind==='bottle'||kind==='can') visual.rotation.x=lies?Math.PI/2:0;
-          visual.position.set(visualPosition.x,itemYForSurface(sh,itemH)+itemLift,visualPosition.z);
-          visual.rotation.y=surfaceRotationY(sh)+(wobble?wobble.yaw*WOBBLE_YAW:0);
-          visual.userData.depthRank=back?1:0;
-        });
-        m.userData.visualUnitCount=unitCount;
-        if(organizer){
-          organizer.visible=true;
-          organizer.userData.requestedQty=requestedQty;
-          organizer.userData.visibleQty=visibleQty;
-          organizer.userData.unplaced=Math.max(0,requestedQty-visibleQty);
-          /* An organizer travels with its item, so after a drag it sits on
-             the item's new row; the summary counts zones from this. */
-          organizer.userData.shelfIndex=sh.index;
-          /* organizerD is already clamped to the shelf, so testing it against
-             the shelf was true by construction and the depth axis could never
-             report a misfit. The question is whether the product AS SOLD fits,
-             so compare the depth it claims. */
-          /* Height is the same question: does the product clear the board
-             above, not does it clear it with the drawing's air to spare. A
-             drawer says its own interior height here, because there is no
-             board above a drawer's contents, only the drawer box. */
-          organizer.userData.fits=requestedQty<=fitQty&&organizerNaturalW<=organizerAvailable&&
-            (!organizerRequestedD||organizerRequestedD<=shelfD)&&organizerH<=Math.max(maxH,clearance);
-          const organizerVisuals=ensureOrganizerCopies(organizer,visibleQty);
-          organizerVisuals.forEach((visual,visualIndex)=>{
-            const organizerBaseOffset=organizerBaseOffsetFor(spec,offset);
-            const organizerOffset=organizerBaseOffset+(visualIndex-(visibleQty-1)/2)*(organizerW+organizerGap);
-            const organizerPosition=pointOnSurface(sh,organizerOffset,ITEM_NORMAL_OFFSET);
-            visual.scale.set(organizerW,organizerH,organizerD);
-            visual.position.set(organizerPosition.x,itemYForSurface(sh,organizerH),organizerPosition.z);
-            visual.rotation.y=surfaceRotationY(sh);
-          });
-          if(under) placeUnder(under,sh,{ offset:organizerBaseOffsetFor(spec,offset), w:organizerW, h:organizerH*0.74, d:organizerD });
-        }
+      const plan=planRow(sh,here,underOf);
+      plan.rows.forEach((row,i)=>{
+        const col=plan.columns[i];
+        const { labelY, front }=row.organizer?drawOrganized(sh,row,col,plan):drawLoose(sh,row,col,plan);
         const lift=n>3?(i%2)*2.2:0;
-        const labelPosition=pointOnSurface(sh, offset, ITEM_NORMAL_OFFSET+itemD/2+0.5);
-        m.userData.label.position.set(
-          labelPosition.x,
-          itemYForSurface(sh,itemH)+itemLift+itemH/2+0.5+lift,
-          labelPosition.z,
-        );
+        const center=col.top?col.top.center:col.center;
+        const at=pointOnSurface(sh,center,ITEM_NORMAL_OFFSET+front+0.5);
+        /* A thing on a rod hangs, so its label sits by its own middle. */
+        const m=row.m;
+        m.userData.label.position.set(at.x,
+          sh.kind==='rod'||sh.kind==='pegboard'?m.position.y+m.scale.y/2+0.5+lift:sh.y+labelY+0.5+lift, at.z);
       });
     });
     requestRender();
   }
+
+  /* ---------- carrying ----------
+
+     Everything that is one thing to the hand: the item, the copies drawn
+     with it, and the organizer it travels in. A drag used to lift the item
+     alone, hide its copies and leave its bin standing on the shelf until it
+     was dropped. */
+  const shownCopies=o=>(o.userData.displayCopies||[]).filter(c=>c.visible);
+  function groupOf(item){
+    const org=item.userData.organizer;
+    return [item,...shownCopies(item),...(org&&org.visible?[org,...shownCopies(org)]:[])];
+  }
+  /* Take what reflow just put on its shelf to `offset` along `to`, `lift`
+     inches up. Relative to where it stands, so its parts keep their places. */
+  function carry(item, to, offset, lift=0){
+    const from=surfaces.find(s=>s.index===item.userData.shelfIndex);
+    if(!from) return;
+    const target=to||from;
+    const group=groupOf(item);
+    const box=item.userData.organizer||item;
+    const own=surfaceOffsetForPoint(box.position,from);
+    const a=pointOnSurface(from,own,ITEM_NORMAL_OFFSET);
+    const b=pointOnSurface(target,offset==null?own:offset,ITEM_NORMAL_OFFSET);
+    const turn=surfaceRotationY(target)-surfaceRotationY(from);
+    const dy=target===from?lift:itemYForSurface(target,item.scale.y)-itemYForSurface(from,item.scale.y)+lift;
+    const cos=Math.cos(turn), sin=Math.sin(turn);
+    const move=v=>{
+      const x=v.x-a.x, z=v.z-a.z;
+      v.set(b.x+x*cos+z*sin, v.y+dy, b.z-x*sin+z*cos);
+    };
+    group.forEach(o=>{ move(o.position); o.rotation.y+=turn; });
+    if(item.userData.label) move(item.userData.label.position);
+    requestRender();
+  }
+
+  /* ---------- gliding ---------- */
+  const glide=createGlide();
+  function setCarried(item){ glide.quick(item?groupOf(item).concat(item.userData.label||[]):[]); }
+  function gliding(){
+    const list=[];
+    items.forEach(m=>{ list.push(m,...m.userData.displayCopies); if(m.userData.label) list.push(m.userData.label); });
+    organizers.forEach(o=>{ list.push(o,...o.userData.displayCopies); });
+    return list;
+  }
+
   reflow();
   /* Everything still owed, not just what some row got partway through. A need
      no row ever matched used to be excluded here, which is how the warning
@@ -1304,7 +1351,12 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     if(disposed) return;
     controls.update();
     updateZoneLabels();
+    /* Drawn on the way to where things are, then put back where they are:
+       nothing outside this function ever reads a place in between. */
+    const moving=glide.apply(gliding());
     renderer.render(scene, camera);
+    glide.restore();
+    if(moving) requestRender();
   }
   function requestRender(){
     if(disposed) return;
@@ -1314,8 +1366,30 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
   controls.addEventListener('change', requestRender);
   requestRender();
 
+  /* Where the reader has turned the drawing to, so a rebuild (a shelf added,
+     a product placed) can hand it to the next scene instead of snapping back
+     to the opening view. Null until they turn it: an untouched view still
+     frames a changed unit afresh. Kept as a direction and a share of the
+     unit's size, because the size may be what changed. */
+  let turned=false;
+  const onTurn=()=>{ turned=true; };
+  controls.addEventListener('start', onTurn);
+  function cameraPose(){
+    if(!turned) return null;
+    const v=camera.position.clone().sub(controls.target);
+    return { layout:layoutType, dir:v.clone().normalize().toArray(), dist:v.length()/S };
+  }
+  function setCameraPose(pose){
+    if(!pose||pose.layout!==layoutType) return;
+    turned=true;
+    camera.position.fromArray(pose.dir).multiplyScalar(Math.min(controls.maxDistance,Math.max(controls.minDistance,pose.dist*S))).add(controls.target);
+    controls.update();
+    requestRender();
+  }
+
   function dispose(){
     disposed=true;
+    controls.removeEventListener('start', onTurn);
     cancelAnimationFrame(raf);
     controls.removeEventListener('change', requestRender);
     controls.dispose();
@@ -1339,11 +1413,12 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
        forceContextLoss/loseContext instead bricks the canvas: the next open
        cannot obtain a context at all, which is the very failure it looks like
        it would prevent. */
+    models.dispose();
     renderer.dispose();
   }
 
   return { scene, renderer, camera, controls, items, organizers, shelves, surfaces, reflow, setSize, dispose,
-    requestRender,
+    requestRender, slotFor, carry, setCarried, cameraPose, setCameraPose,
     unplacedOrganizerQty, mountedElsewhere, setZoneLabels, zoneLabelsOn(){ return zoneLabelsOn; },
     placements(){ return items.map(m=>({ itemId:m.userData.itemId, shelfIndex:m.userData.shelfIndex, slot:m.userData.slot,
       ...(m.userData.isUnder?{ spot:`under:${m.userData.underHost}` }:{}) })); } };

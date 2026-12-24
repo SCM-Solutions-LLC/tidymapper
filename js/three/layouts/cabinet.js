@@ -15,6 +15,10 @@ export function build(ctx){
 
   const doorMat=new THREE.MeshStandardMaterial({
     color:0xdcd5c8, roughness:0.7, transparent:true, opacity:0.35 });
+  /* A closed door stands between the viewer and the shelves. At the open
+     door's opacity it was a grey film over half of everything behind it. */
+  const closedDoorMat=new THREE.MeshStandardMaterial({
+    color:0xffffff, roughness:0.4, transparent:true, opacity:0.08, depthWrite:false });
   const doorW=W/2-T;
   const doorH=H-2*T;
   const doorZ=D/2;
@@ -26,13 +30,13 @@ export function build(ctx){
   const rackRows=[...doorRows].sort((a,b)=>a-b);
   const rack=rackRows.length?openDoor({ role:'cabinet', hinge:'right', x0:0, x1:W/2, y0:T, y1:H-T, bins:Math.min(5, Math.max(3, rackRows.length)) }):null;
 
-  addBox(scene, doorW, doorH, T*0.4, -W/4, H/2, doorZ+T*0.2+2, doorMat);  // left door ajar
+  addBox(scene, doorW, doorH, T*0.4, -W/4, H/2, doorZ+T*0.2+2, closedDoorMat);  // left door ajar
   if(rack){
     const binMat=new THREE.MeshStandardMaterial({ color:0xcfc6b6, roughness:0.6 });
     addOpenDoor(scene, rack, doorZ, { shellMat:doorMat, linerMat:doorMat, binMat, handleMat:new THREE.MeshStandardMaterial({ color:0x888888, metalness:0.6, roughness:0.3 }) });
     scene.userData.framePoints=doorFramePoints([rack], doorZ);
   }else{
-    addBox(scene, doorW, doorH, T*0.4,  W/4, H/2, doorZ+T*0.2+2, doorMat);  // right door ajar
+    addBox(scene, doorW, doorH, T*0.4,  W/4, H/2, doorZ+T*0.2+2, closedDoorMat);  // right door ajar
   }
 
   const hingeMat=new THREE.MeshStandardMaterial({ color:0x999999, metalness:0.5, roughness:0.3 });
@@ -41,10 +45,6 @@ export function build(ctx){
       addBox(scene, 0.5, 1.2, 0.5, sx*(W/2-T-0.3), hy, doorZ+0.3, hingeMat);
     }
   }
-
-  const handleMat=new THREE.MeshStandardMaterial({ color:0x888888, metalness:0.6, roughness:0.3 });
-  addBox(scene, 0.4, 3, 0.6, -T*2, H/2, doorZ+T*0.2+2.3, handleMat);
-  if(!rack) addBox(scene, 0.4, 3, 0.6,  T*2, H/2, doorZ+T*0.2+2.3, handleMat);
 
   const surfaces=[];
   const usable=W-2*T-2;
