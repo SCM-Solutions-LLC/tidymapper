@@ -14,6 +14,10 @@ import { preflight, json } from '../_shared/cors.ts';
 import { readJsonObject } from '../_shared/body.js';
 import { adminClient, getCaller } from '../_shared/auth.ts';
 import { checkAndLog, RateLimitError } from '../_shared/ratelimit.ts';
+import { sendFeedbackAlert } from '../_shared/feedbackAlert.js';
+
+// Supabase's edge runtime: keeps the worker alive for work after the response.
+declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const MAX_TEXT = 2000;
@@ -79,17 +83,32 @@ Deno.serve(async (req) => {
     if (!comments) return json(req, 400, { error: 'empty' });
     const email = text(body.email, 320);
     if (email && !EMAIL_RE.test(email)) return json(req, 400, { error: 'bad_email' });
-    const { error } = await admin.from('feedback').insert({
-      user_id: caller.userId,
+    const note = {
       comments,
       topic: text(body.topic, 60) ?? 'Not chosen',
       page: text(body.page, 60),
       reply_email: email,
-    });
+    };
+    const { error } = await admin.from('feedback').insert({ user_id: caller.userId, ...note });
     if (error) {
       console.error('site feedback insert failed', error);
       return json(req, 500, { error: 'internal' });
     }
+    // After the response: the note is stored, so the visitor is not kept
+    // waiting on an email that is not for them.
+    EdgeRuntime.waitUntil(sendFeedbackAlert(note, {
+      apiKey: Deno.env.get('RESEND_API_KEY'),
+      to: Deno.env.get('FEEDBACK_ALERT_TO'),
+      countToday: async () => {
+        const { count, error: countError } = await admin.from('feedback')
+          .select('id', { count: 'exact', head: true })
+          .not('topic', 'is', null)
+          .gte('created_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
+        // Unknown is not zero: without the count there is no ceiling.
+        if (countError) throw countError;
+        return count ?? 0;
+      },
+    }));
     return json(req, 200, { ok: true });
   }
 
