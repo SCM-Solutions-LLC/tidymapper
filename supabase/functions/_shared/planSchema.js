@@ -1453,21 +1453,23 @@ const thingWords = (name) => String(name || '').toLowerCase().replace(/['’]/g,
    one of each. The photo read is the referee, and only where it is sure
    there is one: a map item is that thing when every word of its name is in
    the read's name for it (after the packaging words), and it matches no
-   other single thing the read saw. Two or more map items that are the same
-   single thing keep the one closest to the read's own name. */
+   other thing the read saw, however many of that there are: "Butter" x2 on
+   the door is not the one "Peanut butter" on a shelf (12-24). Two or more
+   map items that are the same single thing keep the one closest to the
+   read's own name. */
 export function dropDuplicatePlacements(plan, context = {}) {
   const seen = context && context.scan && Array.isArray(context.scan.items) ? context.scan.items : [];
-  const singles = seen.filter((it) => it && Number(it.count) === 1 && typeof it.name === 'string')
-    .map((it) => ({ name: it.name, words: new Set(thingWords(it.name)) }))
+  const things = seen.filter((it) => it && typeof it.name === 'string')
+    .map((it) => ({ name: it.name, single: Number(it.count) === 1, words: new Set(thingWords(it.name)) }))
     .filter((it) => it.words.size);
-  if (!singles.length) return;
+  if (!things.some((it) => it.single)) return;
   const groups = new Map();
   for (const row of plan.map) {
     for (const item of row.items || []) {
       const words = thingWords(item && item.name);
       if (!words.length) continue;
-      const hits = singles.filter((sg) => words.every((w) => sg.words.has(w)));
-      if (hits.length !== 1) continue;
+      const hits = things.filter((sg) => words.every((w) => sg.words.has(w)));
+      if (hits.length !== 1 || !hits[0].single) continue;
       const k = hits[0].name;
       if (!groups.has(k)) groups.set(k, []);
       groups.get(k).push({ row, item, overlap: words.length });
@@ -1784,10 +1786,10 @@ function giveEachBinItsRow(plan, context = {}) {
     const items = row.items || [];
     if (!side || bins.length < 2 || items.length < bins.length || plan.map.length + bins.length - 1 > PLAN_ROWS_MAX) continue;
     const held = new Map(bins.map((b) => [b, []]));
-    for (const it of items) {
-      const hit = bins.find((b) => seen.some((o) => o && o.door === `${side} ${b}` && sameThing(o.name, it.name)));
-      held.get(hit || bins.reduce((best, b) => (held.get(b).length < held.get(best).length ? b : best), bins[0])).push(it);
-    }
+    const binOf = (it) => bins.find((b) => seen.some((o) => o && o.door === `${side} ${b}` && isSeenThing(it.name, o, seen)));
+    // The things with a known bin first, so the rest fill what is left.
+    for (const it of items) if (binOf(it)) held.get(binOf(it)).push(it);
+    for (const it of items) if (!binOf(it)) held.get(bins.reduce((best, b) => (held.get(b).length < held.get(best).length ? b : best), bins[0])).push(it);
     for (const b of bins) {
       if (held.get(b).length) continue;
       const full = bins.reduce((best, x) => (held.get(x).length > held.get(best).length ? x : best), bins[0]);
@@ -1878,6 +1880,13 @@ const sameThing = (a, b) => {
   const x = thingWords(a), y = thingWords(b);
   return x.length > 0 && y.length > 0 && (x.every((w) => y.includes(w)) || y.every((w) => x.includes(w)));
 };
+/* A planned name is a thing the read saw, unless the read has another thing by
+   exactly that name: planned "Peanut butter" is not the "Butter" it saw. */
+const isSeenThing = (name, thing, seen) => {
+  const key = (n) => [...new Set(thingWords(n))].sort().join(' ');
+  return sameThing(name, thing.name)
+    && (key(name) === key(thing.name) || !seen.some((o) => o && key(o.name) === key(name)));
+};
 export function coverDoorBins(plan, context = {}) {
   if (!plan.layout || plan.layout.type !== 'fridge') return;
   const scan = context && context.scan;
@@ -1900,7 +1909,7 @@ export function coverDoorBins(plan, context = {}) {
     const take = [];
     const add = [];
     for (const it of only) {
-      const hits = plan.map.flatMap((row) => (row.items || []).filter((x) => x && sameThing(x.name, it.name)).map((item) => ({ row, item })));
+      const hits = plan.map.flatMap((row) => (row.items || []).filter((x) => x && isSeenThing(x.name, it, scan.items)).map((item) => ({ row, item })));
       if (!hits.length) add.push({ name: it.name, size: 's', flags: [...(it.flags || [])] });
       else for (const h of hits) if (isDoorRow(h.row) && !take.some((t) => t.item === h.item)) take.push(h);
     }
@@ -2041,6 +2050,9 @@ export function validatePlan(raw, context = {}) {
   giveBottleRackItsOwnRow(structural.data, context);
   giveEachBinItsRow(structural.data, context);
   coverDoorBins(structural.data, context);
+  // Again: a bin nothing was seen in has just joined its neighbour's row, and
+  // sharing that row out keeps either bin from being drawn empty.
+  giveEachBinItsRow(structural.data, context);
   coverDoorStep(structural.data);
   dropCategoryBesideItems(structural.data, context);
   dropOrganizerZoneParts(structural.data);
