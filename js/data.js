@@ -158,6 +158,7 @@ export const SAVE_OPTS = [
   [SVG.download,'Download checklist'],
   [SVG.printer,'Print or save as PDF'],
   [SVG.send,'Send shopping list'],
+  [SVG.calendar,'Set a tidy-up reminder'],
   [SVG.refreshCw,'Start another space'],
   [SVG.columns,'Compare before &amp; after'],
   [SVG.users,'Share with family / roommate']

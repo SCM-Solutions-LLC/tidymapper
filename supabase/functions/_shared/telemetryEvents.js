@@ -38,6 +38,10 @@ export const EVENT_NAMES = [
                           //   setup from the card picked, and the user chose
                           //   'switch' or 'keep'. Counts only: no setup names,
                           //   no photos.
+  'reminder_created',     // { via, every, space }: a tidy-up reminder was
+                          //   handed to a calendar. via is 'google' or
+                          //   'file'. Whether the event was then saved
+                          //   happens in the calendar app, unseen here.
 ];
 
 const MAX_STRING = 80;

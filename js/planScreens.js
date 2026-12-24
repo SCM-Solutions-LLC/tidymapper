@@ -22,11 +22,13 @@ const RESULTS_GLOBALS = ['toggleUpgrade', 'uncheckAllUpgrades', 'setUpgrades', '
   'toggleStepTip', 'setStepsView', 'focusNav', 'focusDone', 'pickProduct', 'generateAfter', 'retryAnalysis'];
 const CUSTOMIZE_GLOBALS = ['useZeroPlan'];
 const EXPORT_GLOBALS = ['downloadShoppingList', 'sendShoppingList', 'printPlan'];
+const REMINDER_GLOBALS = ['openReminder', 'closeReminder', 'downloadReminder'];
 
 /** @type {Promise<any>|null} */ let results = null;
 /** @type {Promise<any>|null} */ let loading = null;
 /** @type {Promise<any>|null} */ let customize = null;
 /** @type {Promise<any>|null} */ let planExport = null;
+/** @type {Promise<any>|null} */ let reminder = null;
 /** @type {any} */ let loadingModule = null;
 
 /** @param {any} m @param {string[]} names */
@@ -45,7 +47,7 @@ export function loadResults() {
        is the next thing a reader can ask for: both are fetched now, so the
        router can cancel a run without waiting and a click on "Send list"
        does not wait on the network. */
-    results.then(() => { loadLoading().catch(() => {}); loadPlanExport().catch(() => {}); }, () => {});
+    results.then(() => { loadLoading().catch(() => {}); loadPlanExport().catch(() => {}); loadReminder().catch(() => {}); }, () => {});
   }
   return results;
 }
@@ -79,6 +81,15 @@ export function loadPlanExport() {
   return planExport;
 }
 
+export function loadReminder() {
+  if (!reminder) {
+    reminder = import('./screens/reminder.js')
+      .then((m) => expose(m, REMINDER_GLOBALS))
+      .catch((e) => { reminder = null; throw e; });
+  }
+  return reminder;
+}
+
 /* Synchronous on purpose. The router retires a run the moment the loading
    screen is left, before anything else can land (screens/loading.js,
    cancelAnalysis); waiting on even a resolved import would let a finished
@@ -99,5 +110,6 @@ export function planScreenGlobals() {
     ...standIns(loadResults, RESULTS_GLOBALS),
     ...standIns(loadCustomize, CUSTOMIZE_GLOBALS),
     ...standIns(loadPlanExport, EXPORT_GLOBALS),
+    ...standIns(loadReminder, REMINDER_GLOBALS),
   };
 }

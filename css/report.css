@@ -214,6 +214,9 @@
 @media (max-width:600px){.plan-rate{padding:18px}.plan-rate .grid{grid-template-columns:1fr}}
 
 /* Chapter end actions */
+.keep-tidy{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-top:26px;padding-top:20px;border-top:var(--rule)}
+.keep-tidy > div{flex:1 1 260px}
+.keep-tidy p{margin-top:4px}
 .report-actions{display:flex;gap:11px;flex-wrap:wrap;margin-top:52px;padding-top:22px;border-top:var(--rule)}
 
 /* Collapsible chapters: tap the heading to fold a section away */
@@ -292,7 +295,7 @@
   .report-toc, .plan-3d-badge, .shelf-chev, .ch-flag,
   .progwrap, .steps-bar, #focus-pos, .focus-nav, #res-steps .acts,
   #after-gen-row, #ba-slider input[type="range"], .spot-rebuild,
-  .v3d-cta, .shop-actions, #res-rate, #res-actions, .after-tabs { display: none !important }
+  .keep-tidy, .v3d-cta, .shop-actions, #res-rate, #res-actions, .after-tabs { display: none !important }
 
   .screen { padding: 0 !important; max-width: none !important }
   .screen.active.entering { animation: none }

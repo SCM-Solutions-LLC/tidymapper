@@ -61,7 +61,7 @@
 
 label.field{display:block;margin-bottom:16px}
 label.field > span{display:block;font-weight:600;font-size:var(--fs-md);margin-bottom:6px}
-input[type=text],input[type=number],input[type=email],select,textarea{
+input[type=text],input[type=number],input[type=email],input[type=time],select,textarea{
   width:100%;font-family:inherit;font-size:var(--fs-ui);color:var(--ink);
   background:var(--stock);border:1.5px solid var(--field-line);border-radius:var(--radius-sm);padding:12px 14px;
 }
@@ -417,11 +417,16 @@ textarea{resize:vertical;min-height:84px}
 .auth-micro{margin:16px 0 0;color:var(--ink-3);font-size:var(--fs-xs)}
 /* site feedback: the sign-in modal's frame, read left to right. It is the one
    modal tall enough to outgrow a phone with the keyboard up, so it scrolls. */
-.sitefb-modal{max-height:calc(100dvh - 36px);overflow-y:auto}
-.sitefb-modal .auth-title{padding-right:36px}
+.sitefb-modal,.rem-modal{max-height:calc(100dvh - 36px);overflow-y:auto}
+.sitefb-modal .auth-title,.rem-modal .auth-title{padding-right:36px}
 .sitefb-sub{margin:8px 0 18px}
-.sitefb-modal .chips{margin-bottom:18px}
+.sitefb-modal .chips,.rem-modal .chips{margin-bottom:18px}
 .sitefb-msg{margin:0 0 10px;min-height:1.3em}
+/* tidy-up reminder: the feedback modal's frame */
+.rem-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.rem-row input,.rem-row select{min-height:48px;min-width:0}
+.rem-when{margin:0 0 16px}
+#rem-google{margin-bottom:10px}
 /* The planner's own way in. It takes over the clearance above the sticky nav
    from the screen, so it sits under the step and not 120px below it. */
 .flow-feedback{display:none}

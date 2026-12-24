@@ -205,6 +205,25 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
   </div>
 </div>
 
+<!-- Tidy-up reminder (js/screens/reminder.js) -->
+<div class="modal-backdrop hide" id="reminder-modal" onclick="if(event.target===this)closeReminder()">
+  <div class="modal rem-modal" role="dialog" aria-modal="true" aria-labelledby="rem-title">
+    <button class="modal-x" type="button" onclick="closeReminder()" aria-label="Close reminder">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6l-12 12M6 6l12 12"/></svg>
+    </button>
+    <h2 class="auth-title" id="rem-title" tabindex="-1">Set a tidy-up reminder</h2>
+    <p class="small muted sitefb-sub">A five-minute checklist from your plan, repeating in your own calendar. Delete it there any time.</p>
+    <div class="chips" id="rem-every" role="group" aria-label="How often"></div>
+    <div class="rem-row">
+      <label class="field"><span>Day</span><select id="rem-day"></select></label>
+      <label class="field"><span>Time</span><input type="time" id="rem-time" value="10:00"></label>
+    </div>
+    <p class="small rem-when" id="rem-when" role="status" aria-live="polite"></p>
+    <a class="btn btn-primary btn-block" id="rem-google" href="https://calendar.google.com/" target="_blank" rel="noopener noreferrer">Add to Google Calendar</a>
+    <button class="btn btn-ghost btn-block" type="button" onclick="downloadReminder()">Apple, Outlook or other calendar</button>
+  </div>
+</div>
+
 <main id="main" tabindex="-1">
 
 <!-- ============================================================ 1. LANDING -->
@@ -766,6 +785,13 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
         <div class="focus-nav" id="focus-nav">
           <button class="btn btn-ghost btn-sm" id="focus-prev" onclick="focusNav(-1)">&larr; Previous</button>
           <button class="btn btn-primary btn-sm" id="focus-done" onclick="focusDone()">Complete and next &rarr;</button>
+        </div>
+        <div class="keep-tidy" data-owner-only>
+          <div>
+            <h3>Keep it this way</h3>
+            <p class="small muted">Five minutes now and then beats doing this again. Put a repeating reminder in your calendar.</p>
+          </div>
+          <button type="button" class="btn btn-ghost" onclick="openReminder()">Set a reminder</button>
         </div>
       </section>
 

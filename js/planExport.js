@@ -18,7 +18,7 @@ import { planFromPhotos } from './planProvenance.js';
    message, and it survives being emailed, which is what someone standing in
    the room with their phone actually does with it. */
 
-function spaceName() {
+export function spaceName() {
   if (state.ai && state.ai.spaceType) return state.ai.spaceType;
   return state.space ? areaFor(state.space).label : 'My space';
 }
@@ -206,8 +206,8 @@ export function planFileName(suffix, ext) {
   return `tidymap-${slug}-${suffix}.${ext}`;
 }
 
-export function downloadText(filename, text) {
-  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+export function downloadText(filename, text, type = 'text/plain;charset=utf-8') {
+  const blob = new Blob([text], { type });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

@@ -45,6 +45,7 @@
     "js/config.js",
     "js/affiliates.js",
     "js/planExport.js",
+    "js/reminder.js",
     "js/demo-scenarios.js",
     "js/imageQuality.js",
     "js/data.js",
