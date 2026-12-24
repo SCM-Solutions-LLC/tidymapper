@@ -1,6 +1,6 @@
 // The reminder email and the run that sends whatever is due. Every outside
 // call is passed in, so the Node suite drives the whole run with no network.
-import { MINUTES, nextSend, reminderNotes, reminderParts, rhythmText, spaceKind } from './reminder.js';
+import { MINUTES, nextSend, reminderNotes, reminderParts, rhythmText, spaceKind, turnOf } from './reminder.js';
 
 const FROM = 'TidyMapper <noreply@tidymapper.com>';
 const SITE = 'https://tidymapper.com/';
@@ -68,12 +68,13 @@ function emailHtml({ name, kind, parts, tape, open, off, why }) {
 }
 
 /**
- * @param {{ space_id: string, token: string, every: string, day: number }} row
- * @param {{ name: string, space_type: string|null, plan: any }} space
+ * @param {{ space_id: string, token: string, every: string, day: number, next_at: string }} row
+ * @param {{ name: string, space_type: string|null, plan: any, goals?: unknown }} space
  * @param {string} functionUrl  the space-reminder function, for one-click unsubscribe
  */
 export function buildReminderEmail(row, space, functionUrl) {
   const map = space.plan && space.plan.map;
+  const said = /** @type {const} */ ([space.space_type, map, space.goals, turnOf(row, row.next_at)]);
   const name = String(space.name || 'My space').replace(/\s+/g, ' ').trim();
   const open = `${SITE}?ref=tidy-email&space=${row.space_id}`;
   // A page with a button, not a link that acts: mail scanners open every link.
@@ -83,8 +84,8 @@ export function buildReminderEmail(row, space, functionUrl) {
     from: FROM,
     // Says what it is: beside other mail, a space's name alone reads as nothing.
     subject: `Tidy reminder: ${name}`,
-    text: `${reminderNotes(space.space_type, map)}\n\nOpen your plan: ${open}\n\n${why}\nStop these emails: ${off}\n`,
-    html: emailHtml({ name, kind: spaceKind(space.space_type), parts: reminderParts(space.space_type, map), tape: tapeFor(space.space_type), open, off, why }),
+    text: `${reminderNotes(...said)}\n\nOpen your plan: ${open}\n\n${why}\nStop these emails: ${off}\n`,
+    html: emailHtml({ name, kind: spaceKind(space.space_type), parts: reminderParts(...said), tape: tapeFor(space.space_type), open, off, why }),
     headers: {
       'List-Unsubscribe': `<${functionUrl}?off=${row.token}>`,
       'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',

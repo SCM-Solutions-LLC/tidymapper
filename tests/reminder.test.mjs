@@ -5,9 +5,9 @@ import assert from 'node:assert/strict';
 const { state } = await import('../js/state.js');
 const { normalizeAi } = await import('../js/plan.js');
 const { getDemoScenario } = await import('../js/demo-scenarios.js');
-const { AREAS } = await import('../js/wizard-data.js');
+const { AREAS, SPACE_CFG } = await import('../js/wizard-data.js');
 const { rruleFor, whenText, icsText, googleUrl, eventNotes, suggestedEvery } = await import('../js/reminder.js');
-const { RHYTHMS, DAYS, firstWall, firstSend, nextSend, parseSchedule } = await import('../supabase/functions/_shared/reminder.js');
+const { RHYTHMS, DAYS, reminderParts, firstWall, firstSend, nextSend, parseSchedule } = await import('../supabase/functions/_shared/reminder.js');
 const { MAX_REMINDERS_PER_DAY, buildReminderEmail, postToResend, sendDueReminders } = await import('../supabase/functions/_shared/reminderEmail.js');
 const EVERY = RHYTHMS.map((r) => r.id);
 
@@ -87,7 +87,53 @@ test('every space has its own checks, and a plan that says weekly gets weekly', 
   assert.equal(suggestedEvery(), 'weekly');
 });
 
+test('every goal the planner offers changes the steps, without saying the same thing twice', () => {
+  for (const [space, { goals }] of Object.entries(SPACE_CFG)) {
+    const usual = reminderParts(space, null).steps;
+    const seen = new Set();
+    for (const goal of goals) {
+      const { steps } = reminderParts(space, null, [goal]);
+      assert.ok(!usual.includes(steps[1]), `${space}: ${goal}`);
+      assert.ok(steps.length <= 4 && new Set(steps).size === steps.length, `${space}: ${goal}`);
+      assert.doesNotMatch(steps.join(), /kid|child|—/i);
+      seen.add(steps[1]);
+    }
+    assert.equal(seen.size, goals.length, `${space}: two goals share a step`);
+  }
+  const usual = reminderParts('fridge', null).steps;
+  for (const odd of [null, 'Leftovers get forgotten', [], [7], ['toString'], ['my own <b>words</b>'], ['Lids everywhere, no matches']]) {
+    assert.deepEqual(reminderParts('fridge', null, odd).steps, usual);
+  }
+});
+
+test('the calendar event follows the first goal picked', () => {
+  plan('fridge');
+  state.goals = ['The freezer is a mystery pile', 'Leftovers get forgotten'];
+  assert.match(eventNotes(), /2\. Pick one forgotten thing in the freezer/);
+  state.goals = [];
+  assert.doesNotMatch(eventNotes(), /freezer to eat/);
+});
+
 /* ---------- email ---------- */
+
+test('with several goals, each email takes the next one', () => {
+  const goals = SPACE_CFG.fridge.goals.slice(0, 3);
+  for (const every of EVERY) {
+    const s = { ...row(1), every };
+    let at = firstSend({ ...s, time: '10:00', tz: 'America/New_York' }, new Date('2027-01-01T12:00:00Z'));
+    const second = [];
+    for (let i = 0; i < 6; i++) {
+      const { text, html } = buildReminderEmail({ ...s, next_at: at.toISOString() }, { name: 'Fridge', space_type: 'fridge', plan: null, goals }, 'https://f.example');
+      const step = text.match(/^2\. (.*)$/m)[1];
+      assert.ok(html.includes(step));
+      second.push(step);
+      at = nextSend({ ...s, tz: 'America/New_York' }, at, at);
+    }
+    assert.equal(new Set(second.slice(0, 3)).size, 3, every);
+    assert.deepEqual(second.slice(3), second.slice(0, 3), every);
+  }
+});
+
 
 test('an emailed schedule keeps its clock time through both clock changes', () => {
   const tz = 'America/New_York';

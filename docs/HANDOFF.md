@@ -35,6 +35,9 @@ open with its doors either side), and **Step-by-step** is the way there.
   is stored. What a reminder says and when it falls is `_shared/reminder.js`,
   shared with the email. Never put a row's `why` or safety note in it: those
   can quote the household.
+- One step answers the person's own goal: `GOAL_STEPS` there has a line for
+  every goal in `SPACE_CFG`, and a new goal needs one (a test checks). With
+  several goals each email takes the next; a calendar event keeps the first.
 - Email: only for a plan saved to an account. `space-reminder` sets a row in
   `space_reminders` (and unsubscribes by token, signed out); pg_cron calls
   `send-reminders` every 15 minutes when a row is due, with a key the
