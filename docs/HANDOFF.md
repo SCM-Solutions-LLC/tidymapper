@@ -3,7 +3,7 @@
 What is deployed, what is true of production, what is open, and why the code
 does the things that look arbitrary. Read it before changing anything.
 
-**Last refreshed: 2026-12-24 (quick plan).** History (dated
+**Last refreshed: 2026-12-24 (homepage message).** History (dated
 sessions, scorecard, closed items, and the full pre-trim text of every
 section condensed here) is in [`docs/handoff-archive.md`](handoff-archive.md).
 
@@ -27,6 +27,19 @@ trail `main`. When it and `git log --oneline -20` disagree, git is right
   `MAX_REMINDERS_PER_DAY` only with a bigger Resend plan.
 - `20261224130000_space_reminders.sql` must be applied BEFORE the functions
   deploy. Pause all sending with `select cron.unschedule('send-reminders')`.
+
+## Homepage message (2026-12-24)
+
+- The owner kept the headline ("Photograph the mess. Get a plan for every
+  shelf."). The lede under it now sells what rivals do not advertise together:
+  no tidying first, a home that suits kids, and a start tonight at $0.
+  Wording only; the label-maker look is unchanged.
+- The lede no longer says "about ten minutes of questions": the quick plan
+  below made most of them optional. It leaves the 3D view to the sample.
+- "Cleaners where they can't" describes `_shared/hazards.js` (up high, or a
+  lock or latch). If those rules change, change the lede. Never promise that a product fits.
+- A new headline means re-running `scripts/render-og.mjs` and updating the two
+  image alts and `data/images.json`.
 
 ## Quick plan from the photos step (2026-12-24)
 
@@ -541,12 +554,13 @@ Spotted 4 (5.5) vs 8 (4.6): 4.6 padded; inputs differed, 5.5's recall untested (
 
 ### Known gap, no owner
 
-24. **Client-side additions can still put glass high (12-14).** The
-    validator now moves heavy and glass items below the eye-level row
-    (`lowerHeavyOverhead`) and merges split floor rows (`mergeFloorRows`),
-    but both run only on the AI answer. Items the client adds afterwards
-    (`applyCategoryEdits` chips, `includeSpotted` with a recorded high row)
-    are placed by keyword fit and are not re-checked.
+24. **Glass and heavy things added after the plan is built: closed 12-24.**
+    Ticked chips, "Also in your photo" and the wall view now share one rule
+    (`js/keepLow.js`). Left over from 12-19 and 12-21 were a wall with no
+    eye-level row (the short run of an L-shaped pantry or linen closet), an
+    eye row that takes nothing (a rod), and glass named by its contents
+    ("Wine bottles", "Mason jars"). Hazards still go high on purpose, and
+    a plain "bottle" or "jar" is not assumed to be glass.
 
 8. **Every memory store drifts, this one included** (once 45 PRs stale).
    The vault and Notion copies point here instead of restating state.
