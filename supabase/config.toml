@@ -400,6 +400,14 @@ verify_jwt = false
 [functions.scan-space]
 verify_jwt = false
 
+# Unsubscribing works signed out, so the function checks the session itself.
+[functions.space-reminder]
+verify_jwt = false
+
+# Called by pg_cron with its own key, checked in the function.
+[functions.send-reminders]
+verify_jwt = false
+
 
 [edge_runtime]
 enabled = true

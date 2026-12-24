@@ -426,7 +426,11 @@ textarea{resize:vertical;min-height:84px}
 .rem-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .rem-row input,.rem-row select{min-height:48px;min-width:0}
 .rem-when{margin:0 0 16px}
-#rem-google{margin-bottom:10px}
+#rem-google,#remoff-yes{margin-bottom:10px}
+.rem-email{margin-top:10px}
+.rem-email p{margin:10px 0 0}
+.rem-email p:empty{display:none}
+#rem-email-off{min-height:44px;padding:0;border:none;background:none;color:var(--ink);font-size:var(--fs-sm);text-decoration:underline}
 /* The planner's own way in. It takes over the clearance above the sticky nav
    from the screen, so it sits under the step and not 120px below it. */
 .flow-feedback{display:none}

@@ -22,7 +22,7 @@ const RESULTS_GLOBALS = ['toggleUpgrade', 'uncheckAllUpgrades', 'setUpgrades', '
   'toggleStepTip', 'setStepsView', 'focusNav', 'focusDone', 'pickProduct', 'generateAfter', 'retryAnalysis'];
 const CUSTOMIZE_GLOBALS = ['useZeroPlan'];
 const EXPORT_GLOBALS = ['downloadShoppingList', 'sendShoppingList', 'printPlan'];
-const REMINDER_GLOBALS = ['openReminder', 'closeReminder', 'downloadReminder'];
+const REMINDER_GLOBALS = ['openReminder', 'closeReminder', 'downloadReminder', 'emailReminder', 'stopReminder'];
 
 /** @type {Promise<any>|null} */ let results = null;
 /** @type {Promise<any>|null} */ let loading = null;

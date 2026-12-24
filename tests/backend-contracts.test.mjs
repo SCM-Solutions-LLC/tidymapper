@@ -214,7 +214,7 @@ test('form submissions go through the rate-limited function, not straight to the
    split state the repo did not record and the next deploy could flip again. */
 test('every edge function declares verify_jwt in config.toml', () => {
   const config = readFileSync(new URL('../supabase/config.toml', import.meta.url), 'utf8');
-  for (const fn of ['analyze-space', 'render-after', 'track-events', 'get-shared-space', 'submit-form']) {
+  for (const fn of ['analyze-space', 'render-after', 'track-events', 'get-shared-space', 'submit-form', 'space-reminder', 'send-reminders']) {
     assert.match(config, new RegExp(`\\[functions\\.${fn}\\][\\s\\S]{0,80}?verify_jwt`),
       `${fn}: verify_jwt is not declared, so the deploy decides it`);
   }
@@ -337,7 +337,7 @@ test('the three previously unindexed user_id foreign keys are now indexed', () =
 });
 
 test('every function reads its body through the shared guard', () => {
-  for (const fn of ['analyze-space', 'render-after', 'track-events', 'get-shared-space', 'submit-form']) {
+  for (const fn of ['analyze-space', 'render-after', 'track-events', 'get-shared-space', 'submit-form', 'space-reminder']) {
     const src = readFileSync(new URL(`../supabase/functions/${fn}/index.ts`, import.meta.url), 'utf8');
     assert.match(src, /readJsonObject\(req\)/, `${fn} does not use the shared body guard`);
     assert.match(src, /error: 'invalid_body'/, `${fn} does not answer a bad body with 400`);

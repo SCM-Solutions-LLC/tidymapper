@@ -1,5 +1,5 @@
 import { supa, getUser, getSession } from './auth.js';
-import { submitForm, ApiError } from './api.js';
+import { submitForm, setSpaceReminder, ApiError } from './api.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 import { state, wizardAnswers, applyWizardAnswers, resetPlanRecord,
          currentPlanInstance, planInstanceIsCurrent, persistGuestDraft } from './state.js';
@@ -762,4 +762,36 @@ function confirmSubmitted(result){
   if(!result || result.ok !== true){
     throw new ApiError('That did not reach us.', { code:'unconfirmed' });
   }
+}
+
+/* ---------- reminder emails ----------
+   Read and removed directly under RLS; set through the space-reminder
+   function, which owns the dates. */
+export async function fetchReminder(spaceId){
+  const c=supa();
+  if(!c || !getUser() || !spaceId) return null;
+  const { data } = await c.from('space_reminders').select('every,day,time').eq('space_id',spaceId).maybeSingle();
+  return data||null;
+}
+
+export async function saveReminder(schedule){
+  requireClient();
+  // The email links to the saved plan, so there has to be one. Right after a
+  // sign-in this is what creates it.
+  const spaceId=state.activeSpaceId || await saveSpace(defaultSpaceName(), { media:false, auto:true });
+  try{ await setSpaceReminder(spaceId, schedule); }
+  catch(e){
+    throw new Error({
+      rate_limited: 'Too many changes for now. Please try again later.',
+      too_many: 'You already have 10 reminder emails. Turn one off first, or use your calendar.',
+      sign_in: 'Your sign-in has expired. Sign in again to get emails.',
+    }[e.code] || 'We could not set up the email. Try again, or use your calendar.');
+  }
+}
+
+export async function removeReminder(spaceId){
+  const { c } = requireClient();
+  const { data, error } = await c.from('space_reminders').delete().eq('space_id',spaceId).select('space_id');
+  // Deleting nothing is not an error, and the emails would keep coming.
+  if(error || !data || !data.length) throw new Error('We could not turn it off. Try again, or use the link in any reminder email.');
 }

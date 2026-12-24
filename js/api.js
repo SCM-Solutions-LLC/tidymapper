@@ -138,6 +138,15 @@ export function submitForm(payload){
   return callFn('submit-form', payload);
 }
 
+/* Reminder emails (supabase/functions/space-reminder). Stopping them takes the
+   token from the email and no session. */
+export function setSpaceReminder(spaceId, schedule){
+  return callFn('space-reminder', { action:'set', spaceId, ...schedule });
+}
+export function stopReminderEmails(token){
+  return callFn('space-reminder', { action:'off', token });
+}
+
 /* What to tell someone whose feedback or signup did not arrive. It has to say
    what to do next, because the alternative — what this used to do — was to
    say nothing and show them a thank-you.
