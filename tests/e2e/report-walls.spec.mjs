@@ -76,8 +76,13 @@ test('a walk-in is read wall by wall, and the eye row is named rather than colou
   for (const lv of await page.locator('#res-map .shelf .lv').allTextContents()) {
     expect(lv.trim(), 'a row still carries its wall as a prefix').not.toMatch(WALL_PREFIX);
   }
-  // Every row has its one icon, whichever panel it is in.
-  await expect(page.locator('#res-map .shelf .ic svg')).toHaveCount(levels.length);
+  // Every row stands its things on it as pictures, each over its own name.
+  const rows = await page.locator('#res-map .shelf').evaluateAll((els) => els.map((el) => ({
+    pics: el.querySelectorAll('.mi-pic svg').length,
+    names: [...el.querySelectorAll('.mi-name')].filter((n) => n.textContent.trim()).length,
+  })));
+  expect(rows.length).toBe(levels.length);
+  for (const r of rows) { expect(r.pics).toBeGreaterThan(0); expect(r.names).toBe(r.pics); }
 
   // Selecting a wall shows its panel alone and lights its segment of the outline.
   const back = page.locator('#res-wall-tabs').getByRole('tab', { name: 'Back wall' });

@@ -1,6 +1,6 @@
 // The reminder email and the run that sends whatever is due. Every outside
 // call is passed in, so the Node suite drives the whole run with no network.
-import { MINUTES, nextSend, reminderNotes, reminderTitle, rhythmText } from './reminder.js';
+import { MINUTES, nextSend, reminderNotes, reminderParts, rhythmText, spaceKind } from './reminder.js';
 
 const FROM = 'TidyMapper <noreply@tidymapper.com>';
 const SITE = 'https://tidymapper.com/';
@@ -15,26 +15,76 @@ const MAX_PER_RUN = 25;
 
 const html = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+/* The site's label-tape colour for the room a space is in (css/tokens.css), as
+   hex because mail apps do not read oklch. Ink on each is over 7:1. */
+const TAPE = { bedroom: '#8cc4f4', bath: '#7fdbcf', garage: '#f6977f', kitchen: '#f4cc64' };
+const ROOM = { closet: 'bedroom', dresser: 'bedroom', bathroom: 'bath', linen: 'bath', garage: 'garage', workbench: 'garage' };
+const tapeFor = (space) => TAPE[(Object.hasOwn(ROOM, space || '') && ROOM[space]) || 'kitchen'];
+
+const SANS = "Archivo,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif";
+const SERIF = "Literata,Georgia,'Times New Roman',serif";
+const table = (attrs, rows) => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" ${attrs}>${rows}</table>`;
+
+/* The site's plan page as an email: grained warm paper, the green rule under
+   the name, a sheet headed in the room's colour, and one shelf per zone.
+   Tables, inline styles and bgcolor are what Gmail, Outlook and Apple Mail all
+   draw. The grain, shadows and round corners are extras: without them, or with
+   pictures off, it is the same email on flat colour. */
+const GRAIN = `background-image:url(${SITE}assets/email/paper-grain.png)`;
+const INK = '#23201c';
+
+function emailHtml({ name, kind, parts, tape, open, off, why }) {
+  const steps = parts.steps.map((s, i) => `<tr><td width="42" valign="top" style="padding:0 0 12px">`
+    + table('width="28"', `<tr><td align="center" height="28" bgcolor="${INK}" style="border-radius:14px;font:700 14px/28px ${SANS};color:#fbf9f5">${i + 1}</td></tr>`)
+    + `</td><td valign="top" style="padding:2px 0 12px;font:16px/1.5 ${SERIF};color:${INK}">${html(s)}</td></tr>`).join('');
+  // Each zone sits on a shelf: a lit board with a darker front edge.
+  const shelves = parts.zones.map((z) => `<tr><td bgcolor="#fdfcfa" style="padding:12px 14px;border:1px solid #d8cfc0;border-bottom:5px solid #cbbda5;border-radius:4px;box-shadow:0 7px 10px -7px rgba(70,52,25,.45);font:16px/1.5 ${SERIF};color:${INK}">`
+    + `<span style="display:inline-block;margin-bottom:5px;padding:3px 9px;border-radius:4px;background-color:${tape};box-shadow:inset 0 -2px 0 rgba(0,0,0,.12);font:700 13px/1.4 ${SANS};color:${INK}">${html(z.level)}</span>`
+    + `<br>${html(z.zone)}</td></tr><tr><td height="12" style="font-size:0;line-height:12px">&nbsp;</td></tr>`).join('');
+  const bar = `<tr><td align="center" bgcolor="#fbf9f5" style="padding:14px 18px;border-bottom:3px solid #00663a">`
+    + table('width="100%" style="max-width:560px"', '<tr><td>'
+      + table('', `<tr><td><img src="${SITE}assets/apple-touch-icon.png" width="32" height="32" alt="" style="display:block;border-radius:7px"></td>`
+        + `<td style="padding-left:10px;font:700 18px/1.2 ${SANS};color:${INK}">TidyMapper</td></tr>`)
+      + '</td></tr>')
+    + '</td></tr>';
+  const card = `<tr><td bgcolor="${tape}" style="${GRAIN};padding:28px 28px 26px;border-radius:14px 14px 0 0">`
+    + `<p style="margin:0 0 6px;font:700 14px/1.4 ${SANS};color:${INK}">Time for a ${MINUTES}-minute tidy</p>`
+    + `<h1 style="margin:0;font:800 27px/1.2 ${SANS};letter-spacing:-.5px;color:${INK}">${html(name)}</h1></td></tr>`
+    + `<tr><td bgcolor="#fbf9f5" style="padding:24px 28px 32px;border-radius:0 0 14px 14px">`
+    // This kind of space being tidied, once (scripts/render-email-tidy.mjs).
+    // Decoration, so no alt text.
+    + `<img src="${SITE}assets/email/tidy-${kind}.gif" width="504" alt="" style="display:block;width:100%;max-width:504px;height:auto;margin:0 0 20px">`
+    + `<p style="margin:0 0 20px;font:16px/1.5 ${SERIF};color:${INK}">${html(parts.intro)}</p>`
+    + table('width="100%"', steps)
+    + (shelves ? `<h2 style="margin:20px 0 14px;font:700 17px/1.4 ${SANS};color:${INK}">Where things go</h2>${table('width="100%"', shelves)}` : '')
+    + table('style="margin-top:14px"', `<tr><td bgcolor="#00663a" style="border-radius:10px;border-bottom:3px solid #004a29;box-shadow:0 8px 14px -8px rgba(0,74,41,.6)"><a href="${html(open)}" style="display:inline-block;padding:13px 24px;font:700 16px/1.2 ${SANS};color:#ffffff;text-decoration:none">Open your plan</a></td></tr>`)
+    + '</td></tr>';
+  const page = `${bar}<tr><td align="center" style="padding:30px 14px 36px">`
+    + table('width="100%" style="max-width:560px;border-radius:14px;box-shadow:0 2px 6px rgba(70,52,25,.12),0 22px 40px -18px rgba(70,52,25,.45)"', card)
+    + table('width="100%" style="max-width:560px"', `<tr><td style="padding:26px 4px 0;font:13px/1.6 ${SANS};color:${INK}">${html(why)}<br><a href="${html(off)}" style="color:${INK};text-decoration:underline">Stop these emails</a></td></tr>`)
+    + '</td></tr>';
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light"><title>${html(name)}</title></head>`
+    + `<body style="margin:0;padding:0;background-color:#f3eee5">${table(`width="100%" bgcolor="#f3eee5" style="${GRAIN}"`, page)}</body></html>`;
+}
+
 /**
  * @param {{ space_id: string, token: string, every: string, day: number }} row
  * @param {{ name: string, space_type: string|null, plan: any }} space
  * @param {string} functionUrl  the space-reminder function, for one-click unsubscribe
  */
 export function buildReminderEmail(row, space, functionUrl) {
-  const notes = reminderNotes(space.space_type, space.plan && space.plan.map);
+  const map = space.plan && space.plan.map;
+  const name = String(space.name || 'My space').replace(/\s+/g, ' ').trim();
   const open = `${SITE}?ref=tidy-email&space=${row.space_id}`;
   // A page with a button, not a link that acts: mail scanners open every link.
   const off = `${SITE}?reminder-off=${row.token}`;
   const why = `You asked for this on TidyMapper, ${rhythmText(row)}.`;
   return {
     from: FROM,
-    subject: reminderTitle(space.name),
-    text: `${notes}\n\nOpen your plan: ${open}\n\n${why}\nStop these emails: ${off}\n`,
-    html: `<div style="font:16px/1.55 Georgia,serif;color:#241f1c;max-width:520px;margin:0 auto;padding:24px">`
-      + `<h1 style="font-size:22px;margin:0 0 16px">${html(space.name)}: ${MINUTES}-minute tidy</h1>`
-      + `<p style="white-space:pre-line;margin:0 0 24px">${html(notes)}</p>`
-      + `<p style="margin:0 0 28px"><a href="${html(open)}" style="background:#00663a;color:#fff;text-decoration:none;padding:12px 20px;border-radius:8px;display:inline-block">Open your plan</a></p>`
-      + `<p style="font-size:13px;color:#665d57;margin:0">${html(why)} <a href="${html(off)}" style="color:#665d57">Stop these emails</a></p></div>`,
+    // Says what it is: beside other mail, a space's name alone reads as nothing.
+    subject: `Tidy reminder: ${name}`,
+    text: `${reminderNotes(space.space_type, map)}\n\nOpen your plan: ${open}\n\n${why}\nStop these emails: ${off}\n`,
+    html: emailHtml({ name, kind: spaceKind(space.space_type), parts: reminderParts(space.space_type, map), tape: tapeFor(space.space_type), open, off, why }),
     headers: {
       'List-Unsubscribe': `<${functionUrl}?off=${row.token}>`,
       'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',

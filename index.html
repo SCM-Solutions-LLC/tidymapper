@@ -723,9 +723,13 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
       <section class="chapter" id="ch-summary">
         <div class="ch-head" onclick="var c=this.closest('.chapter');c.classList.toggle('collapsed');this.setAttribute('aria-expanded',!c.classList.contains('collapsed'))" role="button" tabindex="0" aria-expanded="true" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" aria-labelledby="ch-summary-h"><div class="ch-titles"><h2 id="ch-summary-h">Summary</h2></div></div>
         <p class="summary-lede" id="res-summary"></p>
+        <div class="kpis" id="res-kpis"></div>
+        <!-- The findings behind the plan, folded: six lists of prose stood
+             between the reader and the drawing of their own shelves. -->
+        <button type="button" class="btn btn-ghost btn-sm" id="summary-more" aria-expanded="false" aria-controls="summary-details" onclick="var d=document.getElementById('summary-details');d.hidden=!d.hidden;this.setAttribute('aria-expanded',!d.hidden)">What this plan fixes</button>
+        <div id="summary-details" hidden>
         <p class="small hide" id="res-summary-points-title" style="font-weight:600;margin:14px 0 6px;color:var(--ink-2)"></p>
         <ul class="summary-points" id="res-summary-points"></ul>
-        <div class="kpis" id="res-kpis"></div>
         <div style="margin-top:20px">
           <div class="small" style="font-weight:600;margin-bottom:6px" id="res-cat-title">Item categories</div>
           <div class="taglist" id="res-cat-tags"></div>
@@ -740,12 +744,14 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
             <ul class="problems opps" id="res-opps"></ul>
           </div>
         </div>
+        </div>
         <div id="res-safety-notes"></div>
       </section>
 
       <!-- 02. Organization map -->
       <section class="chapter" id="ch-map">
-        <div class="ch-head" onclick="var c=this.closest('.chapter');c.classList.toggle('collapsed');this.setAttribute('aria-expanded',!c.classList.contains('collapsed'))" role="button" tabindex="0" aria-expanded="true" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" aria-labelledby="ch-map-h"><div class="ch-titles"><h2 id="ch-map-h">Where things go</h2></div></div>
+        <div class="ch-head" onclick="var c=this.closest('.chapter');c.classList.toggle('collapsed');this.setAttribute('aria-expanded',!c.classList.contains('collapsed'))" role="button" tabindex="0" aria-expanded="true" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" aria-labelledby="ch-map-h"><div class="ch-titles"><h2 id="ch-map-h">Where things go</h2>
+          <p class="ch-sub">The finished layout. Tap a shelf to see why.</p></div></div>
         <div id="res-map"></div>
         <!-- Things the photo showed and the contents list left out. Hidden
              until a plan carries some; the rebuild button has no id on
@@ -774,7 +780,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
       <!-- 04. Move-by-move -->
       <section class="chapter" id="ch-steps">
         <div class="ch-head" onclick="var c=this.closest('.chapter');c.classList.toggle('collapsed');this.setAttribute('aria-expanded',!c.classList.contains('collapsed'))" role="button" tabindex="0" aria-expanded="true" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" aria-labelledby="ch-steps-h"><div class="ch-titles"><h2 id="ch-steps-h">Step-by-step</h2>
-          <p class="ch-sub">Work top to bottom. Mark steps complete as you go.</p></div></div>
+          <p class="ch-sub">How to get there from today. Check off each one as you go.</p></div></div>
         <div class="progwrap">
           <div class="lab"><span id="prog-text">Step 0 of 9 complete</span><span id="prog-pct" class="muted">0%</span></div>
           <div class="progbar"><i id="prog-bar"></i></div>
