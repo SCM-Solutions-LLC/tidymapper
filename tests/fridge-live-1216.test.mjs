@@ -8,7 +8,7 @@ import { validatePlan } from '../supabase/functions/_shared/planSchema.js';
 import { readFileSync } from 'node:fs';
 import { SETUP_TYPES, SPACE_CFG } from '../js/wizard-data.js';
 import { fridgePlan } from '../js/three/fridgePlan.js';
-import { PLAN_1216, SCAN_1216, PLAN_1217, SCAN_1217, PLAN_1218, SCAN_1218, PLAN_1224, SCAN_1224, PLAN_RERUN4, SCAN_RERUN4 } from './fixtures/fridge-1216.mjs';
+import { PLAN_1216, SCAN_1216, PLAN_1217, SCAN_1217, PLAN_1218, SCAN_1218, PLAN_1224, SCAN_1224, PLAN_RERUN4, SCAN_RERUN4, PLAN_RERUN5, SCAN_RERUN5 } from './fixtures/fridge-1216.mjs';
 import { untrustedContextBlock } from '../supabase/functions/_shared/promptContext.js';
 
 /* The live French-door run of 2026-12-16 (tests/fixtures/fridge-1216.mjs).
@@ -230,7 +230,7 @@ test('a frozen thing in spotted points at the freezer row, not the top shelf', (
   const plan = rerun2();
   const ice = (plan.spotted || []).find((s) => /ice cream/i.test(s.name));
   assert.ok(ice, 'the chip stays');
-  assert.equal(ice.row, 10, 'tapping it places it in the freezer drawer');
+  assert.equal(ice.row, plan.map.findIndex((r) => r.level === 'Freezer drawer'), 'tapping it places it in the freezer drawer');
   assert.ok(plan.spotted.some((s) => s.name === 'Takeout sauce cups' && s.row === 1), 'other chips keep their row');
   assert.match(prompt, /Frozen food seen in the photos is placed on the freezer row, not left in spotted/);
 });
@@ -483,4 +483,45 @@ test('a safety note names the shelf, not what the shelf is for', () => {
   raw.map[0].items.push(raw.map[1].items.pop());
   const plan = rerun4(raw);
   assert.ok(plan.safetyNotes.includes('Mustard or mayo jar moved down to the middle shelf, so nothing heavy or breakable sits overhead.'), plan.safetyNotes.join(' | '));
+});
+
+/* ---------- Re-run 5 (12-24) ---------- */
+
+const rerun5 = (plan = PLAN_RERUN5, scan = SCAN_RERUN5) => validated(plan, { scan, categories: CATS_1224, categoriesTouched: true });
+
+test('butter in a door bin is not taken for the one jar of peanut butter', () => {
+  const plan = rerun5();
+  assert.deepEqual(held(plan, /^Right door: top bin$/), ['Butter']);
+  assert.ok(names(plan).includes('Peanut butter'));
+  // One salsa under two names is still one salsa.
+  const twice = structuredClone(PLAN_RERUN5);
+  twice.map[7].items.push({ name: 'Salsa jar', size: 's', flags: [] });
+  assert.deepEqual(names(rerun5(twice)).filter((n) => /salsa/i.test(n)), ["Mateo's medium salsa"]);
+});
+
+test('butter the plan forgot goes back to its bin, though peanut butter is planned', () => {
+  const raw = structuredClone(PLAN_RERUN5);
+  raw.map[8] = { ...raw.map[8], level: 'Right door: middle bin', zone: "Mateo's medium salsa", items: raw.map[9].items };
+  raw.map[9] = { ...raw.map[9], level: 'Right door: bottom bin', zone: 'Beer bottles', items: [raw.map[10].items[0]] };
+  raw.map[10] = { ...raw.map[10], level: 'Right door: bottom bin', zone: 'Ketchup', items: [raw.map[10].items[1]] };
+  assert.deepEqual(held(rerun5(raw), /^Right door: top bin$/), ['Butter']);
+});
+
+test('peanut butter in a two-bin row does not follow the butter the read saw', () => {
+  const raw = structuredClone(PLAN_RERUN5);
+  raw.map[0].items = raw.map[0].items.filter((i) => i.name !== 'Peanut butter');
+  raw.map[8] = { ...raw.map[8], level: 'Right door: top and middle bins', zone: 'Peanut butter · Butter', items: [{ name: 'Peanut butter', size: 's', flags: [] }, ...raw.map[8].items] };
+  raw.map[9] = { ...raw.map[9], level: 'Right door: bottom bin' };
+  const plan = rerun5(raw);
+  assert.deepEqual(held(plan, /^Right door: top bin$/), ['Butter']);
+  assert.deepEqual(held(plan, /^Right door: middle bin$/), ['Peanut butter']);
+});
+
+test('a bin nothing was seen in shares its neighbour\'s things, so no door bin is empty', () => {
+  const plan = rerun5();
+  const doors = plan.map.filter((r) => /door:/.test(r.level));
+  assert.deepEqual(doors.map((r) => r.level), ['Left door: top bin', 'Left door: middle bin', 'Left door: bottom bin',
+    'Right door: top bin', 'Right door: middle bin', 'Right door: bottom bin']);
+  assert.ok(doors.every((r) => r.items.length > 0));
+  assert.deepEqual(plan.steps.find((s) => /^Sort door bins/.test(s.task)).rows, doors.map((r) => r.shelfIndex));
 });

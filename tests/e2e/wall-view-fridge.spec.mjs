@@ -1,6 +1,6 @@
 import { test, expect, devices } from 'playwright/test';
 import { validatePlan } from '../../supabase/functions/_shared/planSchema.js';
-import { PLAN_1218, SCAN_1218, PLAN_1224, SCAN_1224, PLAN_RERUN4, SCAN_RERUN4 } from '../fixtures/fridge-1216.mjs';
+import { PLAN_1218, SCAN_1218, PLAN_1224, SCAN_1224, PLAN_RERUN4, SCAN_RERUN4, PLAN_RERUN5, SCAN_RERUN5 } from '../fixtures/fridge-1216.mjs';
 
 /* The fridge in the wall view, and the item rules both wall views share
    (js/wallView.js). Saawan, 12-18, on the 3D view of a fridge: picking
@@ -130,7 +130,7 @@ for (const device of [null, 'iPhone 13']) {
 }
 
 /* The sample fridges plan nothing on a door, so the doors are held by the
-   plan from Saawan's own French door (tests/fixtures/fridge-1216.mjs): five
+   plan from Saawan's own French door (tests/fixtures/fridge-1216.mjs): six
    door bins over two doors. */
 test('door bins are drawn on an open door each side of a French door, with their things in them', async ({ page }) => {
   const served = validatePlan(structuredClone(PLAN_1218), { scan: SCAN_1218 });
@@ -156,7 +156,7 @@ test('door bins are drawn on an open door each side of a French door, with their
       }),
     }));
   });
-  expect(doors).toHaveLength(5);
+  expect(doors).toHaveLength(6);
   expect(doors.filter((d) => d.side === 'left').length).toBeGreaterThan(0);
   expect(doors.filter((d) => d.side === 'right').length).toBeGreaterThan(0);
   expect(doors.some((d) => d.side === 'inside'), 'a door bin was drawn inside the box').toBe(false);
@@ -267,4 +267,25 @@ test('the fourth live run draws its rack, bins, tray, cans and potatoes right', 
   expect(seen.potato).toEqual(['Potatoes']);
   expect(seen.names).not.toContain('Dairy');
   expect(seen.names).not.toContain('Bread spread jar');
+});
+
+test('the fifth live run draws its butter and leaves no door bin empty', async ({ page }) => {
+  const served = validatePlan(structuredClone(PLAN_RERUN5), { scan: SCAN_RERUN5 });
+  expect(served.ok, served.errors.join('; ')).toBe(true);
+  await page.goto('/index.html');
+  await page.waitForFunction(() => typeof window.openPlanView === 'function');
+  await page.evaluate(async (plan) => {
+    const [{ normalizeAi }, { state }] = await Promise.all([import('/js/plan.js'), import('/js/state.js')]);
+    state.space = 'fridge'; state.setup = 'frenchdoor'; state.dims = null;
+    state.ai = normalizeAi(plan);
+    await window.openPlanView();
+  }, served.value);
+  await page.locator('#v3d-wall[data-layout="fridge"]').waitFor({ state: 'attached', timeout: 20_000 });
+  await expect.poll(() => page.evaluate(() => window.__v3dView.items.map((i) => i.name))).toContain('Butter');
+  const doors = await page.evaluate(() => {
+    const v = window.__v3dView;
+    return v.surfaces.filter((s) => s.kind === 'door').map((s) => v.items.filter((i) => i.sk === s.key).length);
+  });
+  expect(doors).toHaveLength(6);
+  expect(doors.every((n) => n > 0), 'a door bin drawn empty').toBe(true);
 });
