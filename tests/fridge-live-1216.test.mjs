@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { state, resetWizardAnswers } from '../js/state.js';
 import { normalizeAi, buildAnalysisContext } from '../js/plan.js';
 import { applyScanAnswers, freezerUnasked } from '../js/screens/wizard.js';
-import { normalizeScan } from '../supabase/functions/_shared/scanSchema.js';
+import { normalizeScan, categoryHeldBy, scanContextLines } from '../supabase/functions/_shared/scanSchema.js';
 import { validatePlan } from '../supabase/functions/_shared/planSchema.js';
 import { readFileSync } from 'node:fs';
 import { SETUP_TYPES, SPACE_CFG } from '../js/wizard-data.js';
 import { fridgePlan } from '../js/three/fridgePlan.js';
-import { PLAN_1216, SCAN_1216, PLAN_1217, SCAN_1217, PLAN_1218, SCAN_1218 } from './fixtures/fridge-1216.mjs';
+import { PLAN_1216, SCAN_1216, PLAN_1217, SCAN_1217, PLAN_1218, SCAN_1218, PLAN_1224, SCAN_1224 } from './fixtures/fridge-1216.mjs';
 import { untrustedContextBlock } from '../supabase/functions/_shared/promptContext.js';
 
 /* The live French-door run of 2026-12-16 (tests/fixtures/fridge-1216.mjs).
@@ -102,8 +102,11 @@ const validated = (plan = PLAN_1216, context = { scan: SCAN_1216 }) => {
 const names = (plan) => plan.map.flatMap((row) => row.items.map((it) => it.name));
 const prompt = readFileSync(new URL('../supabase/functions/analyze-space/index.ts', import.meta.url), 'utf8');
 
+// What a photo of real ice cream gives: a read that is sure of it.
+const sureIceCream = { ...SCAN_1216, items: SCAN_1216.items.map(({ uncertain, ...it }) => (/ice cream/i.test(it.name) || !uncertain ? it : { ...it, uncertain })) };
+
 test('frozen food leaves a fridge shelf: with no freezer row it is dropped with a note', () => {
-  const plan = validated();
+  const plan = validated(PLAN_1216, { scan: sureIceCream });
   assert.ok(!names(plan).some((n) => /ice cream/i.test(n)), 'ice cream is off the top shelf');
   assert.ok(plan.safetyNotes.some((n) => /freezer/i.test(n)), 'a note says where it belongs');
   assert.ok(!/ice cream/i.test(plan.map[0].zone), 'the zone text does not name it either');
@@ -113,7 +116,7 @@ test('frozen food leaves a fridge shelf: with no freezer row it is dropped with 
 test('frozen food moves to the freezer row when the plan has one', () => {
   const raw = structuredClone(PLAN_1216);
   raw.map[3] = { ...raw.map[3], level: 'Freezer drawer', zone: 'Freezer · Frozen meals', items: [{ name: 'Frozen meals', qty: null, note: null }].map((it) => ({ ...raw.map[3].items[0], ...it })) };
-  const plan = validated(raw);
+  const plan = validated(raw, { scan: sureIceCream });
   assert.ok(plan.map[3].items.some((it) => /ice cream/i.test(it.name)), 'ice cream is in the freezer drawer');
   assert.ok(!plan.map[0].items.some((it) => /ice cream/i.test(it.name)));
 });
@@ -244,4 +247,128 @@ test('a frozen thing in spotted leaves the list when the fridge plan has no free
 
 test('the analysis is told to use the names the photos and answers give', () => {
   assert.match(prompt, /Never invent a group label for things nobody named, like "Bread spreads"/);
+});
+
+/* ---------- Re-run 3 (12-24) ---------- */
+
+const CATS_1224 = ['Leftovers', 'Fresh produce', 'Dairy & eggs', 'Condiments & sauces', 'Drinks', 'Raw meat & fish', 'Frozen meals', 'Frozen vegetables & fruit'];
+const rerun3 = (plan = PLAN_1224, scan = SCAN_1224, more = {}) => validated(plan, { scan, categories: CATS_1224, categoriesTouched: true, ...more });
+const scanPrompt = readFileSync(new URL('../supabase/functions/scan-space/index.ts', import.meta.url), 'utf8');
+
+test('a shake case misread as ice cream leaves no trace in the plan', () => {
+  const plan = rerun3();
+  assert.doesNotMatch(JSON.stringify(plan), /ice cream/i);
+  assert.equal(plan.steps.length, PLAN_1224.steps.length - 1, 'the step that sent it to the freezer is gone');
+  assert.deepEqual(plan.map[plan.map.length - 1].items.map((i) => i.name), ['Frozen meals', 'Frozen vegetables & fruit']);
+});
+
+test('a dropped ice cream step never takes the plan under its step minimum', () => {
+  const raw = structuredClone(PLAN_1224);
+  raw.steps = [...raw.steps.slice(0, 3), raw.steps[7]];
+  const plan = rerun3(raw);
+  assert.equal(plan.steps.length, 4);
+  assert.doesNotMatch(JSON.stringify(plan.steps), /ice cream/i);
+});
+
+test('ice cream the photo read is sure of, or the owner listed, or planned in the freezer to begin with, stays', () => {
+  const kept = (plan) => plan.map[plan.map.length - 1].items.some((i) => /ice cream/i.test(i.name));
+  const sure = structuredClone(SCAN_1224);
+  delete sure.items.find((i) => /ice cream/i.test(i.name)).uncertain;
+  assert.ok(kept(rerun3(PLAN_1224, sure)));
+  assert.ok(kept(rerun3(PLAN_1224, SCAN_1224, { categories: [...CATS_1224, 'Ice cream'] })));
+  const raw = structuredClone(PLAN_1224);
+  raw.steps.pop();
+  assert.ok(kept(rerun3(raw)), 'nothing says it is on a fresh shelf');
+});
+
+test('the photo read drops an unsure ice cream on a fridge shelf, and only that', () => {
+  const read = (it, opts = FRIDGE_OPTS) => normalizeScan({ shelfCount: 4, items: [{ name: 'Vanilla ice cream box', count: 1, flags: [], ...it }] }, opts).items.length;
+  assert.equal(read({ shelf: 0, uncertain: true }), 0);
+  assert.equal(read({ shelf: null, door: 'left top', uncertain: true }), 0);
+  assert.equal(read({ shelf: 0 }), 1, 'sure of it');
+  assert.equal(read({ shelf: null, uncertain: true }), 1, 'no fresh shelf named: it may be the freezer');
+  assert.equal(read({ shelf: 0, uncertain: true }, { space: 'pantry' }), 1);
+  assert.match(scanPrompt, /protein shakes/i);
+});
+
+test('the photo read says which door bin a thing is in, and the analysis is told', () => {
+  const scan = normalizeScan({ shelfCount: 4, items: [
+    { name: 'Ketchup', shelf: null, door: 'right bottom', count: 1, flags: [] },
+    { name: 'Hot sauce', shelf: null, door: 'left middle', count: 1, flags: [] },
+    { name: 'Hot sauce', shelf: null, door: 'right bottom', count: 2, flags: [] },
+    { name: 'Butter', shelf: null, door: 'somewhere', count: 1, flags: [] },
+  ] }, FRIDGE_OPTS);
+  assert.deepEqual(scan.items.map((i) => [i.name, i.door]), [['Ketchup', 'right bottom'], ['Hot sauce', 'left middle'], ['Hot sauce', 'right bottom'], ['Butter', undefined]]);
+  assert.match(scanContextLines(scan).join(' '), /Ketchup \(right door, bottom bin\)/);
+  assert.equal(normalizeScan({ items: [{ name: 'Ketchup', door: 'left top' }] }, { space: 'pantry' }).items[0].door, undefined);
+  assert.match(scanPrompt, /"door"/);
+});
+
+test('a door bin no row covers gets its own row, with what the photos show in it', () => {
+  const plan = rerun3();
+  const at = plan.map.findIndex((r) => r.level === 'Right door: bottom bin');
+  assert.equal(at, 9, 'after the right door\'s other row, before the freezer');
+  const bin = plan.map[at];
+  assert.deepEqual(bin.items.map((i) => i.name).sort(), ['Hot sauce', 'Ketchup']);
+  assert.match(bin.zone, /Ketchup/);
+  const left = plan.map.find((r) => /^Left door: middle/.test(r.level));
+  assert.deepEqual(left.items.map((i) => i.name), ['Coffee creamer', 'Pickles/olives jar']);
+  assert.doesNotMatch(left.zone, /ketchup|hot sauce/i, 'the other door no longer names them');
+  assert.deepEqual(plan.map[3].items.map((i) => i.name), ['Beer bottles'], 'the bottle rack keeps its bottles');
+  // Every index that points at a row still points at the same one.
+  assert.deepEqual(plan.map.map((r) => r.shelfIndex), plan.map.map((_, i) => i));
+  assert.equal(plan.geometry.shelfCount, 11);
+  assert.equal(plan.geometry.shelfYFracs.length, 11);
+  assert.deepEqual(plan.layout.sections.map((s) => s.rows), [[0, 1, 2, 3], [4, 5, 10], [6, 7, 8, 9]]);
+  assert.deepEqual(plan.steps.find((s) => /condiments/.test(s.task)).rows, [6, 7, 8, 9], 'the door step covers it too');
+  assert.match(prompt, /Every bin belongs to a row/);
+});
+
+test('with no row left to add, or nothing seen in it, the bin joins the nearest row on its door', () => {
+  const empty = structuredClone(SCAN_1224);
+  for (const it of empty.items) if (it.door === 'right bottom') delete it.door;
+  const plan = rerun3(PLAN_1224, empty);
+  assert.equal(plan.map.length, 10);
+  assert.equal(plan.map[8].level, 'Right door: top, middle and bottom bins');
+});
+
+test('a fridge whose door rows do not name both doors is left as it is', () => {
+  const raw = structuredClone(PLAN_1224);
+  raw.map[8].level = 'Door: other bins';
+  const plan = rerun3(raw);
+  assert.equal(plan.map.length, 10);
+  assert.equal(plan.map[8].level, 'Door: other bins');
+});
+
+test('eggs on the map are not offered again, and other things that share a word are', () => {
+  assert.equal(rerun3().spotted, undefined);
+  const raw = structuredClone(PLAN_1224);
+  raw.spotted = [{ name: 'Bread crumbs', row: 2 }, { name: 'Takeout sauce packets', row: 1 }, { name: 'Loose eggs', row: 1 }];
+  assert.deepEqual(rerun3(raw).spotted.map((s) => s.name), ['Bread crumbs', 'Takeout sauce packets', 'Loose eggs']);
+});
+
+test('a contents chip is not listed beside its own things, and stays when it is all there is', () => {
+  const plan = rerun3();
+  assert.deepEqual(plan.map[4].items.map((i) => i.name), ['Potatoes', 'Carrots']);
+  assert.doesNotMatch(plan.map[4].zone, /fresh produce/i);
+  assert.ok(names(plan).includes('Raw meat & fish') && names(plan).includes('Frozen meals'));
+  const raw = structuredClone(PLAN_1224);
+  raw.map[4].items = raw.map[4].items.slice(2);
+  assert.ok(names(rerun3(raw)).includes('Fresh produce'));
+});
+
+test('what holds a chip is a thing of that kind, not a word inside another thing', () => {
+  assert.ok(categoryHeldBy(['La Croix'], 'Drinks'));
+  assert.ok(!categoryHeldBy(['Coffee creamer'], 'Drinks'));
+  assert.ok(!categoryHeldBy(['Peanut butter'], 'Dairy & eggs'));
+  assert.ok(!categoryHeldBy(['Small sauce cups'], 'Condiments & sauces'));
+  assert.ok(!categoryHeldBy(['Frozen vegetables & fruit'], 'Fresh produce'));
+  assert.ok(!categoryHeldBy(['Drinks'], 'Drinks'));
+});
+
+test('a zone title names what the shelf holds, not the tray it sits in', () => {
+  const plan = rerun3();
+  assert.equal(plan.map[1].zone, 'Takeout containers · Sauce cups');
+  assert.match(plan.map[5].zone, /Raw meat & fish/);
+  assert.ok(plan.steps.some((s) => /existing tray/.test(s.task)), 'the step still says what the tray is for');
 });

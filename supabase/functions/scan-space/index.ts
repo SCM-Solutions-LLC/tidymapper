@@ -5,7 +5,7 @@ import { checkAndLog, RateLimitError } from '../_shared/ratelimit.ts';
 import { refundUsage } from '../_shared/usageRefund.js';
 import { readModelReply } from '../_shared/modelReply.js';
 import { sanitizeUntrusted, INJECTION_GUARD } from '../_shared/promptContext.js';
-import { normalizeScan, SCAN_CONTAINERS, SCAN_ITEMS_MAX, SCAN_SHELVES_MAX, SCAN_WALLS } from '../_shared/scanSchema.js';
+import { normalizeScan, DOOR_SPOTS, SCAN_CONTAINERS, SCAN_ITEMS_MAX, SCAN_SHELVES_MAX, SCAN_WALLS } from '../_shared/scanSchema.js';
 
 /* The quick photo read. The photos step calls this the moment photos are
    added, and the steps after it pre-fill from the answer (scanSchema.js).
@@ -37,21 +37,24 @@ Return ONLY a JSON object (no markdown, no prose) with exactly these keys:
   "categories": [string],        // the content options below that you can see in the space, copied exactly
   "doorBins": number|null,       // fridge only: how many bins or racks the doors hold, both doors together; null for anything else or when you cannot tell
   "bottleRack": {"shelf": number|null}|null,  // fridge only: a built-in wine or bottle rack (often a wire rack under a shelf), with the level it sits at; null when there is none
-  "items": [{"name": string, "shelf": number|null, "wall": ${SCAN_WALLS.map((w) => `"${w}"`).join('|')}|null, "count": number|null, "flags": [string], "uncertain": boolean}]
+  "items": [{"name": string, "shelf": number|null, "wall": ${SCAN_WALLS.map((w) => `"${w}"`).join('|')}|null, "door": ${DOOR_SPOTS.map((d) => `"${d}"`).join('|')}|null, "count": number|null, "flags": [string], "uncertain": boolean}]
 }
 
 Rules for "items" (at most ${SCAN_ITEMS_MAX}):
 - Name each thing the way the owner would say it: "Cheerios", "Black beans (cans)", "Dog food bin", "Paper towels", "Stand mixer". Use a brand only when you can read it.
 - "shelf" is the level it sits on now, 0 for the top level and counting down, less than shelfCount. null when you cannot tell.
 - "wall" is which wall it is on when the space has shelving on more than one wall (an L-shape, a U-shaped walk-in), as you face the space from its opening; null for a single cabinet or shelf unit, or when you cannot tell. In such a space "shelf" counts down that wall's own levels.
+- "door" is only for a fridge with two doors: which door the thing is on, left or right as you face the open fridge, and which bin (use "middle" for any bin between the top and the bottom one). "shelf" is then null. null for anything not in a door bin.
+- Read what is printed on a box or label, side panels and open flaps included, before naming it, and name it by what it says ("protein shakes", "vodka seltzer"). Never guess the kind of food from a box's shape or colour: if nothing on it can be read, leave it out.
 - "uncertain" is true when the thing is partly hidden, cut off by the edge of the photo, too dark to make out, or its label cannot be read, so the name is your best reading rather than what you can see clearly. Otherwise false.
 - "count" is how many you can see when that is clear (6 cans), otherwise null.
 - "flags" from: chemical (cleaners, bleach, sprays, medicines, pest products), sharp (knives, blades, tools with edges), heavy, fragile (glass). Empty array if none.
 - Group identical things into one entry. Leave out anything you cannot name; never name a thing by its colour or position ("red item").
 - Every photo shows the same space from a different angle. List each thing once even when several photos show it, and give the count you can see in the clearest photo; never add counts up across photos. The same goes for containers and shelves. The same kind of thing in two different places (paper towels on the top shelf and more on the floor) is two entries, one per place.
 - In a fridge or freezer, its own shelves, door bins, crisper and deli drawers, egg trays and bottle racks are part of the appliance: never list them in "containers" or "items"; report the door bins in "doorBins" and a wine or bottle rack in "bottleRack". Only a bin, tray or organizer someone added counts as a container.
+- In a fridge, nothing on a fresh-food shelf or in a door is ice cream or another frozen dessert: it would have melted. A box that says "vanilla" or "chocolate" there is usually a case of protein shakes or another drink.
 - For a fridge, "size" is the whole appliance, freezer included (most stand 66-72in tall and 30-36in wide), even when the photos show only the fresh-food part; d_in is the inside depth, shelf front to back wall (usually 20-26in).
-- Container types: "door-rack" only for a rack that hangs on a door; a tiered wire rack for cans standing on a shelf is "can-riser"; a woven, wicker or fabric bin is "basket"; "tray" only for a flat tray you can see. Leave out a type you are not sure of.
+- Container types: "door-rack" only for a rack that hangs on a door; a tiered wire rack for cans standing on a shelf is "can-riser"; a woven, wicker or fabric bin is "basket"; "tray" only for a flat tray you can see; "box" only for a storage box, never the carton or case a product came in. Leave out a type you are not sure of.
 - An item is what is stored. Organizers (racks, baskets, bins, jars, canisters, turntables, risers, drawers) go in "containers", never in "items"; a jar of lentils is the item "Lentils".
 - Only what is visible: no item you expect but cannot see, and no shelf, wall, drawer or organizer that is out of frame.
 - Medicine, cleaning products and anything sharp are always listed when you can see them.

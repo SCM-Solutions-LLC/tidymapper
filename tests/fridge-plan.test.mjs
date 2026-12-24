@@ -85,3 +85,18 @@ test('the card judges a fridge shelf by the shelf the drawing gives it', () => {
   assert.equal(rowHeadroomFor('fridge', 'shelf', geometry, 0, { map: MAP_1023, layout }), plainBoardClearance(run.gap));
   assert.equal(rowHeadroomFor('fridge', 'shelf', geometry, 6, { map: MAP_1023, layout }), null, 'a door bin is not judged as a shelf');
 });
+
+test('a bottle rack row is drawn as a rack: no glass under it, and bottles lie on it', () => {
+  const rows = ['Top shelf', 'Upper-middle shelf', 'Bottle rack', 'Lower shelf'].map((lv, i) => ({ lv, surface: 'shelf', shelfIndex: i, items: [] }));
+  const p = plan('frenchdoor', rows, null);
+  const rack = p.slots.get(2);
+  assert.equal(p.racks.length, 1);
+  assert.equal(rack.kind, 'shelf', 'things are still put on it like a shelf');
+  assert.equal(rack.lies, true);
+  assert.equal(rack.y, p.racks[0].y);
+  assert.ok(!p.boards.some((b) => Math.abs(b.y - rack.y) < 2), 'no board where the wires are');
+  for (const i of [0, 1, 3]) assert.ok(!p.slots.get(i).lies);
+  // A shelf that only mentions the rack in its title is a shelf.
+  const named = plan('frenchdoor', rows.map((r) => ({ ...r, lv: r.lv === 'Bottle rack' ? 'Middle shelf' : r.lv, zone: 'Bottle rack' })), null);
+  assert.equal(named.racks.length, 0);
+});
