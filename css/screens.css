@@ -199,6 +199,34 @@
   #v3d-move .v3d-shelf-word{flex:1 1 0}
   #v3d-move .v3d-move-btn:not(.v3d-shelf-word){order:2}
 }
+/* Taken apart (js/screens/viewer3dApart.js): the drawing keeps only the way
+   back, the row of names runs under it, and the card stands over its left
+   side, or under the row where there is no width to spare. */
+.v3d-wrap.is-apart .v3d-labels-btn:not(#v3d-apart-btn){display:none}
+.v3d-wrap.is-apart canvas{cursor:pointer}
+.v3d-apart-strip{border-top:var(--rule);background:var(--stock)}
+.v3d-apart-strip.hide,.v3d-apart-card.hide{display:none}
+.v3d-apart-chips{display:flex;gap:18px;overflow-x:auto;padding:8px 12px 10px;scrollbar-width:thin}
+.v3d-apart-group{display:grid;grid-auto-flow:column;grid-template-rows:auto auto;gap:4px 6px;justify-content:start}
+.v3d-apart-level{grid-row:1;grid-column:1/-1;font-family:var(--sans);font-size:var(--fs-sm);color:var(--ink-2);white-space:nowrap}
+.v3d-apart-group .v3d-bin-chip{grid-row:2;white-space:nowrap}
+.v3d-apart-group .v3d-bin-chip[aria-pressed="true"]{background:var(--primary);border-color:var(--primary);color:#fff}
+.v3d-apart-card{padding:10px 14px 14px;border-top:var(--rule);background:var(--stock);font-family:var(--sans);font-size:var(--fs-sm);line-height:1.4}
+.v3d-apart-btns{display:flex;align-items:center;gap:4px}
+.v3d-apart-count{flex:1;text-align:center;color:var(--ink-2);white-space:nowrap}
+.v3d-apart-title{margin:10px 0 0;font-weight:800;font-family:var(--sans);font-size:var(--fs-lg);line-height:1.25}
+.v3d-apart-about{margin:4px 0 0;color:var(--ink-2)}
+.v3d-apart-facts{margin:10px 0 0}
+.v3d-apart-facts>div{display:grid;grid-template-columns:88px 1fr;gap:8px;padding:6px 0;border-top:var(--rule)}
+.v3d-apart-facts dt{color:var(--ink-2)}
+.v3d-apart-facts dd{margin:0;font-weight:700}
+.v3d-apart-facts dd.is-plain{font-weight:400}
+.v3d-apart-facts ul{margin:0;padding:0;list-style:none}
+.v3d-apart-note{margin:6px 0 0;color:var(--ink-2)}
+@media(min-width:640px){
+  .v3d-apart-card{position:absolute;top:64px;left:10px;z-index:1;width:264px;max-height:calc(min(68vh,560px) - 76px);overflow-y:auto;
+    border:var(--rule);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}
+}
 /* The drawing takes keyboard focus (it is a widget, not a picture); the ring
    sits inside the frame so the frame's own rule stays a rule. */
 .v3d-wrap canvas:focus-visible{outline:2px solid var(--spot);outline-offset:-3px}

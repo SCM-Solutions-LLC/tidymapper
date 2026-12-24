@@ -90,16 +90,21 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
   }
 
   const SELECTED_GLOW=0x2e5a3c;
+  /* Everything one thing is drawn as lights together: a box of mixed snacks
+     is several drawings with a material each (scene.js addCopy). */
+  function glow(item, hex){
+    [item,...(item.userData.displayCopies||[])].forEach(o=>{ if(o.material&&o.material.emissive) o.material.emissive=new THREE.Color(hex); });
+  }
   function select(item){
     if(selected===item) return;
     const prev=selected;
     selected=item||null;
     if(prev){
-      if(prev!==dragging) prev.material.emissive=new THREE.Color(0x000000);
+      if(prev!==dragging) glow(prev, 0x000000);
       if(prev.userData.label&&prev!==hovered) prev.userData.label.visible=false;
     }
     if(selected){
-      selected.material.emissive=new THREE.Color(SELECTED_GLOW);
+      glow(selected, SELECTED_GLOW);
       if(selected.userData.label) selected.userData.label.visible=true;
     }
     if(onSelect) onSelect(selected, selected?surfaceName(surfaceOf(selected)):null);
@@ -149,7 +154,7 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
     remember();
     view.setCarried(item);
     view.carry(item, null, null, LIFT);
-    dragging.material.emissive=new THREE.Color(0x1c2b20);
+    glow(dragging, 0x1c2b20);
     try{ canvas.setPointerCapture(e.pointerId); }catch(_){}
   }
 
@@ -175,7 +180,7 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
     const item=dragging;
     dragging=null;
     controls.enabled=true;
-    item.material.emissive=new THREE.Color(item===selected?SELECTED_GLOW:0x000000);
+    glow(item, item===selected?SELECTED_GLOW:0x000000);
     putAllBack();
     view.setCarried(null);
     reflow();
@@ -274,7 +279,7 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
     const item=dragging;
     dragging=null;
     controls.enabled=true;
-    item.material.emissive=new THREE.Color(0x000000);
+    glow(item, 0x000000);
     view.setCarried(null);
     /* A surface can refuse an item. Without this, anything dropped on a rod
        was posed hanging below it (itemYForSurface keys that off the TARGET
@@ -299,7 +304,7 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
       if(selected===item){ selected=null; }   // re-announce where it now sits
       select(item);
     }else if(selected===item){
-      item.material.emissive=new THREE.Color(SELECTED_GLOW);
+      glow(item, SELECTED_GLOW);
       if(item.userData.label) item.userData.label.visible=true;
     }
   }
@@ -331,11 +336,11 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
     if(item.userData.label) item.userData.label.visible=true;
     controls.enabled=false;
     view.carry(item, null, null, LIFT);
-    item.material.emissive=new THREE.Color(0x1c2b20);
+    glow(item, 0x1c2b20);
   }
   function settle(item){
     controls.enabled=true;
-    item.material.emissive=new THREE.Color(0x000000);
+    glow(item, 0x000000);
   }
   function placeAt(item, shelfIndex, slot, underHost=null){
     const others=items.filter(m=>m!==item&&m.userData.shelfIndex===shelfIndex).sort(bySlot);

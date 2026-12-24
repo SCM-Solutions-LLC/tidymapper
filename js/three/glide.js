@@ -63,5 +63,8 @@ export function createGlide({ now=()=>performance.now(), still=reduced }={}){
     for(const r of real){ r.o.position.copy(r.p); r.o.scale.copy(r.s); r.o.rotation.y=r.y; }
     real=[];
   }
-  return { apply, restore, quick(list){ quick=new Set(list); } };
+  /* Start something that was not on screen from a place, at a share of its
+     size: a thing coming out of a box comes from the box. */
+  function seed(o,from,k=1){ drawn.set(o,{ p:from.clone(), s:o.scale.clone().multiplyScalar(k), y:o.rotation.y }); }
+  return { apply, restore, seed, quick(list){ quick=new Set(list); } };
 }

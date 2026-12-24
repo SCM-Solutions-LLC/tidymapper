@@ -1031,6 +1031,8 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
           <button type="button" class="v3d-labels-btn hide" id="v3d-own-btn" data-owner-only>Add an item</button>
           <!-- A bin to put several small things in (wall view only). -->
           <button type="button" class="v3d-labels-btn hide" id="v3d-bin-btn" data-owner-only>Add a bin</button>
+          <!-- Every box laid out and one brought forward (js/screens/viewer3dApart.js). -->
+          <button type="button" class="v3d-labels-btn hide" id="v3d-apart-btn">Take it apart</button>
           <button type="button" class="v3d-labels-btn v3d-mode-btn hide" id="v3d-mode-btn" data-mode="3d">See it in 3D</button>
         </div>
         <!-- A shelf chosen for editing (js/screens/viewer3d.js openShelfBar):
@@ -1058,6 +1060,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
           <!-- The organizer it stands in: size, and why the plan has it. -->
           <p class="v3d-move-detail hide" id="v3d-move-detail"></p>
           <div class="v3d-move-btns">
+            <button type="button" class="v3d-move-btn v3d-shelf-word hide" data-move="look">Look inside</button>
             <button type="button" class="v3d-move-btn v3d-shelf-word hide" data-move="remove" aria-label="Remove this item">Remove</button>
             <button type="button" class="v3d-move-btn v3d-shelf-word hide" data-move="size" aria-label="Change its size">Size M</button>
             <button type="button" class="v3d-move-btn v3d-shelf-word hide" data-move="wall" aria-label="To the next wall">Next wall</button>
@@ -1068,6 +1071,18 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
             <button type="button" class="v3d-move-btn v3d-move-done" data-move="done" aria-label="Done">&times;</button>
           </div>
         </div>
+        <!-- Taken apart: everything on the drawing as a row of buttons, and
+             what is known about the one brought forward. -->
+        <div class="v3d-apart-strip hide" id="v3d-apart-strip" role="group" aria-label="Everything in this space"></div>
+        <section class="v3d-apart-card hide" id="v3d-apart-card" aria-label="What is in it">
+          <div class="v3d-apart-btns">
+            <button type="button" class="v3d-move-btn v3d-shelf-word" data-apart="all">All pieces</button>
+            <span class="v3d-apart-count" id="v3d-apart-count"></span>
+            <button type="button" class="v3d-move-btn" data-apart="prev" aria-label="The one before">&#9664;</button>
+            <button type="button" class="v3d-move-btn" data-apart="next" aria-label="The next one">&#9654;</button>
+          </div>
+          <div id="v3d-apart-body"></div>
+        </section>
       </div>
       <!-- A chosen bin: name it, take things out, put things in
            (js/screens/viewer3d.js showBinPanel). It sits under the drawing, so the

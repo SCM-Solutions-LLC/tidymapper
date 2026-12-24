@@ -26,6 +26,7 @@ import {
 import { buildWallView, attachWallDrag, wallViewFits } from '../wallView.js';
 import { PART_LAYOUTS } from '../wallParts.js';
 import { libraryFor, cleanItemName, SIZE_ORDER, SIZE_WORD } from '../itemLibrary.js';
+import { initApart, openApart, closeApart, isApart, resizeApart, canLookInside } from './viewer3dApart.js';
 import { lowerRowFor, aboveEye, keepLowKind, keepLowWord } from '../keepLow.js';
 
 /* 3D screen wrapper. three.js (~680KB) loads only when this opens. */
@@ -283,11 +284,13 @@ const ORGANIZER_ONE={
   'clear-bin':'Clear bin','tray':'Tray','basket':'Basket','divider':'Drawer divider',
   'turntable':'Turntable','riser':'Shelf riser','door-rack':'Door rack','hook-rack':'Hook rack',
 };
+const organizerKind=spec=>spec.needType==='can-riser'?'Can rack':spec.needType==='airtight-container'?'Airtight container':ORGANIZER_ONE[spec.type]||'';
 export function organizerDetail(spec){
   if(!spec||!ORGANIZER_ONE[spec.type]) return '';
+  if(spec.source==='own') return 'A bin you packed.';
   const inches=v=>String(Math.round(Number(v)*10)/10);
   const p=spec.productDims, m=spec.maxDims;
-  const name=spec.productName||(spec.needType==='can-riser'?'Can rack':spec.needType==='airtight-container'?'Airtight container':ORGANIZER_ONE[spec.type]);
+  const name=spec.productName||organizerKind(spec);
   const size=p&&Number(p.w)&&Number(p.d)&&Number(p.h)?`${inches(p.w)} in wide, ${inches(p.d)} in deep, ${inches(p.h)} in high`
     :m&&Number(m.w_in)?`up to ${inches(m.w_in)} in wide${Number(m.d_in)?`, ${inches(m.d_in)} in deep`:''}`:'';
   const why=spec.source==='plan'?String(spec.label||'').trim()
@@ -316,6 +319,8 @@ function showMoveBar(item, where){
   const remove=bar.querySelector('[data-move="remove"]');
   if(remove) remove.classList.toggle('hide', !item.userData.own);
   showOrganizerDetail(item);
+  const look=bar.querySelector('[data-move="look"]');
+  if(look) look.classList.toggle('hide', !(mode==='3d'&&canLookInside(item)));
   sizeButton(item);
   const toWall=bar.querySelector('[data-move="wall"]');
   if(toWall) toWall.classList.toggle('hide', !(mode==='wall'&&view&&view.walls&&view.walls.length>1));
@@ -347,8 +352,8 @@ function sizeButton(item){
    which shows while the bin is the chosen thing. Its label is what the
    owner types, or else a name offered from what is inside. The bins are
    saved in the arrangement beside the placements (`containers`), and the
-   things in one carry `spot:'in:<bin id>'`. The 3D view does not draw bins:
-   there, what is in one stands on the bin's shelf. */
+   things in one carry `spot:'in:<bin id>'`. The 3D view draws each bin with
+   its things in it, to be moved whole; packing one is done here. */
 let wallOwn=null;           // the things added by name in the wall view last on screen, kept the same way
 let wallBins=null;          // the bins of the wall view last on screen, kept past a rebuild or the 3D view
 let openBin=null;
@@ -356,7 +361,7 @@ function binsCarried(){
   return wallBins||((state.arrangement&&state.arrangement.containers)||[]);
 }
 function keepBins(){
-  if(!view||view.kind!=='wall') return;
+  if(!view) return;
   if(view.containers) wallBins=view.containers();
   if(view.extras) wallOwn=view.extras();
 }
@@ -498,12 +503,24 @@ function initMoveBar(){
   const bar=document.getElementById('v3d-move');
   if(!bar||bar.dataset.wired) return;
   bar.dataset.wired='1';
+  /* A tap on the drawing chooses a thing as the finger lifts, and the bar
+     comes up under that finger. The browser then sends the tap's own click to
+     whatever is there now: "Look inside" was pressed by a tap that only meant
+     to choose the box. The drawing works on pointer events and has no use for
+     that click, so it is never sent. */
+  const canvas=document.getElementById('v3d-canvas');
+  if(canvas) canvas.addEventListener('touchend',e=>{ if(e.cancelable) e.preventDefault(); },{ passive:false });
   const steps={ up:[-1,0], down:[1,0], left:[0,-1], right:[0,1] };
   bar.addEventListener('click',e=>{
     const btn=e.target.closest('[data-move]');
     if(!btn||!detach) return;
     const move=btn.dataset.move;
     if(move==='done'){ detach.clearSelection&&detach.clearSelection(); return; }
+    if(move==='look'){
+      const item=detach.selected&&detach.selected();
+      if(item) takeApart(item.userData.itemId);
+      return;
+    }
     if(move==='wall'){
       const item=detach.selected&&detach.selected();
       if(item&&detach.toWall&&detach.toWall()) markDirty();
@@ -768,11 +785,31 @@ function buildView({ geometry, map, resolved, placements }){
   }else{
     wallTop=null; moveBarWords(false);
     if(wallHost) delete wallHost.dataset.layout;
-    view=_buildScene({ geometry, map, placements, canvas, layout:resolved, organizerPlan:organizerPlan() });
+    view=_buildScene({ geometry, map, placements, containers:binsCarried(), extras:ownCarried(), canvas, layout:resolved, organizerPlan:organizerPlan() });
     canvas.dataset.layout=resolved.type;
     detach=_attachDrag(view, dragOptions(kids));
   }
   updateModeButton();
+  initApart(takeApart, !wall);
+}
+
+/* Take the 3D drawing apart (viewer3dApart.js), or go straight to one box of
+   it. Nothing can be dragged meanwhile, so the drag rules come off and go
+   back on after. */
+function takeApart(id){
+  if(mode!=='3d'||!view||!view.apart||isApart()) return;
+  closeShelfBar();
+  cancelPlacing();
+  const drawn=view;
+  openApart({
+    view:drawn, kindOf:organizerKind, announce:announce3d,
+    release(){
+      if(!detach) return;
+      if(detach.clearSelection) detach.clearSelection();
+      detach(); detach=null; showMoveBar(null);
+    },
+    attach(){ if(view===drawn&&!detach) detach=_attachDrag(view, dragOptions(state.household.kids.present==='yes')); },
+  }, typeof id==='string'?id:null);
 }
 
 function updateModeButton(){
@@ -800,23 +837,30 @@ async function loadScene(){
 let wallSpots=new Map();
 let wallUnits=[];
 const isUnitId=id=>/~\d+$/.test(String(id||''));
+/* The wall view moves each bottle of "Beer bottles" on its own, as entries
+   named `<itemId>~<n>`. The 3D view draws the line as one thing and does not
+   report those, so they are carried past it: each remembers what stood
+   before it on its shelf, nearest first, and goes back in after the first of
+   those still there. (What is in a bin, and a thing added by name, the 3D
+   view does draw and report.) */
+function unitsOf(list, bins){
+  const all=list.filter(p=>!String(p.spot||'').startsWith('in:')).map(p=>({ id:p.itemId, shelfIndex:p.shelfIndex, slot:p.slot }))
+    .concat((bins||[]).map(b=>({ id:b.id, shelfIndex:b.shelfIndex, slot:b.slot })));
+  return list.filter(p=>isUnitId(p.itemId)).map(u=>({ p:u,
+    before:all.filter(q=>q.id!==u.itemId&&q.shelfIndex===u.shelfIndex&&q.slot<u.slot).sort((x,y)=>y.slot-x.slot).map(q=>q.id) }));
+}
 function placementsWithSpots(){
   const list=view.placements();
+  keepBins();
   if(view.kind==='wall'){
-    keepBins();
     wallSpots=new Map(list.filter(p=>p.spot||p.lane).map(p=>[p.itemId,p]));
-    /* The 3D view renumbers the slots of what it does draw, so a unit keeps
-       its place by what stood before it: just ahead of the next drawn thing. */
-    wallUnits=list.filter(p=>isUnitId(p.itemId)).map((u,k)=>({ ...u,
-      slot:list.filter(p=>!isUnitId(p.itemId)&&p.shelfIndex===u.shelfIndex&&p.slot<u.slot).length-0.5+k*0.001 }));
+    wallUnits=unitsOf(list, wallBins);
     return list;
   }
-  const saved=new Map(((state.arrangement&&state.arrangement.placements)||[]).filter(p=>p&&(p.spot||p.lane)).map(p=>[p.itemId,p]));
-  /* The wall view moves each bottle of "Beer bottles" on its own, as
-     entries named `<itemId>~<n>`. The 3D view draws the line as one thing
-     and knows nothing of them, so they are carried past it untouched. */
-  const units=wallUnits.length?wallUnits
-    :((state.arrangement&&state.arrangement.placements)||[]).filter(p=>p&&isUnitId(p.itemId));
+  const arrangement=state.arrangement||{}, kept=(arrangement.placements||[]).filter(Boolean);
+  const saved=new Map(kept.filter(p=>p.spot||p.lane).map(p=>[p.itemId,p]));
+  const units=wallUnits.length?wallUnits:unitsOf(kept, arrangement.containers);
+  const seen=new Map(list.concat((wallBins||[]).map(b=>({ ...b, itemId:b.id }))).map(p=>[p.itemId,p]));
   return list.map(p=>{
     const w=wallSpots.get(p.itemId)||saved.get(p.itemId);
     if(!w||w.shelfIndex!==p.shelfIndex) return p;
@@ -824,13 +868,17 @@ function placementsWithSpots(){
        one it no longer reports there was moved out by hand. */
     const spot=w.spot&&!(String(w.spot).startsWith('under:')&&!p.spot)?w.spot:null;
     return { ...p, ...(spot?{ spot }:{}), ...(w.lane?{ lane:w.lane }:{}) };
-  }).concat(units);
+  }).concat(units.filter(u=>!seen.has(u.p.itemId)).map((u,k)=>{
+    const by=u.before.map(id=>seen.get(id)).find(q=>q&&q.shelfIndex===u.p.shelfIndex);
+    return { ...u.p, slot:(by?by.slot:-1)+0.5+k*0.001 };
+  }));
 }
 
 /* Wall view to 3D and back. What was moved is carried across, saved or not,
    so the preview shows the arrangement being worked on. */
 async function switchMode(next){
   if(next===mode||!view) return;
+  closeApart({ now:true });
   const carried=placementsWithSpots();
   closeShelfBar();
   if(detach){ detach(); detach=null; showMoveBar(null); showPlaceBar(''); showBinPanel(null); }
@@ -871,6 +919,7 @@ function rebuildScene(){
   if(mode==='3d'&&!_buildScene) return;
   const canvas=document.getElementById('v3d-canvas');
   if(!canvas) return;
+  closeApart({ now:true });
   const placements=placementsCarried||(view?view.placements():
     (state.arrangement&&state.arrangement.placements)||[]);
   keepBins();
@@ -954,7 +1003,7 @@ export async function openViewer3d(opts={}){
     if(mode==='wall') view.setSize();
     initMoveBar();
     initShelfBar();
-    resizeHandler=()=>view && view.setSize();
+    resizeHandler=()=>{ if(view) view.setSize(); resizeApart(); };
     addEventListener('resize', resizeHandler);
     openViewer3d._retried=false;
     /* The canvas is a permanent DOM node — go() only toggles .active — and
@@ -1144,6 +1193,7 @@ export function resetArrangement(){
 
 export function disposeViewer3d(){
   clearTimeout(rebuildTimer);
+  closeApart({ now:true });
   closeShelfBar();
   if(detach){ detach(); detach=null; showMoveBar(null); showPlaceBar(''); }
   if(resizeHandler){ removeEventListener('resize', resizeHandler); resizeHandler=null; }
@@ -1566,7 +1616,7 @@ function spotlightShelf(shelfIndex, on){
   if(!view) return;
   if(view.spotlight){ view.spotlight(shelfIndex, on); return; }
   view.items.filter(item=>item.userData.shelfIndex===shelfIndex).forEach(item=>{
-    item.material.emissive.setHex(on?0x26372c:0x000000);
+    [item,...(item.userData.displayCopies||[])].forEach(o=>{ if(o.material&&o.material.emissive) o.material.emissive.setHex(on?0x26372c:0x000000); });
     if(item.userData.label) item.userData.label.visible=on;
   });
   // The render loop is on-demand (js/three/scene.js): nothing repaints

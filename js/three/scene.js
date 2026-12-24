@@ -13,6 +13,10 @@ import { measuredCapacityProfile, naturalItemWidth, naturalOrganizerWidth, visua
 import { createOrganizerModels, FLOOR_IN, RACK_TIERS, isTallRack, rackTierY } from './organizerModels.js';
 import { packShelf, slotForOffset, contentsOf, MIN_ORGANIZER_W } from './shelfPack.js';
 import { createGlide } from './glide.js';
+import { createTeardown } from './teardown.js';
+import { toolShape, toolParts, TOOL_ASPECT, trueColor, isBag } from './pieces.js';
+import { contentsFor } from '../contentsExamples.js';
+import { roughSize } from '../itemLibrary.js';
 import { ITEM_NORMAL_OFFSET, depthRankStep, displayJitter, hashString, itemYForSurface, pointOnSurface, surfaceOffsetForPoint, surfaceRotationY } from './surfaceMath.js';
 
 /* Schematic 3D of the organized space: carcass + shelves from the plan's
@@ -77,6 +81,8 @@ const LATHE_SEGMENTS=20;
    knocked over. Depth is a fraction of the item's own depth; yaw is radians. */
 const WOBBLE_DEPTH=0.10;
 const WOBBLE_YAW=0.10;
+/* A bin packed by hand, as wide as the wall view draws it (wallView.js BIN_W). */
+const HAND_BIN_W=12;
 /* How far behind the middle of a room's floor the camera aims, as a share
    of the room's depth (see the camera setup in buildScene). */
 export const ROOM_AIM_BACK=0.12;
@@ -100,17 +106,18 @@ function lathed(profile){
 
    These draw a real label instead: a 64x96 canvas of horizontal colour bands
    derived from the item's own colour, so the label belongs to the box it is
-   on. Bands only — no lettering and no brand art. Type at this scale is a few
-   pixels of grey mush, and invented packaging is a claim about a product the
-   user never named.
+   on. No brand art. Lettering only where the plan or its owner named the
+   thing, and then it is that name and nothing else: invented packaging is a
+   claim about a product the user never named, so a typical thing standing in
+   for a kind of thing (contentsExamples.js) gets bands and no words.
 
    Deterministic from the item's name, like the shelf wobble: the same tin
    gets the same label in every render, which is what lets a screenshot be
    evidence. */
-const LABEL_W=64;
-const LABEL_H=96;
+const LABEL_W=128;
+const LABEL_H=192;
 
-export function makePackagingLabel(name,color){
+export function makePackagingLabel(name,color,print=false){
   if(typeof document==='undefined') return null;
   const canvas=document.createElement('canvas');
   canvas.width=LABEL_W;
@@ -147,18 +154,48 @@ export function makePackagingLabel(name,color){
   /* A grey block low down reads as the printed panel every package carries,
      without pretending to be words. */
   g.fillStyle='rgba(94,90,82,0.20)';
-  g.fillRect(8,Math.round(LABEL_H*0.72),LABEL_W-16,Math.round(LABEL_H*0.11));
+  g.fillRect(16,Math.round(LABEL_H*0.72),LABEL_W-32,Math.round(LABEL_H*0.11));
+
+  if(print) printName(g,name,headerH);
 
   const texture=new THREE.CanvasTexture(canvas);
   texture.colorSpace=THREE.SRGBColorSpace;
   return texture;
 }
 
+/* The thing's own name in the header band, on two lines when it takes two and
+   as large as the band lets it be. */
+function printName(g,name,headerH){
+  const words=String(name).split(/\s+/).filter(Boolean);
+  if(!words.length) return;
+  let lines=[words.join(' ')];
+  if(words.length>1&&lines[0].length>8){
+    const half=lines[0].length/2;
+    let at=1, best=Infinity;
+    for(let i=1;i<words.length;i++){
+      const off=Math.abs(words.slice(0,i).join(' ').length-half);
+      if(off<best){ best=off; at=i; }
+    }
+    lines=[words.slice(0,at).join(' '),words.slice(at).join(' ')];
+  }
+  let size=Math.min(34,Math.floor(headerH*0.86/lines.length));
+  const font=()=>{ g.font=`700 ${size}px "DM Sans", sans-serif`; };
+  font();
+  const widest=Math.max(...lines.map(l=>g.measureText(l).width));
+  size=Math.min(size,Math.floor(size*(LABEL_W-12)/widest));
+  if(size<9) return;
+  font();
+  g.fillStyle='#ffffff';
+  g.textAlign='center';
+  g.textBaseline='middle';
+  lines.forEach((l,i)=>g.fillText(l,LABEL_W/2,headerH/2+(i-(lines.length-1)/2)*size*1.05));
+}
+
 /* The label is its own thin plane sitting just proud of the face, rather than
    a texture on the item: the item is scaled non-uniformly per shelf, and a
    map on the body would stretch with it. */
-function addLabel(mesh,name,color,{width,height,z}){
-  const texture=makePackagingLabel(name,color);
+function addLabel(mesh,name,color,{width,height,z,print}){
+  const texture=makePackagingLabel(name,color,print);
   if(!texture) return null;
   const material=new THREE.MeshStandardMaterial({map:texture,roughness:0.86,metalness:0});
   const label=new THREE.Mesh(new THREE.PlaneGeometry(width,height),material);
@@ -167,6 +204,21 @@ function addLabel(mesh,name,color,{width,height,z}){
   label.receiveShadow=true;
   mesh.add(label);
   return label;
+}
+
+/* The same label wrapped round a tin or a bottle. Its middle faces the
+   front, which on a cylinder's own map is at the seam's far side. */
+function addWrap(mesh,name,color,{radius,height,y,print}){
+  const texture=makePackagingLabel(name,color,print);
+  if(!texture) return;
+  texture.wrapS=THREE.RepeatWrapping;
+  texture.repeat.x=2;
+  texture.offset.x=0.5;
+  const wrap=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,height,LATHE_SEGMENTS,1,true),
+    new THREE.MeshStandardMaterial({map:texture,roughness:0.86,metalness:0}));
+  wrap.position.y=y;
+  wrap.receiveShadow=true;
+  mesh.add(wrap);
 }
 
 function itemMaterial(color){
@@ -184,7 +236,7 @@ function addChild(parent,geometry,material,position,rotation){
 }
 
 const POTATO_COLOR=0xb68d5c;
-function createSemanticItem(name,kind,color){
+function createSemanticItem(name,kind,color,print=false){
   const mat=itemMaterial(color);
   let mesh;
   if(kind==='garment'){
@@ -206,16 +258,28 @@ function createSemanticItem(name,kind,color){
        colour. It sits on the neck the profile ends at, not above the item. */
     addChild(mesh,new THREE.CylinderGeometry(0.21,0.21,0.1,LATHE_SEGMENTS),
       itemMaterial(0xf1eadf),[0,0.45,0]);
+    addWrap(mesh,name,color,{radius:0.468,height:0.26,y:-0.16,print});
   }else if(kind==='can'){
     /* The rolled rims are in the profile now, top and bottom, so the torus
        that used to fake the top one is gone rather than doubled. */
     mesh=new THREE.Mesh(lathed(CAN_PROFILE),mat);
+    addWrap(mesh,name,color,{radius:0.488,height:0.7,y:0,print});
   }else if(kind==='dish'){
     mesh=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.5,0.16,24),mat);
     mesh.rotation.x=Math.PI/2;
   }else if(kind==='tool'){
-    mesh=new THREE.Mesh(roundedBox(0.2,1,0.2,0.05),mat);
-    addChild(mesh,roundedBox(0.78,0.22,0.28,0.05),itemMaterial(0x8a8178),[0,0.42,0]);
+    const shape=toolShape(name), parts=toolParts(shape);
+    if(parts){
+      mesh=new THREE.Mesh(new THREE.BufferGeometry(),mat);
+      parts.forEach(([geometry,own,at,turn])=>addChild(mesh,geometry,own==null?mat:itemMaterial(own),at,turn));
+      /* The body is picked up by its own mesh (interact.js casts at the item
+         and not its parts), so it takes the outline of the whole. */
+      mesh.geometry=roundedBox(0.2,0.2,0.1,0.02);
+    }else{
+      mesh=new THREE.Mesh(roundedBox(0.2,1,0.2,0.05),mat);
+      addChild(mesh,roundedBox(0.78,0.22,0.28,0.05),itemMaterial(0x8a8178),[0,0.42,0]);
+    }
+    mesh.userData.aspect=TOOL_ASPECT[shape]||0;
   }else if(kind==='produce'){
     // Round, not a carton. A potato has no stem.
     mesh=new THREE.Mesh(new THREE.SphereGeometry(0.5,20,14),mat);
@@ -224,16 +288,19 @@ function createSemanticItem(name,kind,color){
     mesh=new THREE.Mesh(extrudedShape([
       [-0.42,-0.5],[0.42,-0.5],[0.38,0.34],[0.27,0.5],[-0.27,0.5],[-0.38,0.34],
     ]),mat);
-    addLabel(mesh,name,color,{width:0.66,height:0.6,z:0.125});
+    addLabel(mesh,name,color,{width:0.66,height:0.6,z:0.125,print});
   }else{
     mesh=new THREE.Mesh(roundedBox(1,1,1,kind==='linen'?0.14:0.06),mat);
     if(kind==='linen'){
       addChild(mesh,new THREE.BoxGeometry(0.92,0.04,1.04),itemMaterial(0xf4eee5),[0,0.08,0]);
       addChild(mesh,new THREE.BoxGeometry(0.92,0.04,1.04),itemMaterial(0xf4eee5),[0,-0.15,0]);
+    }else if(isBag(name)){
+      addChild(mesh,new THREE.TorusGeometry(0.22,0.03,8,20,Math.PI),itemMaterial(0x5b4636),[0,0.48,0]);
+      addChild(mesh,roundedBox(1.02,0.3,1.04,0.04),itemMaterial(color).clone(),[0,0.3,0]).material.color.multiplyScalar(0.82);
     }else if(kind==='container'){
       addChild(mesh,roundedBox(1.06,0.09,1.06,0.03),itemMaterial(0xf0e5d6),[0,0.46,0]);
       addChild(mesh,new THREE.BoxGeometry(0.36,0.05,1.08),itemMaterial(0xf8f4ec),[0,0.06,0.01]);
-      addLabel(mesh,name,color,{width:0.52,height:0.42,z:0.505});
+      addLabel(mesh,name,color,{width:0.7,height:0.72,z:0.532,print});
     }else{
       addChild(mesh,new THREE.BoxGeometry(0.82,0.06,1.04),itemMaterial(0xf2eadf),[0,0.32,0]);
     }
@@ -388,7 +455,7 @@ export function createRenderer(canvas){
    build many throwaway scenes to read geometry out of them — one canvas each,
    so the per-canvas cache above never hits — where paying for a cubemap
    nothing will look at is the whole cost. The viewer itself never sets it. */
-export function buildScene({ geometry, map, placements, canvas, layout, organizerPlan={}, representativeItems=true, environment=true }){
+export function buildScene({ geometry, map, placements, canvas, layout, organizerPlan={}, containers=[], extras=[], representativeItems=true, environment=true }){
   /* A cabinet's door rows hang on its door, and so do a reach-in's
      (roomBoards.hangsDoorRows), so its boards are its other rows
      (roomBoards.cabinetShelfGeometry). The viewer converts before it builds;
@@ -533,6 +600,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
 
   const items=[];
   const organizers=[];
+  const handBins=[];     // drawn like organizers, but not on the plan's list of them
   const models=createOrganizerModels();
   const claimedPlanOrganizers=new Set();
   /* Rows that already carry an organizer nobody bought. A style of "woven
@@ -587,28 +655,84 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     });
     bestScoreByNeed.set(needKeyFor(need),best);
   });
+  /* ---------- the bins packed by hand ----------
+
+     The wall view lets its owner put things into a bin and name it
+     (js/wallView.js): saved as `containers`, with `spot:'in:<bin id>'` on
+     what each holds. This view used to stand those things on the bin's shelf
+     and draw no bin. A bin is drawn here as one thing, a clear bin with what
+     was put in it inside, and goes where it is moved; what it holds goes
+     with it (see placements below). `own~n` is a thing added by name, and
+     `<item id>~n` one of several a line of the plan stands for. */
+  const bins=new Map();
+  (Array.isArray(containers)?containers:[]).forEach(c=>{
+    if(c&&c.id&&!bins.has(String(c.id))) bins.set(String(c.id),{ ...c, id:String(c.id), holds:[] });
+  });
+  const ownById=new Map((Array.isArray(extras)?extras:[]).filter(d=>d&&d.id&&d.name).map(d=>[String(d.id),d]));
+  const planNames=new Map();
+  map.forEach(row=>(row.items||[]).forEach((it,idx)=>planNames.set(itemIdFor(row.shelfIndex,idx,it.name),it)));
+  const binOf=p=>p&&typeof p.spot==='string'&&p.spot.startsWith('in:')?bins.get(p.spot.slice(3))||null:null;
+  placements.slice().sort((a,b)=>(a.slot||0)-(b.slot||0)).forEach(p=>{
+    const bin=binOf(p);
+    const id=String(p.itemId);
+    const thing=bin&&(ownById.get(id)||planNames.get(id)||planNames.get(id.replace(/~\d+$/,'')));
+    if(thing) bin.holds.push({ p, name:thing.name });
+  });
+  const binned=new Set([...bins.values()].flatMap(b=>b.holds.map(h=>String(h.p.itemId))));
+  /* What a line of the plan is drawn as once its own entry is in a bin: one
+     of the rest of it still on a shelf, when there is one. */
+  const looseUnit=id=>placements.find(p=>String(p.itemId).replace(/~\d+$/,'')===id&&String(p.itemId)!==id&&!binned.has(String(p.itemId)));
+
+  /* Everything a drawn thing knows about itself. `things` is what it is made
+     of (js/contentsExamples.js): itself, or a few typical ones for a line
+     that only names a kind, which is what `example` says. */
+  function addItem({ id, name, kind, size, flags, shelfIndex, slot, underHost=null, things=null, color, h, depth }){
+    const made=things?{ example:false, things }:contentsFor(name);
+    const list=made.things.map(t=>({ name:t.name, kind:kind==='garment'?kind:t.kind||semanticItemKind(t.name,kind==='small-item'?'drawer':'shelf') }));
+    /* The one in hand keeps the kind the plan's own name gives it; the typical
+       thing drawn most like that comes first, to be the one it is called. */
+    if(made.example) list.sort((a,b)=>(b.kind===kind?1:0)-(a.kind===kind?1:0));
+    const first=list[0];
+    color=(first&&trueColor(first.name))??color;
+    const mesh=createSemanticItem(first&&first.kind===kind?first.name:name,kind,color,!made.example);
+    const { aspect }=mesh.userData;
+    mesh.scale.set(1,h,depth);
+    mesh.userData={ itemId:id, name, flags, size, kind, aspect, shelfIndex, slot, underHost,
+      things:list, example:made.example,
+      baseColor:color, baseH:h, displayCopies:[], visualUnitCount:1 };
+    scene.add(mesh);
+    const shortName=name.length>18?name.slice(0,17)+'…':name;
+    const label=makeLabelSprite(shortName, { size:10, bg:'rgba(255,255,255,.92)' });
+    label.center.set(0.5,0);
+    label.visible=false;
+    mesh.userData.label=label;
+    scene.add(label);
+    items.push(mesh);
+    return mesh;
+  }
+
   let colorI=0;
   map.forEach(row=>{
     (row.items||[]).forEach((it,idx)=>{
-      const id=itemIdFor(row.shelfIndex, idx, it.name);
+      const planId=itemIdFor(row.shelfIndex, idx, it.name);
+      const rest=binned.has(planId)?looseUnit(planId):null;
+      if(binned.has(planId)&&!rest) return;   // all of it is in a bin
+      const id=rest?String(rest.itemId):planId;
       const placed=placements.find(p=>p.itemId===id);
       const surfaceKind=(row&&row.surface)||(layout&&layout.surfaceFor&&layout.surfaceFor(row.shelfIndex))||'shelf';
       const kind=semanticItemKind(it.name,surfaceKind);
       const h=semanticItemHeight(kind,it.size);
       const dealt=ITEM_PALETTE[(colorI++)%ITEM_PALETTE.length];
       const color=isPotato(it.name)?POTATO_COLOR:dealt;
-      const mesh=createSemanticItem(it.name,kind,color);
-      mesh.scale.set(1,h,Math.min(KIND_DEPTH[kind]||5,D*0.55));
-      mesh.userData={ itemId:id, name:it.name, flags:it.flags||[], size:it.size,
-        kind,
+      const mesh=addItem({ id, name:it.name, kind, size:it.size, flags:it.flags||[], color, h,
+        depth:Math.min(KIND_DEPTH[kind]||5,D*0.55),
         shelfIndex: placed?placed.shelfIndex:row.shelfIndex,
         slot: placed?placed.slot:idx,
         /* Put under a shelf riser in the wall view (spot 'under:<host id>').
            Honoured by reflow while the host is on the same shelf with a
            shelf riser; dragging the item clears it (interact.js). */
         underHost: placed&&placed.shelfIndex===row.shelfIndex&&typeof placed.spot==='string'
-          &&placed.spot.startsWith('under:')?placed.spot.slice(6):null,
-        baseColor:color, baseH:h, displayCopies:[], visualUnitCount:1 };
+          &&placed.spot.startsWith('under:')?placed.spot.slice(6):null });
       /* Only needs that still owe something are offered to the matcher, so a
          satisfied need stops shadowing the ones behind it. */
       const availableNeeds=(organizerPlan.productNeeds||[])
@@ -657,15 +781,39 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
         scene.add(organizer);
         organizers.push(organizer);
       }
-      scene.add(mesh);
-      const shortName=it.name.length>18?it.name.slice(0,17)+'…':it.name;
-      const label=makeLabelSprite(shortName, { size:10, bg:'rgba(255,255,255,.92)' });
-      label.center.set(0.5,0);
-      label.visible=false;
-      mesh.userData.label=label;
-      scene.add(label);
-      items.push(mesh);
     });
+  });
+
+  // The things added by name that stand on a shelf of their own.
+  const surfaceAt=i=>surfaces.find(sh=>sh.index===i)||surfaces[0];
+  ownById.forEach((d,id)=>{
+    if(binned.has(id)) return;
+    const placed=placements.find(p=>String(p.itemId)===id);
+    const sh=placed&&surfaceAt(placed.shelfIndex);
+    if(!sh) return;
+    const kind=semanticItemKind(d.name,sh.kind==='drawer'?'drawer':sh.kind==='rod'?'rod':'shelf');
+    const rough=kind==='garment'?null:roughSize(d.name,d.size);
+    addItem({ id, name:String(d.name), kind, size:d.size||'m', flags:[], color:ITEM_PALETTE[(colorI++)%ITEM_PALETTE.length],
+      h:rough?rough.h:semanticItemHeight(kind,d.size), depth:Math.min(KIND_DEPTH[kind]||5,D*0.55),
+      shelfIndex:sh.index, slot:Number(placed.slot)||0 });
+  });
+  bins.forEach(bin=>{
+    const sh=surfaceAt(bin.shelfIndex);
+    if(!sh) return;
+    const label=String(bin.label||'').trim();
+    const mesh=addItem({ id:bin.id, name:label||'Bin', kind:'container', size:'m', flags:[], color:ITEM_PALETTE[(colorI++)%ITEM_PALETTE.length],
+      h:6, depth:4, shelfIndex:sh.index, slot:Number(bin.slot)||0,
+      things:bin.holds.length?bin.holds.map(h=>({ name:h.name, kind:null })):[{ name:label||'Bin', kind:null }] });
+    mesh.userData.bin=bin;
+    mesh.userData.things=bin.holds.length?mesh.userData.things:[];
+    const organizer=createOrganizer('clear-bin');
+    organizer.userData.spec={ type:'clear-bin', source:'own', qty:1, label:'', maxDims:{ w_in:HAND_BIN_W, d_in:13 }, productDims:null };
+    organizer.userData.displayCopies=[];
+    organizer.userData.source='own';
+    organizer.userData.shelfIndex=sh.index;
+    mesh.userData.organizer=organizer;
+    scene.add(organizer);
+    handBins.push(organizer);
   });
 
   /* ---------- second pass: what the named level could not hold ----------
@@ -712,7 +860,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
          basket once the plan says "reuse your baskets", so a row is rarely
          free by that test. An item carrying one of those gives it up. */
       const free=items.find(m=>m.userData.shelfIndex===row.shelfIndex&&!m.userData.organizer)
-        ||items.find(m=>m.userData.shelfIndex===row.shelfIndex&&m.userData.organizer
+        ||items.find(m=>m.userData.shelfIndex===row.shelfIndex&&m.userData.organizer&&!m.userData.bin
           &&m.userData.organizer.userData.spec.source!=='plan');
       if(!free) continue;
       if(wantH&&wantH>surfaceClearance(surface)) continue;
@@ -770,19 +918,73 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     return copy;
   }
 
+  /* One more of what this is: the next of the things it is made of, or, once
+     each has been drawn, another of one already there. */
+  function addCopy(item){
+    const { displayCopies:copies, things, name, kind, example, baseColor }=item.userData;
+    const k=copies.length+1, n=things.length;
+    // Repeated contents share geometry and materials. This keeps large rooms
+    // full without multiplying GPU resources for every shirt, bottle, or shoe.
+    const thing=n>1&&k<n?things[k]:null;
+    let copy;
+    if(thing){
+      const color=trueColor(thing.name)??ITEM_PALETTE[(ITEM_PALETTE.indexOf(baseColor)+k+ITEM_PALETTE.length)%ITEM_PALETTE.length];
+      copy=createSemanticItem(thing.name,thing.kind,color,!example);
+      copy.userData={ isDisplayCopy:true, aspect:copy.userData.aspect };
+      if(envTarget) scopeEnvironment(copy, envTarget.texture);
+    }else{
+      const from=n>1&&k%n?copies[k%n-1]:item;
+      copy=cloneDisplayVisual(from);
+      copy.userData.aspect=from.userData.aspect;
+      if(kind==='garment'){
+        // A row of shirts is not one shirt several times over.
+        copy.material=from.material.clone();
+        copy.material.color.offsetHSL(((k*37)%11-5)/60,0,((k*53)%9-4)/38);
+      }
+    }
+    copy.name=`display-copy-${k}-${slug(name)}`;
+    copy.userData.thing=n?k%n:0;
+    copy.visible=false;
+    scene.add(copy);
+    copies.push(copy);
+    return copy;
+  }
   function ensureDisplayCopies(item,count){
     const copies=item.userData.displayCopies;
-    while(copies.length<Math.max(0,count-1)){
-      // Repeated contents share geometry and materials with their draggable
-      // category item. This keeps large rooms full without multiplying GPU
-      // resources for every representative shirt, bottle, or shoe.
-      const copy=cloneDisplayVisual(item);
-      copy.name=`display-copy-${copies.length+1}-${slug(item.userData.name)}`;
-      scene.add(copy);
-      copies.push(copy);
-    }
+    while(copies.length<Math.max(0,count-1)) addCopy(item);
     copies.forEach((copy,index)=>{ copy.visible=index<count-1; });
     return [item,...copies.slice(0,Math.max(0,count-1))];
+  }
+  /* How much smaller than its neighbours each of the things in one box is.
+     Only ever smaller, so nothing reaches past the place it was given. */
+  function shareOf(item,k){
+    const { things }=item.userData;
+    if(!things||things.length<2) return { w:1, h:1 };
+    const rough=things.map(t=>roughSize(t.name)||{ w:4, h:6 });
+    const own=rough[k%things.length];
+    const top=Math.max(...rough.map(r=>r.h)), wide=Math.max(...rough.map(r=>r.w));
+    return { w:Math.max(0.78,Math.min(1,own.w/wide)), h:Math.max(0.6,Math.min(1,own.h/top)) };
+  }
+  /* A copy at its own size, foot where the plain one's was. The first is the
+     one a hand picks up, and keeps the size it was given. */
+  function ownSize(item,visual,k,w,h){
+    const share=k?shareOf(item,k):{ w:1, h:1 };
+    const width=w*share.w, aspect=visual.userData.aspect;
+    return { w:width, h:Math.max(0.8,Math.min(h*share.h,aspect?width*aspect:Infinity)) };
+  }
+  /* The k-th of the things something is made of, drawn or not yet. */
+  function thingVisual(item,k){
+    if(!k) return item;
+    const copies=item.userData.displayCopies;
+    while(copies.length<k) addCopy(item);
+    const copy=copies[k-1];
+    if(!copy.visible){
+      const size=ownSize(item,copy,k,item.scale.x,item.scale.y);
+      copy.scale.set(size.w,size.h,item.scale.z);
+      copy.position.copy(item.position);
+      copy.rotation.set(copy.userData.kindTurn||0,0,0);
+    }
+    return copy;
   }
 
   /* An item under a riser: as wide and deep as the gap lets it be, at the
@@ -949,14 +1151,18 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
       kind, size:m.userData.size, baseH:m.userData.baseH||m.scale.y, maxH,
       top:col.top?{ center:col.top.center-col.center, width:col.top.width }:null,
     });
-    const visuals=ensureDisplayCopies(m,representativeItems?spots.length:1);
+    /* A bin packed by hand holds what was put in it, and as many. */
+    const held=m.userData.bin?Math.min(spots.length,Math.max(1,m.userData.things.length)):spots.length;
+    const visuals=ensureDisplayCopies(m,representativeItems||m.userData.bin?held:1);
+    if(m.userData.bin) m.visible=m.userData.things.length>0;
     let topY=0;
     visuals.forEach((visual,k)=>{
       const s=spots[k];
       /* Copy 0 IS the draggable item, so it takes no wobble. */
       const wobble=k?displayJitter(m.userData.itemId||m.userData.name,k):null;
       if(kind==='bottle'||kind==='can') visual.rotation.x=0;
-      stand(visual,sh,{ along:col.center+s.x, out:s.z, up:s.y, w:s.w, h:s.h, d:s.d, yaw:wobble?wobble.yaw*WOBBLE_YAW:0 });
+      const own=ownSize(m,visual,k,s.w,s.h);
+      stand(visual,sh,{ along:col.center+s.x, out:s.z, up:s.y, w:own.w, h:own.h, d:s.d, yaw:wobble?wobble.yaw*WOBBLE_YAW:0 });
       visual.userData.depthRank=0;
       topY=Math.max(topY,s.y+s.h);
     });
@@ -1007,9 +1213,10 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
       const wobble=k?displayJitter(m.userData.itemId||m.userData.name,k):null;
       const back=k&&rankStep&&k%2?rankStep:0;
       if(kind==='bottle'||kind==='can') visual.rotation.x=lies?Math.PI/2:0;
+      const own=lies?{ w, h:itemH }:ownSize(m,visual,k,w,itemH);
       stand(visual,sh,{
         along:col.center+(k-(unitCount-1)/2)*(w+col.gap),
-        out:-back+(wobble?wobble.depth*itemD*WOBBLE_DEPTH:0), up, w, h:itemH, d:itemD,
+        out:-back+(wobble?wobble.depth*itemD*WOBBLE_DEPTH:0), up, w:own.w, h:own.h, d:itemD,
         yaw:wobble?wobble.yaw*WOBBLE_YAW:0,
       });
       if(lies) visual.scale.set(w,Math.min(m.userData.baseH||8,shelfD*0.8),w);
@@ -1082,11 +1289,18 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
 
   /* ---------- gliding ---------- */
   const glide=createGlide();
+  const visualsOf=item=>[item,...item.userData.displayCopies].filter(o=>o.visible);
+  function organizersOf(item,all=false){
+    const org=item.userData.organizer;
+    return org?[org,...org.userData.displayCopies].filter(o=>all||o.visible):[];
+  }
+  const apart=createTeardown({ scene, camera, controls, canvas, items, surfaces, background:COLORS.bg, glide,
+    visualsOf, organizersOf, thingVisual, requestRender:()=>requestRender() });
   function setCarried(item){ glide.quick(item?groupOf(item).concat(item.userData.label||[]):[]); }
   function gliding(){
     const list=[];
     items.forEach(m=>{ list.push(m,...m.userData.displayCopies); if(m.userData.label) list.push(m.userData.label); });
-    organizers.forEach(o=>{ list.push(o,...o.userData.displayCopies); });
+    organizers.concat(handBins).forEach(o=>{ list.push(o,...o.userData.displayCopies); });
     return list;
   }
 
@@ -1178,6 +1392,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     renderer.setSize(w, h, false);
     camera.aspect=w/h;
     camera.updateProjectionMatrix();
+    if(apart.active()){ apart.resize(); requestRender(); return; }
     fitWidthInFrame();
     requestRender();
   }
@@ -1226,7 +1441,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
 
   function setZoneLabels(on){
     zoneLabelsOn=!!on;
-    if(!zoneLabelsOn) zoneLabels.forEach(l=>{ l.visible=false; });
+    if(!zoneLabelsOn&&!apart.active()) zoneLabels.forEach(l=>{ l.visible=false; });
     requestRender();
   }
 
@@ -1349,14 +1564,17 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
      itself; see the comments at each call site. */
   function renderFrame(){
     if(disposed) return;
+    const flying=apart.fly();
     controls.update();
-    updateZoneLabels();
+    if(!apart.active()) updateZoneLabels();
     /* Drawn on the way to where things are, then put back where they are:
        nothing outside this function ever reads a place in between. */
+    const fading=apart.begin();
     const moving=glide.apply(gliding());
     renderer.render(scene, camera);
     glide.restore();
-    if(moving) requestRender();
+    apart.end();
+    if(moving||flying||fading) requestRender();
   }
   function requestRender(){
     if(disposed) return;
@@ -1372,11 +1590,12 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
      frames a changed unit afresh. Kept as a direction and a share of the
      unit's size, because the size may be what changed. */
   let turned=false;
-  const onTurn=()=>{ turned=true; };
+  const onTurn=()=>{ if(!apart.active()) turned=true; };
   controls.addEventListener('start', onTurn);
   function cameraPose(){
     if(!turned) return null;
-    const v=camera.position.clone().sub(controls.target);
+    const at=apart.home();     // taken apart, the camera is not where the reader left it
+    const v=at?at.position.clone().sub(at.target):camera.position.clone().sub(controls.target);
     return { layout:layoutType, dir:v.clone().normalize().toArray(), dist:v.length()/S };
   }
   function setCameraPose(pose){
@@ -1413,6 +1632,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
        forceContextLoss/loseContext instead bricks the canvas: the next open
        cannot obtain a context at all, which is the very failure it looks like
        it would prevent. */
+    apart.dispose();
     models.dispose();
     renderer.dispose();
   }
@@ -1420,6 +1640,23 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
   return { scene, renderer, camera, controls, items, organizers, shelves, surfaces, reflow, setSize, dispose,
     requestRender, slotFor, carry, setCarried, cameraPose, setCameraPose,
     unplacedOrganizerQty, mountedElsewhere, setZoneLabels, zoneLabelsOn(){ return zoneLabelsOn; },
-    placements(){ return items.map(m=>({ itemId:m.userData.itemId, shelfIndex:m.userData.shelfIndex, slot:m.userData.slot,
-      ...(m.userData.isUnder?{ spot:`under:${m.userData.underHost}` }:{}) })); } };
+    /* The space taken apart, box by box (teardown.js). */
+    apart,
+    /* The bins packed by hand, where they now stand, and the places of
+       everything drawn here, what is in a bin included. */
+    containers(){
+      return items.filter(m=>m.userData.bin).map(m=>{
+        const { holds:_holds, lane, ...bin }=m.userData.bin;
+        return { ...bin, shelfIndex:m.userData.shelfIndex, slot:m.userData.slot, ...(lane&&bin.shelfIndex===m.userData.shelfIndex?{ lane }:{}) };
+      });
+    },
+    placements(){
+      const out=[];
+      items.forEach(m=>{
+        const { itemId, shelfIndex, slot, bin, isUnder, underHost }=m.userData;
+        if(bin) bin.holds.forEach(h=>out.push({ itemId:h.p.itemId, shelfIndex, slot:h.p.slot, spot:`in:${bin.id}` }));
+        else out.push({ itemId, shelfIndex, slot, ...(isUnder?{ spot:`under:${underHost}` }:{}) });
+      });
+      return out;
+    } };
 }

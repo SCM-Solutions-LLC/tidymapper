@@ -43,6 +43,25 @@ trail `main`. When it and `git log --oneline -20` disagree, git is right
 - During a pointer drag the shelf and slot are really set, so the row makes
   room. `interact.js` remembers the old places for a refused or dropped drag.
 
+## 3D viewer: take it apart and look inside (2026-12-24)
+
+- "Take it apart" lays every box and loose thing out facing the reader; a tap
+  brings one forward with what is in it, named, and a card of facts
+  (`js/screens/viewer3dApart.js` for words and buttons, `js/three/teardown.js`
+  for the drawing, `teardownLayout.js` for the arithmetic). It poses things
+  for the render call only, outside the glide, so nothing is really moved. The
+  drag rules come off while apart, and any rebuild puts it back first.
+- The plan names a group ("Daily snacks"), not the packets in it.
+  `js/contentsExamples.js` supplies typical ones, always marked `example`, and
+  the card says so. Names are printed on packs only when the plan or the owner
+  named the thing. Never show an example as something read from a photo.
+- Only organizers have measured sizes. Contents get none on purpose.
+- 3D now draws the bins packed in the wall view, with their own things in
+  them, and moves them whole. Packing still happens in the wall view.
+  `placementsWithSpots` carries the single units 3D does not report.
+- `touchend` on the canvas is cancelled: a tap's own click used to land on
+  whatever the move bar put under the finger.
+
 ## Homepage message (2026-12-24)
 
 - The owner kept the headline ("Photograph the mess. Get a plan for every
