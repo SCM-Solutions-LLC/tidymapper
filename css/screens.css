@@ -196,7 +196,10 @@
   #v3d-move:has(.v3d-shelf-word:not(.hide)) .v3d-move-name span{display:inline;margin-left:6px}
   #v3d-move:has(.v3d-shelf-word:not(.hide)) .v3d-move-btns{flex:1 1 100%;flex-wrap:wrap;justify-content:space-between}
   #v3d-move:has(.v3d-shelf-word:not(.hide)) .v3d-move-btns::before{content:'';order:1;flex:0 0 100%;height:0}
-  #v3d-move .v3d-shelf-word{flex:1 1 0}
+  #v3d-move .v3d-shelf-word{flex:1 1 auto;padding:0 8px}
+  /* What is in it is worth the room; the box's own size is on its card. */
+  .v3d-move-detail b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  .v3d-move-detail b:not(:empty)~span{display:none}
   #v3d-move .v3d-move-btn:not(.v3d-shelf-word){order:2}
 }
 /* Taken apart (js/screens/viewer3dApart.js): the drawing keeps only the way
@@ -223,6 +226,29 @@
 .v3d-apart-facts dd.is-plain{font-weight:400}
 .v3d-apart-facts ul{margin:0;padding:0;list-style:none}
 .v3d-apart-note{margin:6px 0 0;color:var(--ink-2)}
+.v3d-apart-own{display:flex;gap:16px}
+.v3d-text-btn{min-height:44px;padding:0;border:0;background:none;color:var(--primary-2);font-family:var(--sans);font-size:var(--fs-sm);font-weight:700;text-align:left;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.v3d-apart-undo{display:flex;align-items:center;gap:10px;margin:6px 0 0;padding:0 10px;border-radius:var(--radius);background:var(--sel-bg);font-family:var(--sans);font-size:var(--fs-sm)}
+.v3d-apart-undo .v3d-text-btn{margin-left:auto}
+/* The list its owner can change: a name to press, and a way out for each. */
+.v3d-in{padding:8px 0;border-top:var(--rule)}
+.v3d-in-h{margin:0;font-family:var(--sans);font-size:var(--fs-sm);font-weight:700}
+.v3d-in ul{margin:6px 0;padding:0;list-style:none}
+.v3d-in li{display:flex;align-items:center;border-top:var(--rule)}
+.v3d-in li .v3d-name-form{flex:1;margin:4px 0}
+.v3d-in-name,.v3d-in-out{min-height:44px;border:0;background:none;color:var(--ink);font-family:var(--sans);font-size:var(--fs-sm);cursor:pointer}
+.v3d-in-name{flex:1;min-width:0;padding:0;font-weight:700;text-align:left}
+.v3d-in-name:hover{text-decoration:underline;text-underline-offset:2px}
+.v3d-in-out{width:44px;flex:none;font-size:var(--fs-lg);color:var(--ink-2)}
+.v3d-in-out:hover{background:var(--sel-bg);border-radius:var(--radius)}
+.v3d-name-form{display:flex;gap:6px;margin:8px 0 0}
+.v3d-name-form.hide{display:none}
+.v3d-name-form input{flex:1 1 0;min-width:0;height:44px;padding:0 10px;border:var(--rule);border-radius:var(--radius);background:var(--paper,#fff);color:var(--ink);font-family:var(--sans);font-size:var(--fs-body)}
+/* Typing a new name takes the bar over until it is saved. */
+.v3d-move .v3d-name-form{flex:1 1 100%;order:3;margin:0}
+.v3d-move:has(.v3d-name-form:not(.hide)){flex-wrap:wrap}
+.v3d-move:has(.v3d-name-form:not(.hide)) .v3d-move-btns{display:none}
+.v3d-move-btn.is-full{color:var(--ink-2);font-weight:400}
 @media(min-width:640px){
   .v3d-apart-card{position:absolute;top:64px;left:10px;z-index:1;width:264px;max-height:calc(min(68vh,560px) - 76px);overflow-y:auto;
     border:var(--rule);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}
@@ -252,6 +278,11 @@
 }
 .v3d-labels-btn:hover{background:var(--tint)}
 .v3d-labels-btn.hide{display:none}
+/* Two rows of them on a phone, not three: the third stood over the top shelf. */
+@media (max-width:480px){
+  .v3d-tools{gap:6px;max-width:calc(100% - 66px)}
+  .v3d-tools .v3d-labels-btn{padding:0 9px;font-size:var(--fs-xs)}
+}
 /* Getting round the drawing (js/screens/viewer3dAround.js): a column under the
    ? button, the shelf's name beside its up and down, the guide over the foot. */
 .v3d-pad{position:absolute;top:62px;right:10px;z-index:1;display:grid;gap:4px;width:44px}

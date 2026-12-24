@@ -125,8 +125,18 @@ const MOST=9;
  * column on the shelf: x along it, y the height each one's foot is at,
  * z toward the viewer. The first is the one a hand picks up.
  */
-export function contentsOf({ type, tall=false, tierY=null, tiers=3, w, h, d, floor=0, across=1, high=1, pitch=0, kind, size='m', baseH=6, maxH=99, top=null }){
-  const k=SIZE_K[size]||1;
+export function contentsOf({ type, tall=false, tierY=null, tiers=3, w, h, d, floor=0, across=1, high=1, pitch=0, kind, size='m', baseH=6, maxH=99, top=null, want=0, by=1 }){
+  // Asked for more things than stand there full size, they are drawn smaller.
+  if(want){
+    let best=[];
+    for(const less of [1,0.85,0.7,0.55]){
+      const spots=contentsOf({ type,tall,tierY,tiers,w,h,d,floor,across,high,pitch,kind,size,baseH:baseH*less,maxH,top,by:less });
+      if(spots.length>best.length) best=spots;
+      if(best.length>=want) break;
+    }
+    return best;
+  }
+  const k=(SIZE_K[size]||1)*by;
   let cw=(CONTENT_W[kind]||4)*k, cd=(CONTENT_D[kind]||4)*k;
   const out=[];
   const fit=(room,each,most)=>Math.max(1,Math.min(most,Math.floor((room+0.25)/(each+0.25))));

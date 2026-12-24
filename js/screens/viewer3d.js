@@ -23,12 +23,13 @@ import {
   isRoomLayout,roomPlanFor,roomBoardGeometry,roomRowRun,boardYsFor,
   boardYsFromFracs,gapsAboveFor,doorRowsOf,shelfRowsOf,cabinetShelfGeometry,shelfMapForBoards,boardRowIds,BOARD_UNIT_TYPES,hangsDoorRows,plainBoardClearance,arrangementGeometryFor,ARRANGEMENT_VERSION,
 } from '../three/roomBoards.js';
-import { buildWallView, attachWallDrag, wallViewFits } from '../wallView.js';
+import { buildWallView, attachWallDrag, wallViewFits, itemIdFor } from '../wallView.js';
 import { PART_LAYOUTS } from '../wallParts.js';
 import { libraryFor, cleanItemName, SIZE_ORDER, SIZE_WORD } from '../itemLibrary.js';
-import { initApart, openApart, closeApart, isApart, resizeApart, canLookInside } from './viewer3dApart.js';
+import { initApart, openApart, closeApart, isApart, apartAt, resizeApart, canLookInside } from './viewer3dApart.js';
 import { initAround, followView, showGuide, guideOpen } from './viewer3dAround.js';
 import { insideLine } from '../contentsExamples.js';
+import { cleanEdits, lineOf, moveEdits, addThing, addBin, removeThing, renameThing, addInside, removeInside, renameInside, clearInside } from '../arrangeEdits.js';
 import { lowerRowFor, aboveEye, keepLowKind, keepLowWord } from '../keepLow.js';
 
 /* 3D screen wrapper. three.js (~680KB) loads only when this opens. */
@@ -312,7 +313,9 @@ function showOrganizerDetail(item){
   const text=org?organizerDetail(org.userData.spec):'';
   const b=document.createElement('b');
   b.textContent=inside?`${inside}.`:'';
-  line.replaceChildren(b,inside&&text?' ':'',text);
+  const about=document.createElement('span');
+  about.textContent=text;
+  line.replaceChildren(b,inside&&text?' ':'',about);
   line.classList.toggle('hide',!text&&!inside);
 }
 
@@ -326,7 +329,23 @@ function showMoveBar(item, where){
   bar.classList.toggle('hide',!show);
   if(!show) return;
   const remove=bar.querySelector('[data-move="remove"]');
-  if(remove) remove.classList.toggle('hide', !item.userData.own);
+  // In the wall view a bin is named and removed in the panel under it.
+  const elsewhere=!!item.userData.container;
+  if(remove) remove.classList.toggle('hide', elsewhere);
+  const rename=bar.querySelector('[data-move="rename"]');
+  if(rename) rename.classList.toggle('hide', elsewhere);
+  closeRename();
+  undoTo=null; showUndo();
+  const at=detach&&detach.depthOf?detach.depthOf():null, deep=bar.querySelector('[data-move="depth"]');
+  if(deep){
+    deep.classList.toggle('hide', !at);
+    if(at){
+      deep.textContent=at.back?'To front':'To back';
+      deep.setAttribute('aria-label', at.back?'Bring to the front of the shelf':'Move to the back of the shelf');
+      deep.classList.toggle('is-full', !at.back&&!at.can);
+    }
+    if(at&&at.back&&where) where+=', back';
+  }
   showOrganizerDetail(item);
   const look=bar.querySelector('[data-move="look"]');
   if(look) look.classList.toggle('hide', !(mode==='3d'&&canLookInside(item)));
@@ -374,6 +393,90 @@ function keepBins(){
   if(view.containers) wallBins=view.containers();
   if(view.extras) wallOwn=view.extras();
 }
+let wallEdits=null;         // new names, box lists and what was taken off (js/arrangeEdits.js), kept the same way
+function editsCarried(){
+  return wallEdits||cleanEdits(state.arrangement&&state.arrangement.contents);
+}
+
+/* ---------- changing the things themselves ----------
+
+   Every add, remove and rename is made on the arrangement as data and the
+   drawing is built again from it, so the wall view, the 3D view, a save and a
+   reopening all show the same thing. The last removal can be taken back. */
+let redrawing=false;        // the lists below are already right: a rebuild must not read them off the old drawing
+let undoTo=null;            // { work, text }
+function work(){
+  const placements=placementsWithSpots();
+  return { placements, extras:ownCarried(), containers:binsCarried(), edits:editsCarried() };
+}
+function redrawFrom(w){
+  wallOwn=w.extras; wallBins=w.containers; wallEdits=w.edits;
+  wallSpots=new Map(w.placements.filter(p=>p.spot||p.lane).map(p=>[p.itemId,p]));
+  wallUnits=unitsOf(w.placements, w.containers);
+  placementsCarried=w.placements;
+  redrawing=true;
+  try{ rebuildScene(); } finally{ redrawing=false; placementsCarried=null; }
+  markDirty();
+}
+/* `undo` is what to say beside the Undo button; `select` the thing to choose
+   after. Taken apart, the same box is in front again. */
+function change(next,{ select=null, undo='' }={}){
+  if(!next||!view||state.shareView) return false;
+  const was=undo?work():null;
+  const at=apartAt(), y=window.scrollY;
+  redrawFrom(next);
+  undoTo=was?{ work:was, text:undo }:null;
+  if(at){
+    takeApart(at.id&&view.items.some(m=>m.userData.itemId===at.id)?at.id:null,{ now:true });
+    window.scrollTo(0,y);
+  }else{
+    const item=select&&view.items.find(m=>m.userData.itemId===select);
+    if(item&&detach&&detach.choose) detach.choose(item);
+    showUndo();
+  }
+  if(undo) announce3d(undo);
+  return true;
+}
+function undoChange(){
+  if(!undoTo) return;
+  const back=undoTo.work;
+  undoTo=null;
+  change(back);
+  announce3d('Put back.');
+}
+function showUndo(){
+  const bar=document.getElementById('v3d-undo');
+  if(!bar) return;
+  const show=!!undoTo&&!isApart();
+  bar.classList.toggle('hide',!show);
+  if(show) document.getElementById('v3d-undo-text').textContent=undoTo.text;
+}
+const FULL_LIST='That is as many as one box can list.';
+/* What the look-inside card may do (viewer3dApart.js); nothing for a visitor. */
+function boxEdits(){
+  if(state.shareView) return null;
+  const of=item=>[item.userData.itemId, item.userData.things];
+  const done=(next,opts)=>{ if(!next) toast(FULL_LIST); return change(next,opts); };
+  return {
+    rename:(item,text)=>change(renameThing(work(),item.userData.itemId,item.userData.planName,text)),
+    add:(item,text)=>done(addInside(work(),...of(item),text)),
+    renameInside:(item,at,text)=>change(renameInside(work(),...of(item),at,text)),
+    removeInside(item,at){
+      const next=removeInside(work(),...of(item),at), name=item.userData.things[at].name;
+      return change(next,{ undo:next&&next.stays?`“${name}” is out of the bin and on the shelf.`:`“${name}” removed.` });
+    },
+    clear:item=>change(clearInside(work(),item.userData.itemId),{ undo:'List cleared.' }),
+    remove:item=>removeItem(item),
+    undo:undoChange,
+    undoText:()=>undoTo?undoTo.text:'',
+  };
+}
+function removeItem(item){
+  const { itemId, name }=item.userData, id=itemId||item.id;
+  // The wall view stands each of "3 beers" on its own, and takes off that one.
+  const one=mode==='wall'&&view.items.some(m=>m!==item&&lineOf(m.itemId)===lineOf(id));
+  return change(removeThing(work(),id,{ one }),{ undo:`“${name}” removed.` });
+}
 function ownCarried(){
   return wallOwn||((state.arrangement&&state.arrangement.extras)||[]);
 }
@@ -398,7 +501,9 @@ function openOwn(){
   const list=document.getElementById('v3d-own-list');
   if(!modal||!list) return;
   ownReturnFocus=document.activeElement;
-  list.innerHTML=libraryFor(state.space).map(g=>`<h3 class="v3d-inv-h">${escapeHtml(g.label)}</h3><div class="v3d-own-chips">`
+  // The wall view has a button of its own for a bin.
+  list.innerHTML=(mode==='3d'?'<h3 class="v3d-inv-h">Something to put things in</h3><div class="v3d-own-chips"><button type="button" class="v3d-bin-chip" data-own-bin>An empty bin</button></div>':'')
+    +libraryFor(state.space).map(g=>`<h3 class="v3d-inv-h">${escapeHtml(g.label)}</h3><div class="v3d-own-chips">`
     +g.items.map(n=>`<button type="button" class="v3d-bin-chip" data-own-name="${escapeHtml(n)}">${escapeHtml(n)}</button>`).join('')+'</div>').join('');
   modal.classList.remove('hide');
   const input=document.getElementById('v3d-own-name');
@@ -406,21 +511,24 @@ function openOwn(){
 }
 function placeOwn(raw){
   const name=cleanItemName(raw);
-  if(!name||!view||!view.own||!detach||!detach.pickSurface) return;
+  if(!name||!view||!detach||!detach.pickSurface) return;
   closeOwn();
   if(detach.clearSelection) detach.clearSelection();
   showPlaceBar(`${noHover()?'Tap':'Click'} the shelf for “${name}”.`);
   announce3d(`Choose where ${name} goes: tap a shelf in the drawing.`);
+  const add3d=(to)=>setTimeout(()=>{ const next=addThing(work(),name,to.index); change(next,{ select:next.id }); });
   detach.pickSurface(surface=>{
     showPlaceBar('');
     /* Heavy things and glass go at eye level or lower: a tap above the eye
        puts them on the eye row of that wall instead, and says so. */
     const low=surface&&lowerRowFor({ name }, viewRows, surface.row, viewGeometry);
     const to=(low&&(view.surfaces||[]).find(s=>s.index===low.shelfIndex&&s.rack==null&&!s.off))||surface;
-    const item=view.own.add({ name }, to);
-    if(!item) return;
-    markDirty();
-    view._select(item);
+    if(view.own){
+      const item=view.own.add({ name }, to);
+      if(!item) return;
+      markDirty();
+      view._select(item);
+    }else add3d(to);
     if(to!==surface){
       const where=low.eye?'the eye-level shelf':'a lower shelf';
       toast(`${keepLowWord({ name })} are safer at eye level or lower, so “${name}” went on ${where}.`);
@@ -431,13 +539,14 @@ function placeOwn(raw){
 function initOwn(){
   const btn=document.getElementById('v3d-own-btn');
   if(!btn) return;
-  btn.classList.toggle('hide', mode!=='wall'||!!state.shareView||!view||!view.own);
+  btn.classList.toggle('hide', !!state.shareView||!view);
   const modal=document.getElementById('v3d-own');
   if(!modal||btn.dataset.wired) return;
   btn.dataset.wired='1';
   btn.addEventListener('click', openOwn);
   modal.addEventListener('click',e=>{
     if(e.target===modal||e.target.closest('.modal-x')){ closeOwn(); return; }
+    if(e.target.closest('[data-own-bin]')){ closeOwn(); placeBin(); return; }
     const chip=e.target.closest('[data-own-name]');
     if(chip) placeOwn(chip.dataset.ownName);
   });
@@ -467,51 +576,79 @@ function initBins(){
   const panel=document.getElementById('v3d-bin');
   if(!panel||btn.dataset.wired) return;
   btn.dataset.wired='1';
-  btn.addEventListener('click',()=>{
-    if(!view||!view.bin||!detach||!detach.pickSurface) return;
-    if(detach.clearSelection) detach.clearSelection();
-    const { word }=wallWord();
-    showPlaceBar(`${noHover()?'Tap':'Click'} the ${word} for the bin.`);
-    announce3d(`Choose where the bin goes: tap a ${word} in the drawing.`);
-    detach.pickSurface(surface=>{
-      /* A bin does not hang. From the front the choice stays open for a
-         tap on a shelf; with the rod open from above there is none here. */
-      if(surface&&surface.kind==='rod'){
-        toast('A bin stands on a shelf or the floor, not on the rod.');
-        if(view.top&&view.top.current()){ showPlaceBar(''); return; }
-        return false;
-      }
-      showPlaceBar('');
-      const bin=view.bin.add(surface);
-      if(!bin) return;
-      markDirty();
-      view._select(bin);
-      announce3d('Bin added. Drag things onto it, or use the list under the drawing.');
-    });
-  });
+  btn.addEventListener('click', placeBin);
   const again=()=>{ markDirty(); if(openBin) showBinPanel(openBin); };
-  panel.addEventListener('click',e=>{
-    if(!view||!view.bin||!openBin) return;
-    const t=e.target.closest('button');
-    if(!t) return;
-    if(t.dataset.binTake){ view.bin.take(t.dataset.binTake); again(); }
-    else if(t.dataset.binPut){ view.bin.put(t.dataset.binPut, openBin); again(); }
-    else if(t.dataset.binLabel){
-      view.bin.label(openBin, t.dataset.binLabel);
-      const input=document.getElementById('v3d-bin-name');
-      if(input) input.value=t.dataset.binLabel;
-      again();
-    }
-    else if(t.id==='v3d-bin-remove'){ const id=openBin; showBinPanel(null); view.bin.remove(id); markDirty(); announce3d('Bin removed. What was in it is on the shelf.'); }
-  });
+  panel.addEventListener('click',e=>{ binPanelPress(e, again); });
   const input=document.getElementById('v3d-bin-name');
   if(input) input.addEventListener('input',()=>{ if(view&&view.bin&&openBin){ view.bin.label(openBin, input.value); again(); } });
+}
+function placeBin(){
+  if(!view||!detach||!detach.pickSurface) return;
+  if(detach.clearSelection) detach.clearSelection();
+  const { word }=mode==='wall'?wallWord():{ word:'shelf' };
+  showPlaceBar(`${noHover()?'Tap':'Click'} the ${word} for the bin.`);
+  announce3d(`Choose where the bin goes: tap a ${word} in the drawing.`);
+  detach.pickSurface(surface=>{
+    /* A bin does not hang. From the front the choice stays open for a
+       tap on a shelf; with the rod open from above there is none here. */
+    if(surface&&surface.kind==='rod'){
+      toast('A bin stands on a shelf or the floor, not on the rod.');
+      if(view.top&&view.top.current()){ showPlaceBar(''); return; }
+      return false;
+    }
+    showPlaceBar('');
+    if(!view.bin){
+      // In 3D the new bin comes forward, ready for its first thing.
+      setTimeout(()=>{ const next=addBin(work(),surface.index); if(change(next)) takeApart(next.id); });
+      return;
+    }
+    const bin=view.bin.add(surface);
+    if(!bin) return;
+    markDirty();
+    view._select(bin);
+    announce3d('Bin added. Drag things onto it, or use the list under the drawing.');
+  });
+}
+function binPanelPress(e, again){
+  if(!view||!view.bin||!openBin) return;
+  const t=e.target.closest('button');
+  if(!t) return;
+  if(t.dataset.binTake){ view.bin.take(t.dataset.binTake); again(); }
+  else if(t.dataset.binPut){ view.bin.put(t.dataset.binPut, openBin); again(); }
+  else if(t.dataset.binLabel){
+    view.bin.label(openBin, t.dataset.binLabel);
+    const input=document.getElementById('v3d-bin-name');
+    if(input) input.value=t.dataset.binLabel;
+    again();
+  }
+  else if(t.id==='v3d-bin-remove'){ const id=openBin; showBinPanel(null); view.bin.remove(id); markDirty(); announce3d('Bin removed. What was in it is on the shelf.'); }
+}
+
+/* A new name for the chosen thing, typed where its name is. */
+function closeRename(){ document.getElementById('v3d-rename')?.classList.add('hide'); }
+function openRename(){
+  const item=detach&&detach.selected&&detach.selected(), form=document.getElementById('v3d-rename'), input=document.getElementById('v3d-rename-name');
+  if(!item||!form||!input) return;
+  if(!form.classList.contains('hide')){ closeRename(); return; }
+  form.classList.remove('hide');
+  input.value=item.userData.name;
+  input.focus(); input.select();
+}
+function renameChosen(){
+  const item=detach&&detach.selected&&detach.selected(), text=document.getElementById('v3d-rename-name').value;
+  closeRename();
+  if(!item||!cleanItemName(text)||cleanItemName(text)===item.userData.name) return;
+  const { itemId, planName }=item.userData;
+  if(change(renameThing(work(),itemId,planName,text),{ select:itemId })) announce3d(`Now called ${cleanItemName(text)}.`);
 }
 
 function initMoveBar(){
   const bar=document.getElementById('v3d-move');
   if(!bar||bar.dataset.wired) return;
   bar.dataset.wired='1';
+  document.getElementById('v3d-rename').addEventListener('submit',e=>{ e.preventDefault(); renameChosen(); });
+  bar.addEventListener('keydown',e=>{ if(e.key==='Escape'&&e.target.id==='v3d-rename-name'){ e.stopPropagation(); closeRename(); bar.querySelector('[data-move="rename"]').focus(); } });
+  document.getElementById('v3d-undo-btn').addEventListener('click',undoChange);
   /* A tap on the drawing chooses a thing as the finger lifts, and the bar
      comes up under that finger. The browser then sends the tap's own click to
      whatever is there now: "Look inside" was pressed by a tap that only meant
@@ -524,7 +661,12 @@ function initMoveBar(){
      double-click on a low box then landed on whichever button was there. So
      a press on the bar, at once and on the spot of the first, is that one. */
   let last=null;
-  if(canvas) canvas.addEventListener('pointerdown',e=>{ last={ x:e.clientX, y:e.clientY, at:e.timeStamp }; });
+  const mark=e=>{ last={ x:e.clientX, y:e.clientY, at:e.timeStamp }; };
+  if(canvas) canvas.addEventListener('pointerdown',mark);
+  /* The wall view has buttons of its own, so its clicks are sent; one that
+     lands on the bar as the finger lifts pressed Rename. */
+  const wall=document.getElementById('v3d-wall');
+  if(wall) wall.addEventListener('pointerup',mark,{ capture:true });
   bar.addEventListener('click',e=>{
     if(!last||e.detail<1||e.timeStamp-last.at>400||Math.hypot(e.clientX-last.x,e.clientY-last.y)>10) return;
     e.stopImmediatePropagation();
@@ -555,7 +697,16 @@ function initMoveBar(){
     }
     if(move==='remove'){
       const item=detach.selected&&detach.selected();
-      if(item&&item.userData.own&&view&&view.own&&view.own.remove(item.userData.id)){ markDirty(); announce3d(`${item.userData.name} removed.`); }
+      if(item) removeItem(item);
+      return;
+    }
+    if(move==='rename'){ openRename(); return; }
+    if(move==='depth'){
+      const at=detach.depthOf&&detach.depthOf();
+      if(!at) return;
+      if(detach.toDepth(!at.back)) return;
+      const word=mode==='wall'?wallWord().word:'shelf';
+      toast(`No room behind the others: this ${word} is ${fmtIn(at.inches,isMetric())} deep.`);
       return;
     }
     if(steps[move]&&detach.moveSelected) detach.moveSelected(...steps[move]);
@@ -794,7 +945,7 @@ function buildView({ geometry, map, resolved, placements }){
   viewGeometry=geometry||null;
   if(wall){
     if(canvas) delete canvas.dataset.layout;
-    view=buildWallView({ geometry, map, placements, containers:binsCarried(), extras:ownCarried(), host:wallHost, layout:resolved, organizerPlan:organizerPlan(), readOnly:!!state.shareView, flashNeedKey, wall:wallFace });
+    view=buildWallView({ geometry, map, placements, containers:binsCarried(), extras:ownCarried(), edits:editsCarried(), host:wallHost, layout:resolved, organizerPlan:organizerPlan(), readOnly:!!state.shareView, flashNeedKey, wall:wallFace });
     flashNeedKey='';
     wallFace=view.wall||'';
     wallHost.dataset.layout=resolved.type;
@@ -805,7 +956,7 @@ function buildView({ geometry, map, resolved, placements }){
   }else{
     wallTop=null; moveBarWords(false);
     if(wallHost) delete wallHost.dataset.layout;
-    view=_buildScene({ geometry, map, placements, containers:binsCarried(), extras:ownCarried(), canvas, layout:resolved, organizerPlan:organizerPlan() });
+    view=_buildScene({ geometry, map, placements, containers:binsCarried(), extras:ownCarried(), edits:editsCarried(), canvas, layout:resolved, organizerPlan:organizerPlan() });
     canvas.dataset.layout=resolved.type;
     detach=_attachDrag(view, dragOptions(kids));
   }
@@ -818,20 +969,21 @@ function buildView({ geometry, map, resolved, placements }){
 /* Take the 3D drawing apart (viewer3dApart.js), or go straight to one box of
    it. Nothing can be dragged meanwhile, so the drag rules come off and go
    back on after. */
-function takeApart(id){
+function takeApart(id,{ now=false }={}){
   if(mode!=='3d'||!view||!view.apart||isApart()) return;
   closeShelfBar();
   cancelPlacing();
   const drawn=view;
   openApart({
-    view:drawn, kindOf:organizerKind, announce:announce3d,
+    view:drawn, kindOf:organizerKind, announce:announce3d, edit:boxEdits(),
     release(){
       if(!detach) return;
       if(detach.clearSelection) detach.clearSelection();
       detach(); detach=null; showMoveBar(null);
     },
     attach(){ if(view===drawn&&!detach) detach=_attachDrag(view, dragOptions(state.household.kids.present==='yes')); },
-  }, typeof id==='string'?id:null);
+  }, typeof id==='string'?id:null, { now });
+  showUndo();
 }
 
 function updateModeButton(){
@@ -853,9 +1005,9 @@ async function loadScene(){
   _attachDrag=attachDrag;
 }
 
-/* Where the wall view put things that the 3D view does not draw: under a
-   shelf riser, in an added door rack, in a row behind the front one (`lane`). The 3D view keeps an item's shelf and
-   slot, so the spot rides along while the shelf is the same one. */
+/* Where the wall view put things that the 3D view does not draw: in an added
+   door rack. The 3D view keeps an item's shelf and slot, so the spot rides
+   along while the shelf is the same one. */
 let wallSpots=new Map();
 let wallUnits=[];
 const isUnitId=id=>/~\d+$/.test(String(id||''));
@@ -885,11 +1037,11 @@ function placementsWithSpots(){
   const seen=new Map(list.concat((wallBins||[]).map(b=>({ ...b, itemId:b.id }))).map(p=>[p.itemId,p]));
   return list.map(p=>{
     const w=wallSpots.get(p.itemId)||saved.get(p.itemId);
-    if(!w||w.shelfIndex!==p.shelfIndex) return p;
-    /* The 3D view draws a thing under a riser itself and says so (p.spot);
-       one it no longer reports there was moved out by hand. */
-    const spot=w.spot&&!(String(w.spot).startsWith('under:')&&!p.spot)?w.spot:null;
-    return { ...p, ...(spot?{ spot }:{}), ...(w.lane?{ lane:w.lane }:{}) };
+    /* The 3D view draws what is under a riser, in a bin or at the back of a
+       shelf itself and says so; one it no longer reports there was moved out
+       by hand. An added door rack is the one place it does not draw. */
+    if(!w||p.spot||w.shelfIndex!==p.shelfIndex||!String(w.spot||'').startsWith('rack:')) return p;
+    return { ...p, spot:w.spot };
   }).concat(units.filter(u=>!seen.has(u.p.itemId)).map((u,k)=>{
     const by=u.before.map(id=>seen.get(id)).find(q=>q&&q.shelfIndex===u.p.shelfIndex);
     return { ...u.p, slot:(by?by.slot:-1)+0.5+k*0.001 };
@@ -944,13 +1096,14 @@ function rebuildScene(){
   closeApart({ now:true });
   const placements=placementsCarried||(view?view.placements():
     (state.arrangement&&state.arrangement.placements)||[]);
-  keepBins();
+  if(!redrawing){ keepBins(); undoTo=null; showUndo(); }
   if(detach){ detach(); detach=null; showMoveBar(null); showPlaceBar(''); showBinPanel(null); }
   // The new drawing is seen from where the reader had turned the old one to.
   const pose=view&&view.cameraPose?view.cameraPose():null;
   if(view){ view.dispose(); view=null; }
 
   const {geometry,map,resolved,sourceGeometry}=currentSceneInput();
+  if(!redrawing) wallEdits=moveEdits(editsCarried(), viewRows, map, itemIdFor);
   buildView({ geometry, map, resolved, placements });
   view.setSize();
   if(pose&&view.setCameraPose) view.setCameraPose(pose);
@@ -981,7 +1134,7 @@ function rebuildScene(){
 let openTicket=0;
 export async function openViewer3d(opts={}){
   const asked=opts&&typeof opts==='object'?opts:{};
-  if(!asked.resume){ wallSpots=new Map(); wallUnits=[]; wallBins=null; wallOwn=null; wallTop=null; wallFace=''; }
+  if(!asked.resume){ wallSpots=new Map(); wallUnits=[]; wallBins=null; wallOwn=null; wallEdits=null; undoTo=null; wallTop=null; wallFace=''; }
   go('viewer3d');
   /* A share-link visitor can look but not write. The report already hides its
      owner-only controls this way; the viewer had no equivalent, so Save
@@ -1187,6 +1340,8 @@ export function saveArrangement(){
   const {geometry}=currentSceneInput();
   state.arrangement={
     version:ARRANGEMENT_VERSION,geometry,placements:placementsWithSpots(),containers:binsCarried(),extras:ownCarried(),
+    // Names, box lists and removals made here, when there are any.
+    ...(Object.keys(editsCarried()).length?{ contents:editsCarried() }:{}),
     layoutOverride,lSide:lSideChoice,shelfPlacement,
     // The wall of a walk-in or an L last faced in the wall view, to open on next time.
     ...(wallFace?{ faceWall:wallFace }:{}),
@@ -1201,7 +1356,7 @@ export function saveArrangement(){
 
 export function resetArrangement(){
   state.arrangement=null;
-  wallBins=null; wallOwn=null;
+  wallBins=null; wallOwn=null; wallEdits=null; undoTo=null;
   layoutOverride=null;
   setLiveLayoutOverride(null);
   dimsPreview=null;
@@ -1428,7 +1583,7 @@ function showPlaceBar(text){
   const label=document.getElementById('v3d-place-text');
   if(!bar||!label) return;
   bar.classList.toggle('hide',!text);
-  if(text) label.textContent=text;
+  if(text){ label.textContent=text; undoTo=null; showUndo(); }
 }
 function cancelPlacing(){
   showPlaceBar('');

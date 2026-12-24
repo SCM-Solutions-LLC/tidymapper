@@ -79,11 +79,21 @@ test('a typed name is added, goes into a bin, survives the 3D view and a save, a
   expect(await page.evaluate(() => window.__v3dView.extras())).toEqual([]);
 });
 
-test('a thing from the plan has no Remove on its move bar', async ({ page }) => {
+/* Until 12-24 only an added thing could be taken off; then Saawan asked to
+   "add or remove something from the list or rename something". */
+test('a thing from the plan is renamed, and removed alone, with a way back', async ({ page }) => {
   await openFridge(page);
-  await page.evaluate(() => { const v = window.__v3dView; v._select(v.items.find((i) => !i.own && !i.container)); });
-  await expect(page.locator('#v3d-move')).toBeVisible();
-  await expect(page.locator('#v3d-move [data-move="remove"]')).toBeHidden();
+  const ids = () => page.evaluate(() => window.__v3dView.items.map((i) => i.itemId || i.id).sort());
+  const before = await ids();
+  const id = await page.evaluate(() => { const v = window.__v3dView, i = v.items.find((q) => !q.own && !q.container); v._select(i); return i.itemId || i.id; });
+  await page.locator('#v3d-move [data-move="rename"]').click();
+  await page.locator('#v3d-rename-name').fill('Oat drink');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#v3d-move-name')).toContainText('Oat drink');
+  await page.locator('#v3d-move [data-move="remove"]').click();
+  expect(await ids()).toEqual(before.filter((q) => q !== id));
+  await page.locator('#v3d-undo-btn').click();
+  expect(await ids()).toEqual(before);
 });
 
 /* Saawan, 12-18: rough sizes by type. Every added thing was drawn as the same

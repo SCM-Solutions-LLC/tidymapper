@@ -30,6 +30,7 @@ const labelWidth=t=>(16+5.4*t.length)*1.17;
 const inch=v=>`${Math.round(v*10)/10} in`;
 
 export function createTeardown({ scene, camera, controls, canvas, items, surfaces, background, glide, visualsOf, organizersOf, thingVisual, requestRender }){
+  let atOnce=false;       // drawn again after a change: in place, with no flight
   let on=false, focus=null, parts=[], poses=new Map(), moved=[], away=[], home=null, flight=null;
   let inset={ left:0, right:0, top:0, bottom:0 };
   const group=new THREE.Group();
@@ -137,7 +138,7 @@ export function createTeardown({ scene, camera, controls, canvas, items, surface
     stage=stageFor(box?{ w:bw, h:bh }:null,shown.map(e=>({ w:e.o.scale.x, h:e.o.scale.y })),frame(),{ labelW, labelH:LABEL_PX+6 });
     /* What stands out toward the camera is drawn bigger than the plane it was
        measured on, so the camera keeps that much further off. */
-    const deep=Math.max(...shown.map(e=>e.o.scale.z))/2;
+    const deep=Math.max(0,...shown.map(e=>e.o.scale.z))/2;
     const far=standOff(), near=Math.min(distanceFor(stage.perPx)*1.1+deep,far*0.72);
     // On the camera's own line of sight, so it comes straight at the reader.
     const c=v.copy(LOOK).multiplyScalar(far-near).clone();
@@ -152,7 +153,7 @@ export function createTeardown({ scene, camera, controls, canvas, items, surface
       const at=stage.places[k];
       // Out of the box the first time; a resize finds it already out.
       if(!o.visible&&!before.includes(o)){
-        glide.seed(o,(box||part.item).position,0.4);
+        if(!atOnce) glide.seed(o,(box||part.item).position,0.4);
         o.rotation.y=0;
       }
       pose(o,c.x+at.x,c.y+at.y+o.scale.y/2,c.z,0);
@@ -193,7 +194,7 @@ export function createTeardown({ scene, camera, controls, canvas, items, surface
     camera.updateProjectionMatrix();
   }
   function flyTo(position,target,after){
-    const still=reduced();
+    const still=reduced()||atOnce;
     flight={ p0:camera.position.clone(), t0:controls.target.clone(), p1:position.clone(), t1:target.clone(), at:null, after };
     if(still) flight.at=-Infinity;
     requestRender();
@@ -201,8 +202,9 @@ export function createTeardown({ scene, camera, controls, canvas, items, surface
   const standOff=()=>distanceFor(grid.perPx)*1.03+Math.max(...parts.map(p=>p.front));
   const facing=()=>LOOK.clone().multiplyScalar(standOff());
 
-  function enter(insets){
+  function enter(insets,{ now=false }={}){
     if(on) return;
+    atOnce=now;
     inset={ ...inset, ...insets };
     parts=items.slice()
       .sort((a,b)=>(a.userData.shelfIndex-b.userData.shelfIndex)||(a.userData.slot-b.userData.slot))
@@ -220,8 +222,9 @@ export function createTeardown({ scene, camera, controls, canvas, items, surface
     arrange();
     flyTo(facing(),new THREE.Vector3());
   }
-  function bring(id,insets){
+  function bring(id,insets,{ now=false }={}){
     if(!on) return;
+    atOnce=now;
     if(insets) inset={ ...inset, ...insets };
     shiftView();
     const next=id&&parts.some(p=>p.id===id)?id:null;
@@ -286,7 +289,7 @@ export function createTeardown({ scene, camera, controls, canvas, items, surface
       o.position.copy(to.p); o.scale.copy(to.s); o.rotation.y=to.y;
     });
     const aim=focus?0.86:0, m=veil.material, was=m.opacity;
-    m.opacity=reduced()||Math.abs(aim-was)<0.02?aim:was+(aim-was)*0.22;
+    m.opacity=reduced()||atOnce||Math.abs(aim-was)<0.02?aim:was+(aim-was)*0.22;
     veil.visible=m.opacity>0.01;
     const { w, h }=size(), half=Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
     camera.updateMatrixWorld();

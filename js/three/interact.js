@@ -128,14 +128,16 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
   let before=null, grab=null;
 
   function remember(){
-    before=items.map(m=>({ m, shelfIndex:m.userData.shelfIndex, slot:m.userData.slot, underHost:m.userData.underHost||null }));
+    before=items.map(m=>({ m, shelfIndex:m.userData.shelfIndex, slot:m.userData.slot, lane:m.userData.lane, underHost:m.userData.underHost||null }));
   }
   function putAllBack(){
-    (before||[]).forEach(b=>Object.assign(b.m.userData,{ shelfIndex:b.shelfIndex, slot:b.slot, underHost:b.underHost }));
+    (before||[]).forEach(b=>Object.assign(b.m.userData,{ shelfIndex:b.shelfIndex, slot:b.slot, lane:b.lane, underHost:b.underHost }));
   }
   function sit(item, shelfIndex, slot){
     items.filter(m=>m!==item&&m.userData.shelfIndex===shelfIndex).sort(bySlot)
       .forEach((m,i)=>{ m.userData.slot=i>=slot?i+1:i; });
+    // The back of one shelf is not the back of the next.
+    if(item.userData.shelfIndex!==shelfIndex) item.userData.lane=0;
     item.userData.shelfIndex=shelfIndex;
     item.userData.slot=slot;
     // Moved by hand: it no longer stands under a riser (scene.js reflow).
@@ -365,13 +367,39 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
     controls.enabled=true;
     glow(item, 0x000000);
   }
-  function placeAt(item, shelfIndex, slot, underHost=null){
+  function placeAt(item, shelfIndex, slot, underHost=null, lane=item.userData.shelfIndex===shelfIndex?item.userData.lane:0){
     const others=items.filter(m=>m!==item&&m.userData.shelfIndex===shelfIndex).sort(bySlot);
     item.userData.shelfIndex=shelfIndex;
     item.userData.underHost=underHost;
+    item.userData.lane=lane;
     others.forEach((m,i)=>{ m.userData.slot=i>=slot?i+1:i; });
     item.userData.slot=slot;
     reflow();
+  }
+
+  /* One step along the shelf for a thing: past the next one of its own row,
+     so a press is always a step that shows. One at the back passes whatever
+     comes next, since the front row is what it stands behind. */
+  function slotAlong(item, d){
+    const row=items.filter(m=>m!==item&&m.userData.shelfIndex===item.userData.shelfIndex).sort(bySlot);
+    const at=row.filter(m=>m.userData.slot<item.userData.slot).length;
+    const counts=m=>item.userData.atBack||!m.userData.atBack;
+    if(d>0){ for(let i=at;i<row.length;i++) if(counts(row[i])) return i+1; }
+    else for(let i=at-1;i>=0;i--) if(counts(row[i])) return i;
+    return item.userData.slot;
+  }
+  const whereDeep=item=>item.userData.atBack?', at the back':'';
+
+  /* To the back of its shelf, or to the front again. */
+  function toDepth(item, back){
+    if(!item||!view.setDepth) return false;
+    const at=view.depthOf(item);
+    if(!at||!view.setDepth(item, back)) return false;
+    if(onDrop) onDrop(item, surfaceOf(item));
+    say(`${item.userData.name} is at the ${back?'back':'front'} of ${surfaceName(surfaceOf(item))}.`);
+    if(onSelect&&item===selected) onSelect(item, surfaceName(surfaceOf(item)));
+    requestRender();
+    return true;
   }
 
   function choose(delta){
@@ -383,12 +411,12 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
     chosen=next;
     hovered=next;
     if(chosen.userData.label) chosen.userData.label.visible=true;
-    say(`${chosen.userData.name}, on ${surfaceName(surfaceOf(chosen))}, ${list.indexOf(chosen)+1} of ${list.length}. Space picks it up.`);
+    say(`${chosen.userData.name}, on ${surfaceName(surfaceOf(chosen))}${whereDeep(chosen)}, ${list.indexOf(chosen)+1} of ${list.length}. Space picks it up.`);
   }
   function pickUp(){
     if(!chosen){ choose(1); return; }
     held=chosen;
-    origin={ shelfIndex:held.userData.shelfIndex, slot:held.userData.slot, underHost:held.userData.underHost||null };
+    origin={ shelfIndex:held.userData.shelfIndex, slot:held.userData.slot, lane:held.userData.lane, underHost:held.userData.underHost||null };
     lift(held);
     say(`Picked up ${held.userData.name}. Up and Down carry it to another shelf, Left and Right move it along, Space puts it down, Escape puts it back.`);
   }
@@ -400,7 +428,7 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
       if(!target){ say(`Nothing ${dShelf<0?'above':'below'} ${surfaceName(here)}.`); return; }
     }
     const others=items.filter(m=>m!==held&&m.userData.shelfIndex===target.index);
-    const slot=dShelf?others.length:Math.max(0, Math.min(others.length, held.userData.slot+dSlot));
+    const slot=dShelf?others.length:Math.max(0, Math.min(others.length, slotAlong(held,dSlot)));
     if(!dShelf&&slot===held.userData.slot){
       say(`${held.userData.name} is already at the ${dSlot<0?'start':'end'} of ${surfaceName(target)}.`);
       return;
@@ -411,7 +439,7 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
     say(`${held.userData.name} on ${surfaceName(target)}, position ${slot+1} of ${others.length+1}.`);
   }
   function putBack(item, why){
-    placeAt(item, origin.shelfIndex, origin.slot, origin.underHost);
+    placeAt(item, origin.shelfIndex, origin.slot, origin.underHost, origin.lane);
     say(`${why} ${item.userData.name} is back on ${surfaceName(surfaceOf(item))}.`);
   }
   function putDown(){
@@ -483,7 +511,7 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
       }
     }
     const others=items.filter(m=>m!==item&&m.userData.shelfIndex===target.index);
-    const slot=dShelf?others.length:Math.max(0, Math.min(others.length, item.userData.slot+dSlot));
+    const slot=dShelf?others.length:Math.max(0, Math.min(others.length, slotAlong(item,dSlot)));
     if(!dShelf&&slot===item.userData.slot){
       say(`${item.userData.name} is already at the ${dSlot<0?'start':'end'} of ${surfaceName(target)}.`);
       return false;
@@ -531,5 +559,6 @@ export function attachDrag(view, { onDrop, canDrop, onRejectDrop, announce, onSe
   };
   /* Still a plain function to the callers that only ever detach, with the
      move buttons' two entry points on it. */
-  return Object.assign(detach, { moveSelected, clearSelection, pickSurface, selected:()=>selected });
+  return Object.assign(detach, { moveSelected, clearSelection, pickSurface, selected:()=>selected, choose:select,
+    depthOf:()=>selected&&!dragging&&view.depthOf?view.depthOf(selected):null, toDepth:back=>toDepth(selected, back) });
 }

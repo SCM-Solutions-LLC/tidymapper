@@ -20,15 +20,15 @@ const STEPS={
     ['Turn it','Drag with one finger.'],
     ['Zoom','Pinch, or use + and −.'],
     ['See other shelves','Zoomed in, drag to slide. The up and down buttons go shelf by shelf. Two fingers turn it.'],
-    ['See what is inside','Tap a box, then Look inside. Two quick taps do the same.'],
-    ['Move a thing','Tap it, then drag it.'],
+    ['Look in a box','Tap it, then Look inside. You can add, remove and rename what is in it.'],
+    ['Move a thing','Tap it, then drag it. The buttons that appear send it to the back of the shelf, rename it or remove it.'],
   ],
   mouse:[
     ['Turn it','Drag the drawing.'],
     ['Zoom','Scroll over the spot you want, or use + and −.'],
     ['See other shelves','Zoomed in, drag to slide. The up and down buttons go shelf by shelf. Drag with the right button to turn it.'],
-    ['See what is inside','Click a box, then Look inside. A double-click does the same.'],
-    ['Move a thing','Drag it. Zoomed in, click it first.'],
+    ['Look in a box','Double-click it, or click it and press Look inside. You can add, remove and rename what is in it.'],
+    ['Move a thing','Drag it. Zoomed in, click it first. The buttons that appear send it to the back of the shelf, rename it or remove it.'],
   ],
 };
 

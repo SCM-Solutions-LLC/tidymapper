@@ -16,7 +16,7 @@ import { packShelf, slotForOffset, contentsOf, MIN_ORGANIZER_W } from './shelfPa
 import { createGlide } from './glide.js';
 import { createTeardown } from './teardown.js';
 import { toolShape, toolParts, TOOL_ASPECT, trueColor, isBag } from './pieces.js';
-import { contentsFor } from '../contentsExamples.js';
+import { contentsWith, isGone, lineOf, shownName } from '../arrangeEdits.js';
 import { roughSize } from '../itemLibrary.js';
 import { ITEM_NORMAL_OFFSET, depthRankStep, displayJitter, hashString, itemYForSurface, pointOnSurface, surfaceOffsetForPoint, surfaceRotationY } from './surfaceMath.js';
 
@@ -456,7 +456,7 @@ export function createRenderer(canvas){
    build many throwaway scenes to read geometry out of them — one canvas each,
    so the per-canvas cache above never hits — where paying for a cubemap
    nothing will look at is the whole cost. The viewer itself never sets it. */
-export function buildScene({ geometry, map, placements, canvas, layout, organizerPlan={}, containers=[], extras=[], representativeItems=true, environment=true }){
+export function buildScene({ geometry, map, placements, canvas, layout, organizerPlan={}, containers=[], extras=[], edits={}, representativeItems=true, environment=true }){
   /* A cabinet's door rows hang on its door, and so do a reach-in's
      (roomBoards.hangsDoorRows), so its boards are its other rows
      (roomBoards.cabinetShelfGeometry). The viewer converts before it builds;
@@ -677,18 +677,26 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     const bin=binOf(p);
     const id=String(p.itemId);
     const thing=bin&&(ownById.get(id)||planNames.get(id)||planNames.get(id.replace(/~\d+$/,'')));
-    if(thing) bin.holds.push({ p, name:thing.name });
+    if(thing&&!isGone(edits,id)) bin.holds.push({ p, name:shownName(edits,id,thing.name) });
   });
   const binned=new Set([...bins.values()].flatMap(b=>b.holds.map(h=>String(h.p.itemId))));
   /* What a line of the plan is drawn as once its own entry is in a bin: one
      of the rest of it still on a shelf, when there is one. */
-  const looseUnit=id=>placements.find(p=>String(p.itemId).replace(/~\d+$/,'')===id&&String(p.itemId)!==id&&!binned.has(String(p.itemId)));
+  const looseUnit=id=>placements.find(p=>String(p.itemId).replace(/~\d+$/,'')===id&&String(p.itemId)!==id&&!binned.has(String(p.itemId))&&!isGone(edits,p.itemId));
 
   /* Everything a drawn thing knows about itself. `things` is what it is made
      of (js/contentsExamples.js): itself, or a few typical ones for a line
-     that only names a kind, which is what `example` says. */
-  function addItem({ id, name, kind, size, flags, shelfIndex, slot, underHost=null, things=null, color, h, depth }){
-    const made=things?{ example:false, things }:contentsFor(name);
+     that only names a kind, which is what `example` says. What its owner
+     changed (js/arrangeEdits.js) goes over the plan's own words. */
+  function addItem({ id, name:planName, kind, size, flags, shelfIndex, slot, lane=0, underHost=null, things=null, color, h, depth }){
+    const edit=edits[lineOf(id)]||null;
+    const name=edit&&edit.name||planName;
+    const made=things?{ example:false, things }:contentsWith(edit,planName);
+    if(edit&&!made.example&&made.things.length&&kind!=='garment'){
+      // Drawn as what it now is: olive oil renamed to rice is not a bottle.
+      const now=made.things[0].kind||semanticItemKind(made.things[0].name,kind==='small-item'?'drawer':'shelf');
+      if(now!==kind){ kind=now; h=semanticItemHeight(kind,size); depth=Math.min(KIND_DEPTH[kind]||5,D*0.55); }
+    }
     const list=made.things.map(t=>({ name:t.name, kind:kind==='garment'?kind:t.kind||semanticItemKind(t.name,kind==='small-item'?'drawer':'shelf') }));
     /* The one in hand keeps the kind the plan's own name gives it; the typical
        thing drawn most like that comes first, to be the one it is called. */
@@ -698,8 +706,8 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     const mesh=createSemanticItem(first&&first.kind===kind?first.name:name,kind,color,!made.example);
     const { aspect }=mesh.userData;
     mesh.scale.set(1,h,depth);
-    mesh.userData={ itemId:id, name, flags, size, kind, aspect, shelfIndex, slot, underHost,
-      things:list, example:made.example,
+    mesh.userData={ itemId:id, name, planName, flags, size, kind, aspect, shelfIndex, slot, lane, underHost,
+      things:list, example:made.example, listed:!!(things||(edit&&edit.things)),
       baseColor:color, baseH:h, displayCopies:[], visualUnitCount:1 };
     scene.add(mesh);
     const shortName=name.length>18?name.slice(0,17)+'…':name;
@@ -712,12 +720,17 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     return mesh;
   }
 
+  const laneIn=at=>Number.isInteger(at.lane)&&at.lane>0?at.lane:0;
   let colorI=0;
   map.forEach(row=>{
     (row.items||[]).forEach((it,idx)=>{
       const planId=itemIdFor(row.shelfIndex, idx, it.name);
-      const rest=binned.has(planId)?looseUnit(planId):null;
-      if(binned.has(planId)&&!rest) return;   // all of it is in a bin
+      const elsewhere=binned.has(planId)||!!(edits[planId]&&edits[planId].gone==='one');
+      const rest=elsewhere?looseUnit(planId):null;
+      if(elsewhere&&!rest) return;   // all of it is in a bin
+      /* Taken off the drawing by its owner. The box the plan bought for it
+         goes too: handed on, it would turn up round some other thing. */
+      const gone=isGone(edits,planId);
       const id=rest?String(rest.itemId):planId;
       const placed=placements.find(p=>p.itemId===id);
       const surfaceKind=(row&&row.surface)||(layout&&layout.surfaceFor&&layout.surfaceFor(row.shelfIndex))||'shelf';
@@ -725,10 +738,10 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
       const h=semanticItemHeight(kind,it.size);
       const dealt=ITEM_PALETTE[(colorI++)%ITEM_PALETTE.length];
       const color=isPotato(it.name)?POTATO_COLOR:dealt;
-      const mesh=addItem({ id, name:it.name, kind, size:it.size, flags:it.flags||[], color, h,
+      const mesh=gone?null:addItem({ id, name:it.name, kind, size:it.size, flags:it.flags||[], color, h,
         depth:Math.min(KIND_DEPTH[kind]||5,D*0.55),
         shelfIndex: placed?placed.shelfIndex:row.shelfIndex,
-        slot: placed?placed.slot:idx,
+        slot: placed?placed.slot:idx, lane:placed?laneIn(placed):0,
         /* Put under a shelf riser in the wall view (spot 'under:<host id>').
            Honoured by reflow while the host is on the same shelf with a
            shelf riser; dragging the item clears it (interact.js). */
@@ -769,7 +782,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
         if(claimedRowOrganizers.has(row.shelfIndex)) organizerSpec=null;
         else claimedRowOrganizers.add(row.shelfIndex);
       }
-      if(organizerSpec){
+      if(organizerSpec&&mesh){
         const organizer=createOrganizer(organizerSpec.type);
         organizer.userData.spec=organizerSpec;
         organizer.userData.displayCopies=[];
@@ -796,14 +809,16 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     const rough=kind==='garment'?null:roughSize(d.name,d.size);
     addItem({ id, name:String(d.name), kind, size:d.size||'m', flags:[], color:ITEM_PALETTE[(colorI++)%ITEM_PALETTE.length],
       h:rough?rough.h:semanticItemHeight(kind,d.size), depth:Math.min(KIND_DEPTH[kind]||5,D*0.55),
-      shelfIndex:sh.index, slot:Number(placed.slot)||0 });
+      shelfIndex:sh.index, slot:Number(placed.slot)||0, lane:laneIn(placed) });
   });
   bins.forEach(bin=>{
     const sh=surfaceAt(bin.shelfIndex);
     if(!sh) return;
     const label=String(bin.label||'').trim();
-    const mesh=addItem({ id:bin.id, name:label||'Bin', kind:'container', size:'m', flags:[], color:ITEM_PALETTE[(colorI++)%ITEM_PALETTE.length],
-      h:6, depth:4, shelfIndex:sh.index, slot:Number(bin.slot)||0,
+    // Drawn as the first thing in it, not as a box called "Bin".
+    const kind=bin.holds.length?semanticItemKind(bin.holds[0].name,'shelf'):'container';
+    const mesh=addItem({ id:bin.id, name:label||'Bin', kind, size:'m', flags:[], color:ITEM_PALETTE[(colorI++)%ITEM_PALETTE.length],
+      h:bin.holds.length?semanticItemHeight(kind,'m'):6, depth:4, shelfIndex:sh.index, slot:Number(bin.slot)||0, lane:laneIn(bin),
       things:bin.holds.length?bin.holds.map(h=>({ name:h.name, kind:null })):[{ name:label||'Bin', kind:null }] });
     mesh.userData.bin=bin;
     mesh.userData.things=bin.holds.length?mesh.userData.things:[];
@@ -990,20 +1005,20 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
 
   /* An item under a riser: as wide and deep as the gap lets it be, at the
      riser's place on the shelf, with its label just above the riser's top. */
-  function placeUnder(m,sh,{ offset, w, h, d }){
+  function placeUnder(m,sh,{ offset, out=0, w, h, d }){
     const kind=m.userData.kind||'container';
     const visuals=ensureDisplayCopies(m,1);
     if(m.userData.organizer) m.userData.organizer.visible=false;
     const iw=Math.max(1,Math.min(naturalItemWidth(kind,m.userData.size),w*0.8,KIND_MAX_W[kind]||10));
     const ih=Math.max(1,Math.min(m.userData.baseH||m.scale.y,h));
     const id=Math.max(1,Math.min(KIND_DEPTH[kind]||6,d*0.5));
-    const at=pointOnSurface(sh,offset,ITEM_NORMAL_OFFSET);
+    const at=pointOnSurface(sh,offset,ITEM_NORMAL_OFFSET+out);
     visuals[0].scale.set(iw,ih,id);
     visuals[0].position.set(at.x,itemYForSurface(sh,ih),at.z);
     visuals[0].rotation.y=surfaceRotationY(sh);
     visuals[0].userData.depthRank=0;
     m.userData.visualUnitCount=1;
-    const lp=pointOnSurface(sh,offset,ITEM_NORMAL_OFFSET+id/2+0.5);
+    const lp=pointOnSurface(sh,offset,ITEM_NORMAL_OFFSET+out+id/2+0.5);
     m.userData.label.position.set(lp.x,itemYForSurface(sh,ih)+ih/2+0.5,lp.z);
   }
 
@@ -1111,13 +1126,96 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     return { rows, columns, gap, maxH, usable, shelfD, drawD };
   }
 
+  /* ---------- the front of a shelf and the back ----------
+
+     Saawan, 12-24: "what if the shelf is deep enough and wanted to have
+     something in the front of the shelf and something in the back". A thing
+     can be sent behind (`lane`, as the wall view saves it), and then the rest
+     come to the front edge and it stands at the back. Only where there is
+     room: what is in front of it and it, front to back, are no deeper than
+     the shelf. One there is no room for stays in front and keeps its wish, so
+     it goes back once the way is clear. */
+  const EDGE=0.25;         // from a thing to the shelf's edge, and between the two rows
+  const looseDepth=(sh,kind,shelfD)=>Math.min(sh.itemDepth||shelfD*0.55,KIND_DEPTH[kind]||6);
+  const hasBack=sh=>!['door','rod','pegboard'].includes(sh.kind)&&!sh.lies&&(Number(sh.drawDepth)||surfaceDepth(sh))>=8;
+  function planShelf(sh, here, underOf){
+    let backs=hasBack(sh)?here.filter(m=>m.userData.lane>0):[];
+    for(;;){
+      const fronts=here.filter(m=>!backs.includes(m));
+      const plan=planRow(sh,fronts,underOf);
+      const { drawD, shelfD }=plan;
+      const deepOf=(row,col)=>!row.organizer?looseDepth(sh,row.kind,shelfD):row.type==='turntable'?col.unitW:row.d;
+      plan.behind=new Set(backs);
+      plan.columns.forEach((col,i)=>{ col.deep=deepOf(plan.rows[i],col); });
+      plan.columns.forEach(col=>{
+        const from=col.on==null?col:plan.columns[col.on];
+        col.out=backs.length?Math.max(0,(drawD-from.deep)/2-EDGE)-ITEM_NORMAL_OFFSET:0;
+      });
+      if(!backs.length) return plan;
+      // Along the shelf, how much of its depth the front row takes.
+      const front=plan.columns.filter(c=>c.on==null).map(c=>({ a:c.center-c.width/2, b:c.center+c.width/2, deep:c.deep })).sort((p,q)=>p.a-q.a);
+      const half=plan.usable/2, taken=[], late=[];
+      planRow(sh,backs,underOf).rows.forEach(row=>{
+        const deep=deepOf(row,row);
+        const shut=front.filter(f=>f.deep+deep+EDGE*3>drawD).concat(taken).sort((p,q)=>p.a-q.a);
+        const open=[];
+        let x=-half;
+        shut.forEach(s=>{ if(s.a-x>0.5) open.push([x,s.a]); x=Math.max(x,s.b); });
+        if(half-x>0.5) open.push([x,half]);
+        // Behind where it stood: between the two it stood between.
+        const k=fronts.filter(m=>m.userData.slot<row.m.userData.slot).length;
+        const near=!front.length?0:(k?(front[k-1]||front[front.length-1]).b:-half)/2+(front[k]?front[k].a:half)/2;
+        let best=null;
+        open.forEach(([a,b])=>{
+          const col=packShelf([{ unitW:row.unitW, units:row.units, gap:row.unitGap, organizer:row.pack }],b-a)[0];
+          if(col.squeezed) return;
+          const at=Math.max(a+col.width/2,Math.min(b-col.width/2,near));
+          if(!best||Math.abs(at-near)<Math.abs(best.center-near)) best=Object.assign(col,{ center:at });
+        });
+        if(!best){ late.push(row.m); return; }
+        best.out=-Math.max(0,(drawD-deep)/2-EDGE)-ITEM_NORMAL_OFFSET;
+        taken.push({ a:best.center-best.width/2-0.5, b:best.center+best.width/2+0.5 });
+        plan.rows.push(row); plan.columns.push(best);
+      });
+      if(!late.length) return plan;
+      backs=backs.filter(m=>!late.includes(m));
+    }
+  }
+
+  /* Whether a thing stands at the back, and whether it could; null on a shelf
+     with no back to speak of. */
+  function depthOf(item){
+    const sh=surfaces.find(s=>s.index===item.userData.shelfIndex);
+    if(!sh||!hasBack(sh)||item.userData.isUnder) return null;
+    if(item.userData.atBack) return { back:true, can:true, inches:surfaceDepth(sh) };
+    const was=item.userData.lane;
+    item.userData.lane=1;
+    const onShelf=items.filter(m=>m.userData.shelfIndex===sh.index), underOf=tuckedUnder(onShelf), tucked=new Set(underOf.values());
+    const can=planShelf(sh,onShelf.filter(m=>!tucked.has(m)).sort((a,b)=>a.userData.slot-b.userData.slot),underOf).behind.has(item);
+    item.userData.lane=was;
+    return { back:false, can, inches:surfaceDepth(sh) };
+  }
+  function setDepth(item, back){
+    const at=depthOf(item);
+    if(!at||(back&&!at.can)) return false;
+    item.userData.lane=back?1:0;
+    reflow();
+    return true;
+  }
+
   /* The place in a shelf's row that a thing let go at `offset` takes. */
   function slotFor(sh, offset, item){
     const onShelf=items.filter(m=>m!==item&&m.userData.shelfIndex===sh.index);
     const underOf=tuckedUnder(onShelf), tucked=new Set(underOf.values());
     const here=onShelf.filter(m=>!tucked.has(m)).sort((a,b)=>a.userData.slot-b.userData.slot);
     if(!here.length) return 0;
-    return slotForOffset(planRow(sh,here,underOf).columns.map(c=>c.center),offset);
+    const plan=planShelf(sh,here,underOf), at=new Map(plan.rows.map((r,i)=>[r.m,plan.columns[i].center]));
+    const fronts=here.filter(m=>!plan.behind.has(m));
+    const k=slotForOffset(fronts.map(m=>at.get(m)),offset);
+    let slot=k?here.indexOf(fronts[k-1])+1:0;
+    // Among those behind that spot, by where they stand.
+    while(slot<here.length&&plan.behind.has(here[slot])&&at.get(here[slot])<offset) slot++;
+    return slot;
   }
 
   /* Put one drawn unit on its shelf: `along` it, `out` from its middle, its
@@ -1141,7 +1239,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
       const level=Math.floor(k/col.across);
       const inRow=Math.min(col.across,drawn-level*col.across);
       models.dress(visual,type,orgW,orgH,orgD,spec);
-      stand(visual,sh,{ along:col.center+((k%col.across)-(inRow-1)/2)*pitch, up:level*orgH, w:orgW, h:orgH, d:orgD });
+      stand(visual,sh,{ along:col.center+((k%col.across)-(inRow-1)/2)*pitch, out:col.out, up:level*orgH, w:orgW, h:orgH, d:orgD });
     });
 
     const tall=rack&&isTallRack(orgH);
@@ -1151,11 +1249,13 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
       across:col.across, high:Math.min(col.high,Math.ceil(drawn/col.across)), pitch,
       kind, size:m.userData.size, baseH:m.userData.baseH||m.scale.y, maxH,
       top:col.top?{ center:col.top.center-col.center, width:col.top.width }:null,
+      want:m.userData.listed?m.userData.things.length:0,
     });
-    /* A bin packed by hand holds what was put in it, and as many. */
-    const held=m.userData.bin?Math.min(spots.length,Math.max(1,m.userData.things.length)):spots.length;
-    const visuals=ensureDisplayCopies(m,representativeItems||m.userData.bin?held:1);
-    if(m.userData.bin) m.visible=m.userData.things.length>0;
+    /* A list its owner made is drawn as many as it says; an empty one is an
+       empty box. */
+    const held=m.userData.listed?Math.min(spots.length,Math.max(1,m.userData.things.length)):spots.length;
+    const visuals=ensureDisplayCopies(m,representativeItems||m.userData.listed?held:1);
+    if(m.userData.listed) m.visible=m.userData.things.length>0;
     let topY=0;
     visuals.forEach((visual,k)=>{
       const s=spots[k];
@@ -1163,7 +1263,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
       const wobble=k?displayJitter(m.userData.itemId||m.userData.name,k):null;
       if(kind==='bottle'||kind==='can') visual.rotation.x=0;
       const own=ownSize(m,visual,k,s.w,s.h);
-      stand(visual,sh,{ along:col.center+s.x, out:s.z, up:s.y, w:own.w, h:own.h, d:s.d, yaw:wobble?wobble.yaw*WOBBLE_YAW:0 });
+      stand(visual,sh,{ along:col.center+s.x, out:col.out+s.z, up:s.y, w:own.w, h:own.h, d:s.d, yaw:wobble?wobble.yaw*WOBBLE_YAW:0 });
       visual.userData.depthRank=0;
       topY=Math.max(topY,s.y+s.h);
     });
@@ -1184,7 +1284,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
        drawer box. */
     organizer.userData.fits=row.requestedQty<=row.fitQty&&row.naturalW<=row.available&&
       (!row.requestedD||row.requestedD<=shelfD)&&orgH<=Math.max(maxH,surfaceClearance(sh));
-    if(under) placeUnder(under,sh,{ offset:col.center, w:orgW, h:orgH*0.74, d:orgD });
+    if(under) placeUnder(under,sh,{ offset:col.center, out:col.out, w:orgW, h:orgH*0.74, d:orgD });
     return { labelY:Math.max(topY,orgH), front:orgD/2 };
   }
 
@@ -1199,14 +1299,14 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     const host=col.on!=null?plan.rows[col.on]:null;
     const up=host?host.h:0;
     const itemH=lies?w:Math.max(1.2,Math.min(m.userData.baseH||m.scale.y,maxH-up));
-    const itemD=Math.min(host?host.d*0.6:(sh.itemDepth||shelfD*0.55),KIND_DEPTH[kind]||6);
+    const itemD=host?Math.min(host.d*0.6,KIND_DEPTH[kind]||6):looseDepth(sh,kind,shelfD);
     const visuals=ensureDisplayCopies(m,unitCount);
     /* Two ranks where the shelf is deep enough for one, so a stocked shelf
        reads as depth rather than as a line of identical fronts. Odd copies
        go to the back rank, which puts them in the gaps the even ones leave;
        the lateral spacing is unchanged, so no extra maths is needed to
        make them peek through. */
-    const rankStep=depthRankStep({ surface:sh,shelfDepth:drawD,itemDepth:itemD,unitCount,inOrganizer:!!host });
+    const rankStep=plan.behind.size?0:depthRankStep({ surface:sh,shelfDepth:drawD,itemDepth:itemD,unitCount,inOrganizer:!!host });
     visuals.forEach((visual,k)=>{
       /* Copy 0 IS the draggable item. It stays canonical (front rank, no
          wobble) so dragging and every test that reads an item's position see
@@ -1217,7 +1317,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
       const own=lies?{ w, h:itemH }:ownSize(m,visual,k,w,itemH);
       stand(visual,sh,{
         along:col.center+(k-(unitCount-1)/2)*(w+col.gap),
-        out:-back+(wobble?wobble.depth*itemD*WOBBLE_DEPTH:0), up, w:own.w, h:own.h, d:itemD,
+        out:col.out-back+(wobble?wobble.depth*itemD*WOBBLE_DEPTH:0), up, w:own.w, h:own.h, d:itemD,
         yaw:wobble?wobble.yaw*WOBBLE_YAW:0,
       });
       if(lies) visual.scale.set(w,Math.min(m.userData.baseH||8,shelfD*0.8),w);
@@ -1238,13 +1338,14 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
       here.forEach((m,i)=>{ m.userData.slot=i; });
       const n=here.length;
       if(!n) return;
-      const plan=planRow(sh,here,underOf);
+      const plan=planShelf(sh,here,underOf);
+      onShelf.forEach(m=>{ m.userData.atBack=plan.behind.has(m); });
       plan.rows.forEach((row,i)=>{
         const col=plan.columns[i];
         const { labelY, front }=row.organizer?drawOrganized(sh,row,col,plan):drawLoose(sh,row,col,plan);
         const lift=n>3?(i%2)*2.2:0;
         const center=col.top?col.top.center:col.center;
-        const at=pointOnSurface(sh,center,ITEM_NORMAL_OFFSET+front+0.5);
+        const at=pointOnSurface(sh,center,ITEM_NORMAL_OFFSET+col.out+front+0.5);
         /* A thing on a rod hangs, so its label sits by its own middle. */
         const m=row.m;
         m.userData.label.position.set(at.x,
@@ -1677,7 +1778,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
   }
 
   return { scene, renderer, camera, controls, items, organizers, shelves, surfaces, reflow, setSize, dispose,
-    requestRender, slotFor, carry, setCarried, cameraPose, setCameraPose,
+    requestRender, slotFor, depthOf, setDepth, carry, setCarried, cameraPose, setCameraPose,
     unplacedOrganizerQty, mountedElsewhere, setZoneLabels, zoneLabelsOn(){ return zoneLabelsOn; },
     /* The space taken apart, box by box (teardown.js). */
     apart,
@@ -1687,16 +1788,16 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
        everything drawn here, what is in a bin included. */
     containers(){
       return items.filter(m=>m.userData.bin).map(m=>{
-        const { holds:_holds, lane, ...bin }=m.userData.bin;
-        return { ...bin, shelfIndex:m.userData.shelfIndex, slot:m.userData.slot, ...(lane&&bin.shelfIndex===m.userData.shelfIndex?{ lane }:{}) };
+        const { holds:_holds, lane:_lane, ...bin }=m.userData.bin, { shelfIndex, slot, lane }=m.userData;
+        return { ...bin, shelfIndex, slot, ...(lane?{ lane }:{}) };
       });
     },
     placements(){
       const out=[];
       items.forEach(m=>{
-        const { itemId, shelfIndex, slot, bin, isUnder, underHost }=m.userData;
+        const { itemId, shelfIndex, slot, lane, bin, isUnder, underHost }=m.userData;
         if(bin) bin.holds.forEach(h=>out.push({ itemId:h.p.itemId, shelfIndex, slot:h.p.slot, spot:`in:${bin.id}` }));
-        else out.push({ itemId, shelfIndex, slot, ...(isUnder?{ spot:`under:${underHost}` }:{}) });
+        else out.push({ itemId, shelfIndex, slot, ...(lane?{ lane }:{}), ...(isUnder?{ spot:`under:${underHost}` }:{}) });
       });
       return out;
     } };

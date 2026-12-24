@@ -31,6 +31,7 @@ import { openDoor, binOf } from './three/doorBins.js';
 import { fridgePlan } from './three/fridgePlan.js';
 import { wallParts, PART_LAYOUTS } from './wallParts.js';
 import { roughSize, SIZE_STEP } from './itemLibrary.js';
+import { isGone, shownName } from './arrangeEdits.js';
 
 /* The layouts this view draws: one stack of levels on one wall, or a
    walk-in or an L one wall at a time (js/wallParts.js room). */
@@ -372,7 +373,7 @@ const KIND_WORD={ produce:'Produce', bottle:'Bottles', can:'Cans', dish:'Dishes'
 
 /* ---------- the view ---------- */
 
-export function buildWallView({ geometry, map, placements=[], containers:savedBins=[], extras:savedOwn=[], host, layout, organizerPlan={}, readOnly=false, flashNeedKey='', wall:faceWall='' }){
+export function buildWallView({ geometry, map, placements=[], containers:savedBins=[], extras:savedOwn=[], edits={}, host, layout, organizerPlan={}, readOnly=false, flashNeedKey='', wall:faceWall='' }){
   const W=Math.max(8, Number(geometry.width)||30);
   const H=Math.max(10, Number(geometry.height)||60);
   const D=Math.max(4, Number(geometry.depth)||14);
@@ -489,14 +490,14 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
 
   /* ---------- the items, as data ---------- */
   const laneIn=at=>at&&Number.isInteger(at.lane)&&at.lane>0?at.lane:0;
+  const surfaceKindOf=row=>row.surface||(layout&&layout.surfaceFor&&layout.surfaceFor(row.shelfIndex))||'shelf';
   const items=[];
   let colorI=0;
   map.forEach(row=>{
     (row.items||[]).forEach((it,idx)=>{
       const id=itemIdFor(row.shelfIndex, idx, it.name);
       const placed=placements.find(p=>p.itemId===id);
-      const surfaceKind=row.surface||(layout&&layout.surfaceFor&&layout.surfaceFor(row.shelfIndex))||'shelf';
-      const kind=semanticItemKind(it.name, surfaceKind);
+      const kind=semanticItemKind(it.name, surfaceKindOf(row));
       const at=placed&&surfaceOf(placed.shelfIndex)?placed:null;
       items.push({ id, row, kind, name:it.name, size:it.size||'m', flags:it.flags||[],
         hIn:semanticItemHeight(kind, it.size), color:colorFor(it.name,colorI++),
@@ -537,13 +538,22 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     const org=item.organizer&&item.organizer.type;
     return item.riserKind==='shelf'?clamp(room*0.42,3,7):org==='riser'?Math.min(3.5,room*0.3):org==='turntable'?0.9:0;
   };
+  /* What its owner calls it now (js/arrangeEdits.js). Its place, its box and
+     how many it stands for are still the plan's. */
+  items.forEach(i=>{
+    i.planName=i.name;
+    i.name=shownName(edits,i.id,i.name);
+    if(i.name===i.planName||i.organizer||i.kind==='garment') return;
+    i.kind=semanticItemKind(i.name, surfaceKindOf(i.row));
+    i.hIn=semanticItemHeight(i.kind, i.size);
+  });
   items.forEach(i=>{
     const home=surfaceOf(i.row.shelfIndex);
     const room=home?roomOf(home):60;
     i.lift=liftFor(i, room);
     i.hFix=Math.max(1.6,Math.min(i.hIn, room-i.lift));
     i.nat=naturalItemWidth(i.kind,i.size);
-    i.count=unitCountFor(i.name,i.kind,i.size);
+    i.count=unitCountFor(i.planName,i.kind,i.size);
   });
   const groupW=i=>i.organizer
     ?Math.max(i.count*i.nat+(i.count-1)*0.8+1.2, i.riserKind==='shelf'?9:7)
@@ -579,6 +589,9 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
         spot:at&&typeof at.spot==='string'?at.spot:'', lane:at?laneIn(at):i.lane });
     }
   });
+  // Taken off by its owner, after everything has had its size from the shelf
+  // the plan put it on, so what is left keeps the size it had.
+  for(let k=items.length-1;k>=0;k--) if(isGone(edits,items[k].id)) items.splice(k,1);
   const unders=items.filter(i=>i.riserKind==='shelf').map(host=>({ key:`u:${host.id}`, kind:'under', host, index:host.shelfIndex, active:false, x0:0, x1:0, y:0, gap:0 }));
   const underOf=k=>unders.find(u=>u.key===k)||null;
   /* ---------- things someone added ----------
@@ -1621,6 +1634,23 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     say(`${item.name} on ${whereOf(item)}, position ${slot+1} of ${others.length+1}.`);
   }
 
+  /* Behind what is on its shelf, or in front again: the back row of a shelf
+     with more than one (the 3D view's depthOf and toDepth). */
+  function depthOf(item){
+    const sf=item&&surfaceByKey(item.sk), most=sf?sf.lanes-spanOf(item,sf):0;
+    return sf&&sf.lanes>1?{ back:laneOf(item,sf)>0, can:most>0, inches:sf.depth }:null;
+  }
+  function toDepth(item, back){
+    const at=depthOf(item), sf=at&&surfaceByKey(item.sk);
+    if(!at||(back&&!at.can)) return false;
+    const mine=pack(sf).seq.find(e=>e.item===item), lane=back?sf.lanes-spanOf(item,sf):0;
+    commit(item, sf.key, mine?slotAt(sf, mine.x+mine.w/2, lane, item):item.slot, lane);
+    if(handlers.onDrop) handlers.onDrop(item, sf);
+    if(handlers.onSelect) handlers.onSelect(item, whereOf(item));
+    if(handlers.announce) handlers.announce(`${item.name} is at the ${back?'back':'front'} of ${whereOf(item)}.`);
+    return true;
+  }
+
   /* ---------- one shelf, from above ----------
 
      Saawan, 12-18: see the space from the side and from a bird's eye, and
@@ -2046,6 +2076,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
       picking=fn||null; host.classList.toggle('wv-picking',!!picking);
     },
     _moveSelected:moveSelected,
+    _depthOf:depthOf, _toDepth:toDepth,
     /* The chosen thing to another wall of a room: the one named, or the
        next one round. */
     _toWall(id){
@@ -2090,6 +2121,9 @@ export function attachWallDrag(view, opts={}){
   detach.moveSelected=(dShelf,dSlot)=>view._moveSelected(dShelf,dSlot);
   detach.clearSelection=()=>view._select(null,false);
   detach.selected=()=>view._selected();
+  detach.choose=item=>view._select(item);
+  detach.depthOf=()=>view._depthOf(view._selected());
+  detach.toDepth=back=>view._toDepth(view._selected(), back);
   detach.pickSurface=fn=>view._pick(fn);
   return detach;
 }

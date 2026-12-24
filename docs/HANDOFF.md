@@ -3,7 +3,7 @@
 What is deployed, what is true of production, what is open, and why the code
 does the things that look arbitrary. Read it before changing anything.
 
-**Last refreshed: 2026-12-24 (3D viewer models and movement).** History (dated
+**Last refreshed: 2026-12-24 (3D viewer models, movement and editing).** History (dated
 sessions, scorecard, closed items, and the full pre-trim text of every
 section condensed here) is in [`docs/handoff-archive.md`](handoff-archive.md).
 
@@ -64,6 +64,27 @@ directions by device, and "still can't see what is in the containers".
   crackers") into the plan's own things. Only a line that names a kind gets
   examples, always worded "Things like".
 - Not tried on a real phone.
+
+## 3D viewer: changing what is there, front and back (2026-12-24)
+
+Saawan: "what if i want to add or remove something from the list or rename
+something", and "something in the front of the shelf and something in the back".
+
+- `js/arrangeEdits.js` holds what the owner changed about the plan's own lines:
+  `{ name, things, gone }` by plan item id, saved as `arrangement.contents`.
+  The plan and the shopping list are not touched. Added things and bins keep
+  their own homes (`extras`, `containers`).
+- The first change to a typical list makes the list the owner's ("Inside", not
+  "Things like"). What is edited is the list as it is shown, so the row pressed
+  is the row that changes.
+- A removed line still uses up its organizer, so its neighbour does not
+  inherit the bin.
+- `rebuildScene` re-keys the changes when shelves are added or taken out
+  (`moveEdits`), because plan item ids hold the shelf's number.
+- `lane` was the wall view's back row; 3D now draws it (`planShelf` in
+  `js/three/scene.js`). A thing goes behind only where real depth allows. The
+  sample pantry's 14 in bins on an 18 in shelf leave no room, and it says so.
+- The wall view shows new names and removals. It does not show box lists.
 
 ## 3D viewer: take it apart and look inside (2026-12-24)
 

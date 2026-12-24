@@ -1026,8 +1026,8 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
                on the shelf the pick is for. Hidden with the add control, for
                "use what I have" and for a share link. -->
           <button type="button" class="v3d-labels-btn hide" id="v3d-inv-btn" data-owner-only>Add a product</button>
-          <!-- A thing of the owner's own, from a ready-made list or typed in
-               (wall view only). -->
+          <!-- A thing of the owner's own, from a ready-made list or typed
+               in, or in 3D an empty bin. -->
           <button type="button" class="v3d-labels-btn hide" id="v3d-own-btn" data-owner-only>Add an item</button>
           <!-- A bin to put several small things in (wall view only). -->
           <button type="button" class="v3d-labels-btn hide" id="v3d-bin-btn" data-owner-only>Add a bin</button>
@@ -1072,6 +1072,11 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
           <p class="v3d-move-name" id="v3d-place-text"></p>
           <button type="button" class="v3d-move-btn v3d-place-cancel" id="v3d-place-cancel">Cancel</button>
         </div>
+        <!-- What was just taken off, and the way to have it back. -->
+        <div class="v3d-move hide" id="v3d-undo">
+          <p class="v3d-move-name" id="v3d-undo-text"></p>
+          <button type="button" class="v3d-move-btn v3d-place-cancel" id="v3d-undo-btn">Undo</button>
+        </div>
         <!-- Shown while an item is chosen (a tap, or a click that does not
              move): its name and where it sits, and the keyboard's four moves
              as buttons, so a thumb can move something too small to drag. -->
@@ -1079,8 +1084,15 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
           <p class="v3d-move-name" id="v3d-move-name"></p>
           <!-- The organizer it stands in: size, and why the plan has it. -->
           <p class="v3d-move-detail hide" id="v3d-move-detail"></p>
+          <form class="v3d-name-form hide" id="v3d-rename">
+            <label class="sr-only" for="v3d-rename-name">New name</label>
+            <input type="text" id="v3d-rename-name" maxlength="28" autocomplete="off">
+            <button type="submit" class="v3d-move-btn v3d-shelf-word">Save</button>
+          </form>
           <div class="v3d-move-btns">
             <button type="button" class="v3d-move-btn v3d-shelf-word v3d-look hide" data-move="look">Look inside</button>
+            <button type="button" class="v3d-move-btn v3d-shelf-word hide" data-move="rename">Rename</button>
+            <button type="button" class="v3d-move-btn v3d-shelf-word hide" data-move="depth">To back</button>
             <button type="button" class="v3d-move-btn v3d-shelf-word hide" data-move="remove" aria-label="Remove this item">Remove</button>
             <button type="button" class="v3d-move-btn v3d-shelf-word hide" data-move="size" aria-label="Change its size">Size M</button>
             <button type="button" class="v3d-move-btn v3d-shelf-word hide" data-move="wall" aria-label="To the next wall">Next wall</button>
