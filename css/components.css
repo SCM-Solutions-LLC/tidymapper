@@ -423,8 +423,12 @@ textarea{resize:vertical;min-height:84px}
 .sitefb-modal .chips,.rem-modal .chips{margin-bottom:18px}
 .sitefb-msg{margin:0 0 10px;min-height:1.3em}
 /* tidy-up reminder: the feedback modal's frame */
-.rem-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.rem-row input,.rem-row select{min-height:48px;min-width:0}
+.rem-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.rem-row input,.rem-row select{height:52px;min-width:0}
+/* iOS sizes a native time box itself, whatever its width says, and centres the
+   time. Unstyled, it keeps to its column like the day beside it. */
+.rem-row input{-webkit-appearance:none;appearance:none}
+.rem-row input::-webkit-date-and-time-value{text-align:left}
 .rem-when{margin:0 0 16px}
 #rem-google,#remoff-yes{margin-bottom:10px}
 .rem-email{margin-top:10px}

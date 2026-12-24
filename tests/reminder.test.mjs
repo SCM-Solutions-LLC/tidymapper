@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -180,8 +181,9 @@ test('the email escapes names, can be stopped, and never names the household', a
     name: 'Mom\n<b>& Dad</b>', space_type: 'pantry',
     plan: { map: [{ lv: 'Top shelf', zone: 'Snacks <img>', why: 'WHYLEAK', safety: { why: 'SAFELEAK' } }] },
   }, 'https://f.example/space-reminder');
-  assert.equal(mail.subject, 'Mom <b>& Dad</b>: 5-minute tidy');
+  assert.equal(mail.subject, 'Tidy reminder: Mom <b>& Dad</b>');
   assert.doesNotMatch(mail.html, /<b>|<img>/);
+  assert.match(mail.html, /Mom &lt;b&gt;&amp; Dad&lt;\/b&gt;[\s\S]*Top shelf[\s\S]*Snacks &lt;img&gt;/);
   assert.doesNotMatch(mail.html + mail.text, /LEAK|\u2014/);
   assert.equal(mail.headers['List-Unsubscribe'], '<https://f.example/space-reminder?off=t1>');
   assert.equal(mail.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
@@ -192,4 +194,21 @@ test('the email escapes names, can be stopped, and never names the household', a
   await postToResend(mail, { apiKey: 'k', idempotencyKey: 'i', fetchFn });
   assert.equal(calls[0].headers['idempotency-key'], 'i');
   await assert.rejects(() => postToResend(mail, { apiKey: 'k', idempotencyKey: 'i', fetchFn }), /resend_422/);
+});
+
+test('each kind of space opens with its own animation, and none of them loops', () => {
+  const kinds = Object.values(AREAS).flat().map((a) => a.id);
+  const pictures = (space_type) => {
+    const { html } = buildReminderEmail(row(1), { name: 'Space', space_type, plan: null }, 'https://f.example');
+    return [...html.matchAll(/https:\/\/tidymapper\.com\/(assets\/[^")]+)/g)].map((m) => m[1]);
+  };
+  for (const kind of kinds) {
+    const gif = `assets/email/tidy-${kind}.gif`;
+    assert.ok(pictures(kind).includes(gif), kind);
+    for (const f of pictures(kind)) assert.ok(readFileSync(new URL(`../${f}`, import.meta.url)).length < 300_000, f);
+    // A looping GIF carries this block. Mail apps have no pause button.
+    assert.ok(!readFileSync(new URL(`../${gif}`, import.meta.url)).includes('NETSCAPE2.0'), kind);
+  }
+  // An old plan with no type still gets a picture that exists.
+  for (const odd of [null, 'attic', 'toString']) assert.ok(pictures(odd).includes('assets/email/tidy-pantry.gif'));
 });

@@ -47,9 +47,12 @@ function show(){
   drawRhythm();
   refresh();
   byId('rem-email-msg').textContent='';
-  // The sample is nobody's space, so there is no plan to write to them about.
-  byId('rem-email').classList.toggle('hide', planIsSample());
   showEmail(null);
+  // The sample is nobody's space, so there is no plan to write to them about.
+  // A plan saved to an account is theirs, however few questions it answered.
+  const sample=planIsSample() && !state.activeSpaceId;
+  byId('rem-email-btn').classList.toggle('hide', sample);
+  if(sample) byId('rem-email-msg').textContent='This is the sample plan. Make your own plan to get reminders by email.';
   byId('reminder-modal').classList.remove('hide');
   document.body.style.overflow='hidden';
   document.addEventListener('keydown', onKey);

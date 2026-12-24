@@ -89,7 +89,9 @@ async function stub(page, { signedIn, reminder = null }) {
     if (/auth\/v1\/user/.test(url)) return send(fakeSession().user);
     if (/rest\/v1\/spaces/.test(url)) {
       const row = {
-        id: SPACE, name: 'Hall pantry', space_type: 'pantry', goal: 'find', prefs: {}, progress: {}, plan_meta: { source: 'ai' },
+        id: SPACE, name: 'Hall pantry', space_type: 'pantry', goal: 'find', prefs: { answers: { spaceTouched: false } }, progress: {},
+        // Built without a photo or an answer: still theirs once it is saved.
+        plan_meta: { source: 'demo' },
         plan: { spaceType: 'Hall pantry', summary: 'A pantry.', steps: [{ t: 'Clear it', m: '5 min', w: 'Room' }], map: [{ lv: 'Top shelf', zone: 'Snacks' }], problems: [], opportunities: [] },
       };
       return send(/pgrst\.object/.test(req.headers().accept || '') ? row : [row]);
@@ -123,7 +125,10 @@ test('the sample plan offers no email, and a guest link to a saved plan asks for
   await stub(page, { signedIn: false });
   await openSamplePlan(page);
   await page.getByRole('button', { name: 'Set a reminder' }).click();
-  await expect(page.locator('#rem-email')).toBeHidden();
+  await expect(page.locator('#rem-email-btn')).toBeHidden();
+  // iOS ignores the width of a natively drawn time box, which ran it off the card.
+  await expect(page.locator('#rem-time')).toHaveCSS('appearance', 'none');
+  await expect(page.locator('#rem-email-msg')).toContainText('Make your own plan to get reminders by email.');
 
   await page.goto(`/index.html?ref=tidy-email&space=${SPACE}`);
   await expect(page.locator('#auth-modal')).toBeVisible();
