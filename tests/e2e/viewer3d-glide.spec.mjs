@@ -107,7 +107,13 @@ test('adding a shelf keeps the view where the reader turned it', async ({ page }
   await page.mouse.down();
   await page.mouse.move(box.x + 160, box.y + 10, { steps: 8 });
   await page.mouse.up();
-  await page.waitForTimeout(1500);
+  // The view coasts to a stop over a number of frames, and a slow machine takes
+  // longer over them: wait for the last one, not for a length of time.
+  await page.evaluate(() => new Promise((done) => {
+    const r = window.__v3dView.renderer.info.render; let last = -1, still = 0;
+    const look = () => { still = r.frame === last ? still + 1 : 0; last = r.frame; if (still > 10) done(); else requestAnimationFrame(look); };
+    look();
+  }));
   const dir = () => page.evaluate(() => { const v = window.__v3dView; return v.camera.position.clone().sub(v.controls.target).normalize().toArray(); });
   const before = await dir();
   await page.evaluate(() => {
