@@ -49,7 +49,8 @@ Deno.serve(async (req) => {
         return (data ?? []).length === 1;
       },
       load: async (row) => {
-        const { data: space, error } = await admin.from('spaces').select('name,space_type,plan')
+        // The goals alone: the rest of prefs is about the household.
+        const { data: space, error } = await admin.from('spaces').select('name,space_type,plan,goals:prefs->answers->goals')
           .eq('id', row.space_id).is('deleting_at', null).maybeSingle();
         if (error) throw error;
         if (!space) return null;

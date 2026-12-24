@@ -27,7 +27,7 @@ export function whenText(choice, now = new Date()) {
 }
 
 const title = () => reminderTitle(spaceName());
-export const eventNotes = () => `${reminderNotes(state.space, activeMapV2())}\n\nTidyMapper: ${PLAN_URL}`;
+export const eventNotes = () => `${reminderNotes(state.space, activeMapV2(), state.goals)}\n\nTidyMapper: ${PLAN_URL}`;
 
 const DAY_CODES = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 export function rruleFor({ every, day }) {
