@@ -217,8 +217,11 @@ test.describe('the first-time guide', () => {
       await page.waitForTimeout(500);
       await expect(page.locator('#v3d-apart-card')).toBeHidden();
       await page.locator('#v3d-move [data-move="done"]').tap();
-      await page.touchscreen.tap(on.x, on.y);
-      await page.touchscreen.tap(on.x, on.y);
+      /* Sent together, as a finger makes them. One after the other, each waits
+         for a frame, and on CI they were further apart than two quick taps. */
+      const cdp = await page.context().newCDPSession(page), t = Date.now() / 1000;
+      const finger = (type, after) => cdp.send('Input.dispatchTouchEvent', { type, timestamp: t + after, touchPoints: type === 'touchEnd' ? [] : [{ x: on.x, y: on.y }] });
+      await Promise.all([finger('touchStart', 0), finger('touchEnd', 0.05), finger('touchStart', 0.18), finger('touchEnd', 0.23)]);
       await expect(page.locator('#v3d-apart-card')).toContainText(on.name);
     });
   });
