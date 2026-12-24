@@ -25,35 +25,43 @@ const SANS = "Archivo,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif";
 const SERIF = "Literata,Georgia,'Times New Roman',serif";
 const table = (attrs, rows) => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" ${attrs}>${rows}</table>`;
 
-/* Tables, inline styles and bgcolor: what Gmail, Outlook and Apple Mail all
-   draw. It has to read with pictures off, so the only picture is the logo and
-   the name is beside it as text. */
+/* The site's plan page as an email: grained warm paper, the green rule under
+   the name, a sheet headed in the room's colour, and one shelf per zone.
+   Tables, inline styles and bgcolor are what Gmail, Outlook and Apple Mail all
+   draw. The grain, shadows and round corners are extras: without them, or with
+   pictures off, it is the same email on flat colour. */
+const GRAIN = `background-image:url(${SITE}assets/email/paper-grain.png)`;
+const INK = '#23201c';
+
 function emailHtml({ name, parts, tape, open, off, why }) {
-  const heading = (t) => `<h2 style="margin:28px 0 12px;font:700 15px/1.4 ${SANS};color:#23201c">${t}</h2>`;
-  const steps = parts.steps.map((s, i) => `<tr><td width="40" valign="top" style="padding:0 0 12px">`
-    + table('width="28"', `<tr><td align="center" height="28" bgcolor="#a1e2c1" style="border-radius:14px;font:700 14px/28px ${SANS};color:#23201c">${i + 1}</td></tr>`)
-    + `</td><td valign="top" style="padding:2px 0 12px;font:16px/1.5 ${SERIF};color:#23201c">${html(s)}</td></tr>`).join('');
-  const zones = parts.zones.map((z) => `<tr><td style="padding:12px 0;border-top:1px solid #d8cfc0;font:16px/1.5 ${SERIF};color:#23201c">`
-    + `<span style="display:inline-block;padding:3px 9px;border-radius:4px;background-color:${tape};font:700 13px/1.4 ${SANS};color:#23201c">${html(z.level)}</span>`
-    + `<br>${html(z.zone)}</td></tr>`).join('');
-  const card = `<tr><td bgcolor="${tape}" style="padding:26px 28px;border-radius:16px 16px 0 0">`
-    + `<p style="margin:0 0 6px;font:700 14px/1.4 ${SANS};color:#23201c">Time for a ${MINUTES}-minute tidy</p>`
-    + `<h1 style="margin:0;font:700 26px/1.25 ${SERIF};color:#23201c">${html(name)}</h1></td></tr>`
-    + `<tr><td bgcolor="#fbf9f5" style="padding:24px 28px 30px;border-radius:0 0 16px 16px">`
-    + `<p style="margin:0 0 20px;font:16px/1.5 ${SERIF};color:#23201c">${html(parts.intro)}</p>`
-    + table('width="100%"', steps)
-    + (zones ? heading('Where things go') + table('width="100%"', zones) : '')
-    + table('style="margin-top:22px"', `<tr><td bgcolor="#00663a" style="border-radius:10px"><a href="${html(open)}" style="display:inline-block;padding:14px 24px;font:700 16px/1.2 ${SANS};color:#ffffff;text-decoration:none">Open your plan</a></td></tr>`)
+  const steps = parts.steps.map((s, i) => `<tr><td width="42" valign="top" style="padding:0 0 12px">`
+    + table('width="28"', `<tr><td align="center" height="28" bgcolor="${INK}" style="border-radius:14px;font:700 14px/28px ${SANS};color:#fbf9f5">${i + 1}</td></tr>`)
+    + `</td><td valign="top" style="padding:2px 0 12px;font:16px/1.5 ${SERIF};color:${INK}">${html(s)}</td></tr>`).join('');
+  // Each zone sits on a shelf: a lit board with a darker front edge.
+  const shelves = parts.zones.map((z) => `<tr><td bgcolor="#fdfcfa" style="padding:12px 14px;border:1px solid #d8cfc0;border-bottom:5px solid #cbbda5;border-radius:4px;box-shadow:0 7px 10px -7px rgba(70,52,25,.45);font:16px/1.5 ${SERIF};color:${INK}">`
+    + `<span style="display:inline-block;margin-bottom:5px;padding:3px 9px;border-radius:4px;background-color:${tape};box-shadow:inset 0 -2px 0 rgba(0,0,0,.12);font:700 13px/1.4 ${SANS};color:${INK}">${html(z.level)}</span>`
+    + `<br>${html(z.zone)}</td></tr><tr><td height="12" style="font-size:0;line-height:12px">&nbsp;</td></tr>`).join('');
+  const bar = `<tr><td align="center" bgcolor="#fbf9f5" style="padding:14px 18px;border-bottom:3px solid #00663a">`
+    + table('width="100%" style="max-width:560px"', '<tr><td>'
+      + table('', `<tr><td><img src="${SITE}assets/apple-touch-icon.png" width="32" height="32" alt="" style="display:block;border-radius:7px"></td>`
+        + `<td style="padding-left:10px;font:700 18px/1.2 ${SANS};color:${INK}">TidyMapper</td></tr>`)
+      + '</td></tr>')
     + '</td></tr>';
-  const page = `<tr><td align="center" style="padding:28px 14px 36px">`
-    + table('width="100%" style="max-width:560px"', `<tr><td style="padding:0 4px 18px">`
-      + table('', `<tr><td><img src="${SITE}assets/apple-touch-icon.png" width="36" height="36" alt="" style="display:block;border-radius:8px"></td>`
-        + `<td style="padding-left:10px;font:700 20px/1.2 ${SANS};color:#23201c">TidyMapper</td></tr>`)
-      + '</td></tr>' + card
-      + `<tr><td style="padding:20px 4px 0;font:13px/1.6 ${SANS};color:#23201c">${html(why)}<br><a href="${html(off)}" style="color:#23201c;text-decoration:underline">Stop these emails</a></td></tr>`)
+  const card = `<tr><td bgcolor="${tape}" style="${GRAIN};padding:28px 28px 26px;border-radius:14px 14px 0 0">`
+    + `<p style="margin:0 0 6px;font:700 14px/1.4 ${SANS};color:${INK}">Time for a ${MINUTES}-minute tidy</p>`
+    + `<h1 style="margin:0;font:800 27px/1.2 ${SANS};letter-spacing:-.5px;color:${INK}">${html(name)}</h1></td></tr>`
+    + `<tr><td bgcolor="#fbf9f5" style="padding:24px 28px 32px;border-radius:0 0 14px 14px">`
+    + `<p style="margin:0 0 20px;font:16px/1.5 ${SERIF};color:${INK}">${html(parts.intro)}</p>`
+    + table('width="100%"', steps)
+    + (shelves ? `<h2 style="margin:20px 0 14px;font:700 17px/1.4 ${SANS};color:${INK}">Where things go</h2>${table('width="100%"', shelves)}` : '')
+    + table('style="margin-top:14px"', `<tr><td bgcolor="#00663a" style="border-radius:10px;border-bottom:3px solid #004a29;box-shadow:0 8px 14px -8px rgba(0,74,41,.6)"><a href="${html(open)}" style="display:inline-block;padding:13px 24px;font:700 16px/1.2 ${SANS};color:#ffffff;text-decoration:none">Open your plan</a></td></tr>`)
+    + '</td></tr>';
+  const page = `${bar}<tr><td align="center" style="padding:30px 14px 36px">`
+    + table('width="100%" style="max-width:560px;border-radius:14px;box-shadow:0 2px 6px rgba(70,52,25,.12),0 22px 40px -18px rgba(70,52,25,.45)"', card)
+    + table('width="100%" style="max-width:560px"', `<tr><td style="padding:26px 4px 0;font:13px/1.6 ${SANS};color:${INK}">${html(why)}<br><a href="${html(off)}" style="color:${INK};text-decoration:underline">Stop these emails</a></td></tr>`)
     + '</td></tr>';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light"><title>${html(name)}</title></head>`
-    + `<body style="margin:0;padding:0;background-color:#a1e2c1">${table('width="100%" bgcolor="#a1e2c1"', page)}</body></html>`;
+    + `<body style="margin:0;padding:0;background-color:#f3eee5">${table(`width="100%" bgcolor="#f3eee5" style="${GRAIN}"`, page)}</body></html>`;
 }
 
 /**
