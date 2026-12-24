@@ -48,6 +48,14 @@ export function containerLabel(type, count) {
 export const SCAN_ITEMS_MAX = 40;
 export const SCAN_SHELVES_MAX = 12;
 const ITEM_FLAGS = new Set(['chemical', 'sharp', 'heavy', 'fragile']);
+/* Which door bin a thing stands in, on a fridge with two doors. Without it
+   every door item reached the plan with no place at all, and the 12-24 live
+   run left the fullest bin (right door, bottom) out of the map. */
+export const DOOR_SPOTS = ['left top', 'left middle', 'left bottom', 'right top', 'right middle', 'right bottom'];
+
+/* Frozen desserts, which cannot be kept anywhere but a freezer. */
+export const FROZEN_DESSERT = /\b(?:ice[- ]?cream|gelato|sorbet|popsicles?|ice pops?)\b/i;
+
 /* Which wall a thing is on in a multi-wall space (an L-shape, a U-shaped
    walk-in), the plan's own wall names (planSchema.js WALLS). Null for a
    single unit or when the model cannot tell. */
@@ -103,6 +111,7 @@ export function itemKey(name) {
    "Jar of peanut butter" and "Dog food bin" name what is stored, so they stay
    items. */
 const ORGANIZER_DESCRIBERS = '(?:(?:empty|wire|woven|fabric|wicker|seagrass|rattan|clear|plastic|glass|mason|metal|mesh|acrylic|stackable|lidded|pull[- ]?out|tiered|small|large|big|white|black|gr[ae]y|beige|brown|storage|pantry|\\d+)\\s+)*';
+/** @type {[RegExp, string | null][]} */
 const ORGANIZER_ONLY = [
   [/^can (?:racks?|risers?|organi[sz]ers?|dispensers?)$/, 'can-riser'],
   [/^(?:spice (?:racks?|risers?|shelf|shelves)|shelf risers?|step shel(?:f|ves))$/, 'shelf-riser'],
@@ -136,7 +145,7 @@ export function organizerType(name) {
  * answer is still useful and a rejected one would cost them the whole read.
  *
  * @param {any} raw  the model's JSON
- * @param {{setups?: string[], categories?: string[]}} [allowed]  ids and chip labels the step offers
+ * @param {{setups?: string[], categories?: string[], space?: string}} [allowed]  ids and chip labels the step offers
  */
 export function normalizeScan(raw, allowed = {}) {
   const r = raw && typeof raw === 'object' ? raw : {};
@@ -200,9 +209,15 @@ export function normalizeScan(raw, allowed = {}) {
       continue;
     }
     const flags = [...new Set((Array.isArray(it.flags) ? it.flags : []).filter((f) => ITEM_FLAGS.has(f)))];
-    const shelf = shelfOf(it.shelf, shelfCount);
     const wall = SCAN_WALLS.includes(it.wall) ? it.wall : null;
     const uncertain = it.uncertain === true;
+    const door = (allowed.space === undefined || allowed.space === 'fridge') && DOOR_SPOTS.includes(it.door) ? it.door : null;
+    const shelf = door ? null : shelfOf(it.shelf, shelfCount);
+    /* An unsure "ice cream" on a fresh-food shelf is a misread: it would have
+       melted. Three live runs read a vanilla protein-shake case that way,
+       and the plan then sent the shakes to the freezer. A guess that cannot
+       be true is left out, like anything else the read could not name. */
+    if (allowed.space === 'fridge' && uncertain && (shelf !== null || door) && FROZEN_DESSERT.test(name)) continue;
     /* Several photos of one space show the same things twice, and the model
        can name them two ways ("Black beans (cans)", "Canned black beans").
        When it is the same thing: one entry, the larger count (photos
@@ -220,6 +235,9 @@ export function normalizeScan(raw, allowed = {}) {
     const key = itemKey(name);
     const sameName = (d) => nameKey(d.name) === nameKey(name);
     const samePlace = (d) => (d.wall == null || wall == null || d.wall === wall)
+      // Two bins are two places, and so are a bin and a shelf.
+      && (d.door == null || door == null || d.door === door)
+      && !(d.door != null && shelf != null) && !(door != null && d.shelf != null)
       && ((d.shelf != null && shelf != null && d.shelf === shelf)
         || (d.shelf == null && shelf == null)
         || ((d.shelf == null || shelf == null) && sameName(d)));
@@ -229,6 +247,7 @@ export function normalizeScan(raw, allowed = {}) {
       for (const f of flags) if (!dup.flags.includes(f)) dup.flags.push(f);
       if (dup.shelf == null) dup.shelf = shelf;
       if (dup.wall == null) dup.wall = wall;
+      if (dup.door == null && door) dup.door = door;
       if (!uncertain) delete dup.uncertain;
       if (!sameName(dup)) dup.seenAs = [...new Set([...(dup.seenAs || []), name])];
       continue;
@@ -236,6 +255,7 @@ export function normalizeScan(raw, allowed = {}) {
     if (items.length >= SCAN_ITEMS_MAX) continue;
     const entry = { name, shelf, count, flags };
     if (wall) entry.wall = wall;
+    if (door) entry.door = door;
     if (uncertain) entry.uncertain = true;
     items.push(entry);
     byKey.set(key, [...(byKey.get(key) || []), entry]);
@@ -303,6 +323,27 @@ export function impliedCategories(items, options) {
   return out;
 }
 
+/* Whether a plan's own items already hold a contents chip, so the chip needs
+   no item of its own. The 12-24 fridge plan listed La Croix and Modelo cans
+   and then "Drinks" beside them. Kept apart from CATEGORY_FROM_ITEMS, which
+   ticks chips nobody chose and so stays narrower than this. */
+/** @type {[RegExp, RegExp][]} */
+const CATEGORY_HELD_BY = [
+  [/^drinks?$/i, /\b(?:drinks?|sodas?|juices?|(?:sparkling |bottled )?water|seltzers?|beers?|wines?|shakes?|la croix|(?:coffee|tea)(?! creamer)|milk)\b/i],
+  [/^(?:fresh )?produce$/i, /\b(?:potato(?:es)?|carrots?|onions?|garlic|apples?|oranges?|lemons?|limes?|tomato(?:es)?|cucumbers?|avocados?|bananas?|berries|grapes?|celery|broccoli|cabbage|lettuce|greens?|herbs?|mushrooms?|zucchini|bell peppers?|vegetables?|fruits?)\b/i],
+  [/^dairy\b/i, /\b(?:milk|cheeses?|yogh?urts?|(?<!(?:peanut|almond|nut|apple) )butter|creamers?|eggs?)\b/i],
+  [/^condiments\b/i, /\b(?:ketchup|mustard|mayo(?:nnaise)?|sauces?(?! cups?)|salsa|dressings?|relish|pickles?|jams?)\b/i],
+  [/^leftovers?$/i, /\b(?:leftovers?|takeout|take-out)\b/i],
+];
+export function categoryHeldBy(names, category) {
+  const cat = String(category || '').trim();
+  const rule = CATEGORY_HELD_BY.find(([re]) => re.test(cat));
+  return !!rule && (names || []).some((n) => {
+    const name = String(n || '').trim();
+    return name.toLowerCase() !== cat.toLowerCase() && !/\bfrozen\b/i.test(name) && rule[1].test(name);
+  });
+}
+
 /* Pets the read implies: a food bin, a litter box, treats. The household
    step starts at no pets, and the 12-14 live run saw a pet food bin and
    still planned for none, which matters because pet food and pet medicine
@@ -328,6 +369,7 @@ export function petsFromScan(scan) {
 /* Styles the space already shows. Twelve jars on the shelves is someone who
    decants; a row of baskets is someone who hides packaging. Matched on the
    style step's own labels, so a space without such a card gets nothing. */
+/** @type {[RegExp, (n: Record<string, number>) => boolean][]} */
 const STYLE_RULES = [
   [/\bclear containers\b/i, (n) => n.jar + n['airtight-container'] + n['clear-bin'] >= 6],
   [/\bbaskets?\b/i, (n) => n.basket >= 3],
@@ -359,7 +401,7 @@ export function scanContextLines(scan) {
   const lines = [];
   if (scan.items.length) {
     lines.push('Items read off their photos earlier, with the shelf each is on now (0 is the top): '
-      + scan.items.map((i) => `${i.count && i.count > 1 ? `${i.count}x ` : ''}${i.name}${Number.isInteger(i.shelf) ? ` (${i.wall ? `${i.wall} wall, ` : ''}shelf ${i.shelf})` : i.wall ? ` (${i.wall} wall)` : ''}${i.uncertain ? ' (partly seen, not sure)' : ''}${i.flags.length ? ` [${i.flags.join(', ')}]` : ''}`).join('; ') + '.');
+      + scan.items.map((i) => `${i.count && i.count > 1 ? `${i.count}x ` : ''}${i.name}${Number.isInteger(i.shelf) ? ` (${i.wall ? `${i.wall} wall, ` : ''}shelf ${i.shelf})` : i.door ? ` (${i.door.replace(' ', ' door, ')} bin)` : i.wall ? ` (${i.wall} wall)` : ''}${i.uncertain ? ' (partly seen, not sure)' : ''}${i.flags.length ? ` [${i.flags.join(', ')}]` : ''}`).join('; ') + '.');
   }
   if (scan.containers.length) {
     lines.push('Containers already in the space: ' + scan.containers.map((c) => containerLabel(c.type, c.count)).join(', ') + '.');

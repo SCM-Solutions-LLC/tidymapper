@@ -42,6 +42,21 @@ export function build(ctx){
     addBox(scene, b.x1-b.x0, T*0.5, D-T-1, (b.x0+b.x1)/2, b.y-T*0.25, T/2-0.5, glassMat);
   }
 
+  /* A built-in bottle rack: two waved wires, front and back, joined by
+     straight ones, and the bottles lie in the dips. */
+  for(const rk of plan.racks){
+    const wave=z=>{
+      const n=Math.max(4,Math.round((rk.x1-rk.x0)/4)), pts=[];
+      for(let i=0;i<=n*4;i++) pts.push(new THREE.Vector3(rk.x0+(rk.x1-rk.x0)*i/(n*4), rk.y-0.35+0.35*Math.cos(i*Math.PI/2), z));
+      const wire=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n*8, 0.16, 6), handleMat);
+      wire.castShadow=true;
+      scene.add(wire);
+    };
+    const back=-D/2+T+1, front=D/2-1.2;
+    wave(front); wave((front+back)/2); wave(back);
+    for(const x of [rk.x0+0.3, (rk.x0+rk.x1)/2, rk.x1-0.3]) addBox(scene, 0.3, 0.3, front-back, x, rk.y-0.75, (front+back)/2, handleMat);
+  }
+
   // Crisper and deli drawers: clear bins at the front of the compartment.
   for(const dr of plan.drawers){
     const dd=D*0.8, z=D/2-dd/2-0.3, w=dr.w-1;
@@ -114,6 +129,7 @@ export function build(ctx){
       length:slot.length, gap:slot.gap, depth:slot.depth,
       itemDepth:Math.min(slot.depth*0.55, slot.part==='door'?3:8),
       ...(slot.kind==='drawer'?{ drawDepth:slot.depth }:{}),
+      ...(slot.lies?{ lies:true }:{}),
     });
   }
 

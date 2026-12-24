@@ -947,7 +947,10 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
           (contentWidth-unitGap*(unitCount-1))/unitCount,
           KIND_MAX_W[kind]||10,
         );
-        const itemH=Math.min(
+        /* On a bottle rack a bottle lies on its side, neck out: it is as tall
+           there as it is wide, and its length runs front to back. */
+        const lies=!!sh.lies&&!organizer&&(kind==='bottle'||kind==='can');
+        const itemH=lies?w:Math.min(
           m.userData.baseH||m.scale.y,
           maxH,
           type==='divider'?Math.max(1.4,organizerH*0.78):maxH,
@@ -979,7 +982,9 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
           const normalOffset=ITEM_NORMAL_OFFSET-back
             +(wobble?wobble.depth*itemD*WOBBLE_DEPTH:0);
           const visualPosition=pointOnSurface(sh,visualOffset,normalOffset);
-          visual.scale.set(w,itemH,itemD);
+          if(lies) visual.scale.set(w,Math.min(m.userData.baseH||8,shelfD*0.8),w);
+          else visual.scale.set(w,itemH,itemD);
+          if(kind==='bottle'||kind==='can') visual.rotation.x=lies?Math.PI/2:0;
           visual.position.set(visualPosition.x,itemYForSurface(sh,itemH)+itemLift,visualPosition.z);
           visual.rotation.y=surfaceRotationY(sh)+(wobble?wobble.yaw*WOBBLE_YAW:0);
           visual.userData.depthRank=back?1:0;

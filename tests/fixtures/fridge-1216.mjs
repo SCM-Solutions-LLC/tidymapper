@@ -225,3 +225,88 @@ export const SCAN_1218 = {
   ...SCAN_1217,
   containers: [], doorBins: 6, bottleRack: { shelf: 1 }, size: { w_in: 36, h_in: 70, d_in: 24 }, shelfCount: 3,
 };
+
+/* The third re-run (2026-12-24), after #300. Ten rows. The photo read called
+   a vanilla protein-shake case (it prints "VANILLA", "ELITE", "42g") an ice
+   cream box, so a step sent the shakes to the freezer; no row covers the
+   right door's bottom bin, the fullest one in the photos (beer bottles, hot
+   sauce, ketchup); eggs are planned and offered again; a zone names a tray
+   as if it were food. The read gave door things no place, so `door` is
+   filled in here from the photos, as the read now does. */
+const map1224 = [
+  row('Top shelf', 'arrowUp', 'Cereal boxes · Peanut butter · Jam', 'Rarely checked items sit up here, out of the way.', 'shelf',
+    [item('Cereal/snack boxes'), item('Peanut butter', 's'), item('Jam', 's', ['fragile'])]),
+  row('Upper-middle shelf: leftovers', 'eye', 'Takeout containers · Sauce cups · Leftover tray', 'Eye level means leftovers are seen first and eaten first.', 'shelf',
+    [item('Takeout containers (leftovers)'), item('Small sauce cups', 's')], { eye: true }),
+  row('Lower-middle shelf: dairy and drinks', 'alignCenter', 'Eggs · Greek yogurt · Shredded cheese · La Croix · Modelo cans · Bread', 'Everyday dairy and drinks stay easy to grab.', 'shelf',
+    [item('Eggs'), item('Greek yogurt', 's'), item('Shredded cheese', 's'), item('La Croix sparkling water'), item('Modelo beer (cans)'), item('Bread')]),
+  row('Bottle rack', 'alignCenter', 'Beer bottles', 'The built-in rack holds tall bottles flat and steady.', 'shelf',
+    [item('Beer bottles', 'm', ['fragile'])]),
+  row('Crisper drawer', 'archive', 'Potatoes · Carrots · Fresh produce', 'Crispers hold humidity, so produce lasts longer.', 'drawer',
+    [item('Potatoes'), item('Carrots'), item('Fresh produce', 's')]),
+  row('Bottom drawer: raw meat', 'arrowDown', 'Raw meat & fish in a sealed tray', 'Lowest spot keeps raw juices away from ready food.', 'drawer',
+    [item('Raw meat & fish')]),
+  row('Left door: top bin', 'door', 'Butter · Banana pepper rings', 'Small items fit the shallow top bin.', 'door',
+    [item('Butter', 's'), item('Banana pepper rings', 's', ['fragile'])]),
+  row('Left door: middle and bottom bins', 'door', 'Coffee creamer · Hot sauce · Ketchup · Pickles/olives', 'Sauces together so nothing gets bought twice.', 'door',
+    [item('Coffee creamer'), item('Hot sauce', 's'), item('Ketchup'), item('Pickles/olives jar', 's', ['fragile'])]),
+  row('Right door: top and middle bins', 'door', "Mateo's salsa · Pickled jar", 'Jars sit low in the door so they are easy to reach.', 'door',
+    [item("Mateo's salsa", 'm', ['fragile']), item('Pickled jar', 's', ['fragile'])]),
+  row('Freezer drawer', 'archive', 'Frozen meals · Frozen vegetables & fruit · Ice cream box', 'Frozen food belongs in the freezer, not on fresh shelves.', 'drawer',
+    [item('Vanilla ice cream box'), item('Frozen meals', 's'), item('Frozen vegetables & fruit')]),
+].map((r, i) => ({ ...r, shelfIndex: i }));
+
+export const PLAN_1224 = {
+  ...PLAN_1218,
+  summary: 'A French door fridge where leftovers sit scattered on several shelves and get buried behind other food.',
+  problems: ['Leftovers spread across three shelves', 'Takeout boxes hide what is inside', 'Sauce cups lost among other items'],
+  opportunities: ['One clear leftovers zone at eye level', 'Group condiments by door bin', 'Use the existing tray as a leftovers tray'],
+  map: map1224,
+  geometry: { unit: 'in', width: 36, height: 69, depth: 24, shelfCount: 10, shelfYFracs: map1224.map((_, i) => Number((0.092 * (i + 1)).toFixed(3))), estimated: true },
+  layout: { type: 'fridge', sections: [
+    { id: 'shelves', label: 'Main shelves', place: 'upper', rows: [0, 1, 2, 3] },
+    { id: 'drawers', label: 'Drawers', place: 'lower', rows: [4, 5, 9] },
+    { id: 'doors', label: 'Doors', place: 'wall', rows: [6, 7, 8] },
+  ] },
+  safetyNotes: ['Keep raw meat sealed in its own tray at the bottom, away from leftovers.'],
+  productNeeds: [],
+  spotted: [{ name: 'Hard-boiled or loose eggs in tray', row: 2 }],
+  steps: [
+    step('Empty the fridge and toss expired food', '20 min', 'Starting clean shows what you really have.', [0, 1, 2]),
+    step('Move all leftovers to the eye-level shelf', '10 min', 'Leftovers are seen first and eaten first.', [1], 'Leftovers get forgotten'),
+    step('Put leftovers on the existing tray', '5 min', 'One tray slides out so nothing hides behind.', [1], 'Leftovers get forgotten'),
+    step('Put sauce cups in an existing box', '5 min', 'Small cups stop getting lost.', [1]),
+    step('Group eggs, yogurt, cheese and drinks together', '10 min', 'Daily items stay in one grab-and-go spot.', [2, 3]),
+    step('Move potatoes and carrots to the crisper', '5 min', 'Humidity keeps produce fresh longer.', [4]),
+    step('Sort condiments into door bins by type', '15 min', 'Merging doubles shows what you already own.', [6, 7, 8]),
+    step('Move ice cream to the freezer', '5 min', 'Frozen food does not belong on a shelf.', [0, 9]),
+  ],
+};
+
+export const SCAN_1224 = {
+  ...SCAN_1217,
+  containers: [{ type: 'tray', count: 1 }, { type: 'box', count: 2 }],
+  doorBins: 6, bottleRack: { shelf: 1 }, size: { w_in: 36, h_in: 70, d_in: 24 }, shelfCount: 4,
+  items: [
+    { name: 'Modelo beer (cans)', shelf: 1, count: 4, flags: [] },
+    { name: 'Bread', shelf: 1, count: 1, flags: [], uncertain: true },
+    { name: 'Takeout containers (leftovers)', shelf: 1, count: 2, flags: [] },
+    { name: 'Takeout containers (leftovers)', shelf: 2, count: 1, flags: [] },
+    { name: 'Small sauce cups', shelf: 2, count: 3, flags: [] },
+    { name: 'Eggs', shelf: 2, count: 8, flags: [], uncertain: true },
+    { name: 'La Croix sparkling water (box)', shelf: 2, count: 1, flags: [] },
+    { name: 'Potatoes', shelf: 3, count: 3, flags: [] },
+    { name: 'Carrots', shelf: 3, count: 1, flags: [], uncertain: true },
+    { name: 'Vanilla ice cream/dessert box (Elite)', shelf: 0, count: 1, flags: [], uncertain: true },
+    { name: 'Cereal/snack boxes', shelf: 0, count: 2, flags: [], uncertain: true },
+    { name: 'Greek yogurt', shelf: 0, count: 1, flags: [] },
+    { name: "Mateo's salsa", shelf: null, count: 1, flags: ['fragile'], door: 'right middle' },
+    { name: 'Coffee creamer', shelf: null, count: 2, flags: [], door: 'left middle' },
+    { name: 'Hot sauce', shelf: null, count: 3, flags: [], door: 'right bottom' },
+    { name: 'Banana pepper rings (Cento)', shelf: null, count: 1, flags: ['fragile'], door: 'left bottom' },
+    { name: 'Ketchup', shelf: null, count: 1, flags: [], uncertain: true, door: 'right bottom' },
+    { name: 'Beer bottles', shelf: null, count: 3, flags: ['fragile'], door: 'right bottom' },
+    { name: 'Butter', shelf: null, count: 1, flags: [], uncertain: true, door: 'right top' },
+    { name: 'Pickles/olives jar', shelf: null, count: 1, flags: ['fragile'], uncertain: true, door: 'left bottom' },
+  ],
+};

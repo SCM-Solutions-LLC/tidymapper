@@ -258,6 +258,14 @@ function organizerLayer(type, w, h, lift, front){
   }
 }
 
+/* A bottle or can lying on a rack, seen end on: its base, a ring and the
+   neck or lid in the middle. */
+function endShape(kind, x, w, top, h, color, uid){
+  const r=Math.min(w,h)/2, cx=x+w/2, cy=top+h-r;
+  return `<circle class="wv-end" cx="${cx}" cy="${cy}" r="${r}" fill="url(#${uid}-g)" stroke="${shade(color,0.7)}" stroke-width=".8"/>`
+    +`<circle cx="${cx}" cy="${cy}" r="${r*(kind==='bottle'?0.4:0.78)}" fill="${shade(color,kind==='bottle'?0.62:1.14)}" stroke="${shade(color,0.6)}" stroke-width=".6"/>`;
+}
+
 function itemSvg(item, wPx, hPx, liftPx, uid){
   const units=Math.max(1,item.count||1);
   const gap=units>1?Math.max(1.5,wPx*0.04):0;
@@ -296,7 +304,8 @@ function itemSvg(item, wPx, hPx, liftPx, uid){
   for(let k=0;k<units;k++){
     // A little variety in height, so a row of three reads as three things.
     const uh=body*(units>1?[1,0.88,0.95][k]:1);
-    shapes+=unitShape(folded?'linen':item.kind, k*(uw+gap), uw, body-uh, uh, item.color, uid, k);
+    shapes+=item.lies?endShape(item.kind, k*(uw+gap), uw, body-uh, uh, item.color, uid)
+      :unitShape(folded?'linen':item.kind, k*(uw+gap), uw, body-uh, uh, item.color, uid, k);
     item.units.push({ x:k*(uw+gap), w:uw, top:body-uh, h:uh });
   }
   return itemSvgWrap(item, wPx, hPx, liftPx, uid, shapes, false);
@@ -447,7 +456,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
       const inset=slot.kind==='drawer'?0.5:0;
       surfaces.push({ index:slot.index, key:String(slot.index), kind:slot.kind, part:slot.part, row,
         y:slot.y+inset, gap:slot.gap, x0:slot.x-slot.length/2, x1:slot.x+slot.length/2, length:slot.length, board:false,
-        depth:Number(slot.depth)||0 });
+        depth:Number(slot.depth)||0, ...(slot.lies?{ lies:true }:{}) });
     });
   }
   surfaces.sort((a,b)=>a.index-b.index||b.y-a.y);
@@ -510,7 +519,8 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
      does. Off the rod, clothes are folded: a stack, not their full length. */
   const hangs=item=>!item.container&&!item.organizer&&HANGS.has(item.kind);
   const holdsIt=(sf,item)=>sf.kind!=='rod'||hangs(item);
-  const standH=(item,sf)=>item.kind==='garment'&&sf.kind!=='rod'?Math.min(item.hFix,FOLDED_H):item.hFix;
+  const liesOn=(item,sf)=>!!sf.lies&&!item.container&&!item.organizer&&(item.kind==='bottle'||item.kind==='can');
+  const standH=(item,sf)=>liesOn(item,sf)?item.wFix:item.kind==='garment'&&sf.kind!=='rod'?Math.min(item.hFix,FOLDED_H):item.hFix;
   const liftFor=(item,room)=>{
     const org=item.organizer&&item.organizer.type;
     return item.riserKind==='shelf'?clamp(room*0.42,3,7):org==='riser'?Math.min(3.5,room*0.3):org==='turntable'?0.9:0;
@@ -818,6 +828,13 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     fridge.boards.forEach(bd=>{
       out+=`<polygon fill="rgba(190,226,232,.42)" points="${pts([f(bd.x0,bd.y),f(bd.x1,bd.y),b(bd.x1,bd.y),b(bd.x0,bd.y)])}"/>`
         +`<rect x="${X(bd.x0)}" y="${Y(bd.y)}" width="${(bd.x1-bd.x0)*s}" height="${Math.max(2.5,s*0.35)}" fill="rgba(120,176,186,.85)"/>`;
+    });
+    // The bottle rack: a waved wire the bottles lie in, no glass under them.
+    fridge.racks.forEach(rk=>{
+      const n=Math.max(4,Math.round((rk.x1-rk.x0)/4)), step=(rk.x1-rk.x0)/n*s, dip=0.7*s;
+      let d=`M${X(rk.x0)} ${Y(rk.y)}`;
+      for(let i=0;i<n;i++) d+=` c${step/4} 0 ${step/4} ${dip} ${step/2} ${dip} s${step/4} ${-dip} ${step/2} ${-dip}`;
+      out+=`<path class="wv-rack-wire" d="${d}" fill="none" stroke="#8b918d" stroke-width="${Math.max(1.6,s*0.3)}" stroke-linecap="round"/>`;
     });
     /* One row of the plan is one drawer here. fridgePlan draws a lone
        crisper row as two fronts, and its things were packed straight across
@@ -1129,7 +1146,8 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     const wPx=Math.round(wIn*s), hPx=Math.round(hIn*s);
     const held=item.container?insideOf(item).length:0;
     item.hung=hung;
-    const sig=item.container?`${wPx}x${hPx}:bin:${item.name}:${held}`:`${wPx}x${hPx}:${item.organizer&&item.organizer.type}:${hung?'hung':''}`;
+    item.lies=!inside&&!under&&liesOn(item, sf);
+    const sig=item.container?`${wPx}x${hPx}:bin:${item.name}:${held}`:`${wPx}x${hPx}:${item.organizer&&item.organizer.type}:${hung?'hung':''}${item.lies?'lies':''}`;
     if(el.dataset.sig!==sig){
       el.innerHTML=item.container?binSvg(item, wPx, hPx, held):itemSvg(item, wPx, hPx, Math.round(lift*s), item.uid);
       el.dataset.sig=sig;

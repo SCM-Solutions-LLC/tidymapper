@@ -35,6 +35,7 @@ import { mentionsMissingSurface, contentRuleFor } from './setupStructure.js';
 import { resetWizardAnswers } from './state.js';
 import { SPOTTED_MAX } from './plan.js';
 import { hazardFlagsFor, overheadKind } from '../supabase/functions/_shared/hazards.js';
+import { categoryHeldBy } from '../supabase/functions/_shared/scanSchema.js';
 
 export { hazardFlagsFor };
 
@@ -1439,6 +1440,8 @@ export function applyCategoryEdits(normalized, cats, { offered, archetype } = {}
   // level. A chip the map already holds by one of its parts ("Dry goods" for
   // "Dry goods & grains") is present, not missing, so it gets no second item.
   const present = (cat) => allZoneNames.has(catStem(cat))
+    // La Croix and beer are the drinks: no "Drinks" beside them.
+    || categoryHeldBy(normalized.map.flatMap(m => (m.items || []).map(it => it && it.name)), cat)
     || catParts(cat).some(part => [...allZoneNames].some(n => catPhraseRe(part).test(n)));
   /* A shape that cannot safely hold a category (solvents on a ceiling rack)
      gets no item for it. The plan says where it goes instead, with the same

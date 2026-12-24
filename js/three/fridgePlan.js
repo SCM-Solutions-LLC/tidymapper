@@ -40,6 +40,13 @@ function rowText(row) {
   return [row && (row.lv || row.level), row && row.zone].filter(Boolean).join(' ');
 }
 
+/* A row that is the built-in bottle rack: its level names it. A shelf that
+   only mentions the rack in its zone is still a shelf. */
+const RACK_LEVEL = /\b(?:bottle|wine)\s+rack\b/i;
+/** @param {any} row */
+export const isBottleRack = row => RACK_LEVEL.test(String((row && (row.lv || row.level)) || ''));
+const RACK_LIFT = 1.2;    // the wires clear the glass under them
+
 /* The part of the fridge a row belongs to: 'door', 'freezer', 'drawer'
    (a crisper or a deli drawer in the fresh compartment) or 'shelf'. A row
    the plan filed under a freezer or door section is that part whatever its
@@ -166,6 +173,7 @@ export function fridgePlan({ setup, map, layout, width, height, depth }) {
   const slots = new Map();
   const boards = [];        // glass shelves: { x0, x1, y, z0, z1 }
   const drawers = [];       // drawer boxes: { x, w, y, h, crisper }
+  const racks = [];         // bottle racks: { x0, x1, y }, bottles lying across the wires
 
   /* The fresh compartment, bottom up: drawer levels, then shelves. */
   const levelsOfDrawers = drawerLevels(by('drawer'));
@@ -194,13 +202,16 @@ export function fridgePlan({ setup, map, layout, width, height, depth }) {
   const pitch = L ? (fresh.y1 - drawerTop) / L : 0;
   shelfLevels.forEach((level, k) => {
     const by_ = drawerTop + (L - 1 - k) * pitch;
-    if (k < L - 1 || !levelsOfDrawers.length) {
+    // Bottles lie on wires, not on glass: the rack's level gets no board.
+    const rack = level.length === 1 && isBottleRack(level[0].row);
+    if (rack) racks.push({ x0: fresh.x0, x1: fresh.x1, y: by_ + RACK_LIFT });
+    if (!rack && (k < L - 1 || !levelsOfDrawers.length)) {
       if (by_ > fresh.y0 + 0.5) boards.push({ x0: fresh.x0, x1: fresh.x1, y: by_ });
     }
     for (const s of across(level, fresh.x0, fresh.x1)) {
       slots.set(s.entry.index, {
-        index: s.entry.index, part: 'shelf', kind: 'shelf', x: s.x, y: by_, z: 0,
-        length: s.w - 1, gap: pitch, depth: D - T, level: k,
+        index: s.entry.index, part: 'shelf', kind: 'shelf', x: s.x, y: by_ + (rack ? RACK_LIFT : 0), z: 0,
+        length: s.w - 1, gap: pitch - (rack ? RACK_LIFT : 0), depth: D - T, level: k, ...(rack ? { lies: true } : {}),
       });
     }
   });
@@ -303,7 +314,7 @@ export function fridgePlan({ setup, map, layout, width, height, depth }) {
     }
   }
 
-  return { card, W, H, D, T, fresh, freezer, dividers, boards, drawers, freezerBaskets, doors, slots, parts };
+  return { card, W, H, D, T, fresh, freezer, dividers, boards, racks, drawers, freezerBaskets, doors, slots, parts };
 }
 
 /* The run and headroom one fridge row is drawn with, for the size

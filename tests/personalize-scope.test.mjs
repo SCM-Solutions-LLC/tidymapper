@@ -402,10 +402,23 @@ function fridge1023() {
 const FRIDGE_TICKED = ['Leftovers', 'Fresh produce', 'Dairy & eggs', 'Condiments & sauces', 'Drinks', 'Raw meat & fish', 'Frozen meals', 'Frozen vegetables & fruit'];
 
 test('a ticked category goes where the plan already put it, never into a word inside another word', () => {
-  const plan = applyCategoryEdits(fridge1023(), FRIDGE_TICKED, { offered: SPACE_CFG.fridge.categories });
+  // Nothing named on the drinks shelf or in the crisper, so both chips need a place.
+  const bare = fridge1023();
+  bare.map[2].items = bare.map[2].items.filter((i) => i.name === 'Egg bin');
+  bare.map[3].items = [];
+  bare.map[7].items = bare.map[7].items.filter((i) => i.name !== 'Beer bottles');
+  const plan = applyCategoryEdits(bare, FRIDGE_TICKED, { offered: SPACE_CFG.fridge.categories });
   const where = (name) => plan.map.filter(m => m.items.some(i => i.name === name)).map(m => m.lv);
   assert.deepEqual(where('Raw meat & fish'), ['Bottom deli drawer'], 'raw meat belongs in the drawer that names it, never the vegetable crisper');
   assert.deepEqual(where('Fresh produce'), ['Left crisper drawer'], 'produce belongs in a crisper, not on the leftovers shelf');
   assert.deepEqual(where('Frozen vegetables & fruit'), ['Freezer: back and side'], 'frozen fruit belongs in the freezer, not the fresh fruit crisper');
   assert.deepEqual(where('Drinks'), ['Lower shelf']);
+});
+
+test('a ticked category the plan already names things for gets no item of its own', () => {
+  const plan = applyCategoryEdits(fridge1023(), FRIDGE_TICKED, { offered: SPACE_CFG.fridge.categories });
+  const names = plan.map.flatMap((m) => m.items.map((i) => i.name));
+  for (const generic of ['Drinks', 'Fresh produce']) assert.ok(!names.includes(generic), `${generic} sits beside its own things`);
+  assert.equal(plan.map[2].zone, 'Drinks · Eggs', 'the title is not added to either');
+  assert.ok(names.includes('Frozen vegetables & fruit'), 'a chip nothing on the map names still gets its item');
 });

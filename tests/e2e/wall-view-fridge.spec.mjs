@@ -1,6 +1,6 @@
 import { test, expect, devices } from 'playwright/test';
 import { validatePlan } from '../../supabase/functions/_shared/planSchema.js';
-import { PLAN_1218, SCAN_1218 } from '../fixtures/fridge-1216.mjs';
+import { PLAN_1218, SCAN_1218, PLAN_1224, SCAN_1224 } from '../fixtures/fridge-1216.mjs';
 
 /* The fridge in the wall view, and the item rules both wall views share
    (js/wallView.js). Saawan, 12-18, on the 3D view of a fridge: picking
@@ -199,4 +199,35 @@ test('what is in a drawer is drawn inside that drawer', async ({ page }) => {
   });
   expect(held.length).toBeGreaterThan(3);
   for (const h of held) expect(h.inside, `${h.name} sticks out of its drawer`).toBe(true);
+});
+
+/* The 12-24 live run: the built-in bottle rack was one more glass shelf with
+   three bottles standing on it. */
+test('bottles lie on the bottle rack, end on, in the front view', async ({ page }) => {
+  const served = validatePlan(structuredClone(PLAN_1224), { scan: SCAN_1224 });
+  expect(served.ok, served.errors.join('; ')).toBe(true);
+  await page.goto('/index.html');
+  await page.waitForFunction(() => typeof window.openPlanView === 'function');
+  await page.evaluate(async (plan) => {
+    const [{ normalizeAi }, { state }] = await Promise.all([import('/js/plan.js'), import('/js/state.js')]);
+    state.space = 'fridge'; state.setup = 'frenchdoor'; state.dims = null;
+    state.ai = normalizeAi(plan);
+    await window.openPlanView();
+  }, served.value);
+  await page.locator('#v3d-wall[data-layout="fridge"]').waitFor({ state: 'attached', timeout: 20_000 });
+  await page.waitForTimeout(550);
+  await expect(page.locator('.wv-rack-wire')).toHaveCount(1);
+  const seen = await page.evaluate(() => {
+    const v = window.__v3dView;
+    const lying = v.items.filter((i) => i.el.querySelector('.wv-end'));
+    const wire = v.host.querySelector('.wv-rack-wire').getBoundingClientRect();
+    return { names: [...new Set(lying.map((i) => i.name))],
+      boxes: lying.map((i) => i.el.querySelector('.wv-end').getBoundingClientRect()).map((r) => ({ w: r.width, h: r.height, gap: wire.top - r.bottom })) };
+  });
+  expect(seen.names.join()).toMatch(/beer bottle/i);
+  expect(seen.names).toHaveLength(1);
+  for (const b of seen.boxes) {
+    expect(Math.abs(b.w - b.h), 'a bottle seen from its end is round').toBeLessThan(1.5);
+    expect(Math.abs(b.gap), 'it rests on the wire').toBeLessThan(8);
+  }
 });
