@@ -180,8 +180,9 @@ test('the email escapes names, can be stopped, and never names the household', a
     name: 'Mom\n<b>& Dad</b>', space_type: 'pantry',
     plan: { map: [{ lv: 'Top shelf', zone: 'Snacks <img>', why: 'WHYLEAK', safety: { why: 'SAFELEAK' } }] },
   }, 'https://f.example/space-reminder');
-  assert.equal(mail.subject, 'Mom <b>& Dad</b>: 5-minute tidy');
+  assert.equal(mail.subject, 'Tidy reminder: Mom <b>& Dad</b>');
   assert.doesNotMatch(mail.html, /<b>|<img>/);
+  assert.match(mail.html, /Mom &lt;b&gt;&amp; Dad&lt;\/b&gt;[\s\S]*Top shelf[\s\S]*Snacks &lt;img&gt;/);
   assert.doesNotMatch(mail.html + mail.text, /LEAK|\u2014/);
   assert.equal(mail.headers['List-Unsubscribe'], '<https://f.example/space-reminder?off=t1>');
   assert.equal(mail.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');

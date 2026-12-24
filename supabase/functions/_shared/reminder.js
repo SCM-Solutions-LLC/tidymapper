@@ -44,16 +44,23 @@ export const reminderTitle = (name) => `${String(name || 'My space').replace(/\s
 /* Zones only. A row's reason and safety note can quote the household ("your
    3-year-old"), and calendars and inboxes are shared with people the plan
    was not. */
-export function reminderNotes(space, map) {
+export function reminderParts(space, map) {
   const [, ...checks] = upkeep(space);
-  const zones = (Array.isArray(map) ? map : []).filter((r) => r && r.zone).slice(0, 8)
-    .map((r) => `- ${r.lv ?? r.level}: ${r.zone}`);
+  return {
+    intro: `Set a timer for ${MINUTES} minutes and stop when it rings.`,
+    steps: ['Put strays back where they belong', ...checks],
+    zones: (Array.isArray(map) ? map : []).filter((r) => r && r.zone).slice(0, 8)
+      .map((r) => ({ level: String(r.lv ?? r.level), zone: String(r.zone) })),
+  };
+}
+
+export function reminderNotes(space, map) {
+  const { intro, steps, zones } = reminderParts(space, map);
   return [
-    `Set a timer for ${MINUTES} minutes and stop when it rings.`,
+    intro,
     '',
-    '1. Put strays back where they belong',
-    ...checks.map((c, i) => `${i + 2}. ${c}`),
-    ...(zones.length ? ['', 'Where things go:', ...zones] : []),
+    ...steps.map((s, i) => `${i + 1}. ${s}`),
+    ...(zones.length ? ['', 'Where things go:', ...zones.map((z) => `- ${z.level}: ${z.zone}`)] : []),
   ].join('\n');
 }
 
