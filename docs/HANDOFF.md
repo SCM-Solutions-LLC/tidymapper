@@ -3,13 +3,25 @@
 What is deployed, what is true of production, what is open, and why the code
 does the things that look arbitrary. Read it before changing anything.
 
-**Last refreshed: 2026-12-24 (quick plan).** History (dated
+**Last refreshed: 2026-12-24 (homepage message).** History (dated
 sessions, scorecard, closed items, and the full pre-trim text of every
 section condensed here) is in [`docs/handoff-archive.md`](handoff-archive.md).
 
 **Git wins.** This doc is refreshed per session, not per merge, so it can
 trail `main`. When it and `git log --oneline -20` disagree, git is right
 (CLAUDE.md). Re-derive specifics before acting on them (open item 8).
+
+## Homepage message (2026-12-24)
+
+- The hero sells fit, household and $0 ("A plan for every shelf, before you
+  buy a bin."), not photo-to-plan, which every rival reviewed also offers.
+  Wording only; the label-maker look is unchanged.
+- The lede no longer says "about ten minutes of questions": the quick plan
+  below made most of them optional. It leaves the 3D view to the sample.
+- "Cleaners go up high or behind a latch" describes `_shared/hazards.js`. If
+  those rules change, change the lede. Never promise that a product fits.
+- A new headline means re-running `scripts/render-og.mjs` and updating the two
+  image alts and `data/images.json`.
 
 ## Quick plan from the photos step (2026-12-24)
 
