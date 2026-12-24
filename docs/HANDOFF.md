@@ -59,6 +59,8 @@ trail `main`. When it and `git log --oneline -20` disagree, git is right
 - 3D now draws the bins packed in the wall view, with their own things in
   them, and moves them whole. Packing still happens in the wall view.
   `placementsWithSpots` carries the single units 3D does not report.
+- A turn stops drawing once the view is within `SEEN_PX` of its last drawing
+  (`onViewChange` in `scene.js`): 82 frames, not 120, for the same coast.
 - `touchend` on the canvas is cancelled: a tap's own click used to land on
   whatever the move bar put under the finger.
 

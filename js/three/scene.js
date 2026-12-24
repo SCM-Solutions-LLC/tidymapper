@@ -1572,6 +1572,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     const fading=apart.begin();
     const moving=glide.apply(gliding());
     renderer.render(scene, camera);
+    drawnFrom.copy(camera.position);
     glide.restore();
     apart.end();
     if(moving||flying||fading) requestRender();
@@ -1581,7 +1582,21 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     cancelAnimationFrame(raf);
     raf=requestAnimationFrame(renderFrame);
   }
-  controls.addEventListener('change', requestRender);
+  /* A turn coasts for some 120 frames, and in about half of them nothing on
+     screen moves by a pixel anyone could see. Those are not worth drawing: the
+     coast stops once the view is this near to where it was last drawn. Measured
+     from the last drawing, not the last step, so a slow turn still adds up. In
+     px for something as far from the middle as the camera is, so the things on
+     the shelves have moved far less. */
+  const SEEN_PX=0.15;
+  const drawnFrom=new THREE.Vector3(Infinity,0,0);
+  function onViewChange(){
+    const tall=renderer.domElement.height/renderer.getPixelRatio();
+    const px=camera.position.distanceTo(drawnFrom)/camera.position.distanceTo(controls.target)
+      *tall/2/Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
+    if(!(px<SEEN_PX)) requestRender();
+  }
+  controls.addEventListener('change', onViewChange);
   requestRender();
 
   /* Where the reader has turned the drawing to, so a rebuild (a shelf added,
@@ -1610,7 +1625,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     disposed=true;
     controls.removeEventListener('start', onTurn);
     cancelAnimationFrame(raf);
-    controls.removeEventListener('change', requestRender);
+    controls.removeEventListener('change', onViewChange);
     controls.dispose();
     const geometries=new Set(),materials=new Set(),textures=new Set();
     scene.traverse(o=>{
