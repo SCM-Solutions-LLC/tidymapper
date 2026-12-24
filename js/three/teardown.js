@@ -249,6 +249,9 @@ export function createTeardown({ scene, camera, controls, canvas, items, surface
   function resize(insets){
     if(insets) inset={ ...inset, ...insets };
     if(!on) return;
+    // A frame with no room in it (hidden, or a pixel wide for a moment) would
+    // be laid out miles long, and everything would have to glide back from there.
+    if(size().w<40||size().h<40) return;
     shiftView();
     arrange();
     flyTo(facing(),new THREE.Vector3());

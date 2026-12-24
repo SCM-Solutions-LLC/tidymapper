@@ -198,6 +198,22 @@ test('the pieces come apart over several frames and the real places never change
   expect(out.now).toEqual(out.home);
 });
 
+test('a drawing squeezed to nothing for a moment does not throw the pieces away', async ({ page }) => {
+  await openViewer(page);
+  await page.locator('#v3d-apart-btn').click();
+  const [before, squeezed] = await page.evaluate(() => {
+    const v = window.__v3dView, c = v.renderer.domElement;
+    const far = () => Math.round(Math.max(...v.apart.drawn().poses.map(({ p }) => p.length())));
+    const was = far();
+    c.style.width = '1px'; v.setSize();
+    const now = far();
+    c.style.width = ''; v.setSize();
+    return [was, now];
+  });
+  expect(before).toBeGreaterThan(1);
+  expect(squeezed).toBe(before);
+});
+
 test('a mixed box lights up whole when it is chosen, not just one packet of it', async ({ page }) => {
   await openViewer(page);
   await page.locator('#v3d-canvas').scrollIntoViewIfNeeded();
