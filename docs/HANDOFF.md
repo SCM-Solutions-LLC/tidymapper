@@ -25,8 +25,8 @@ trail `main`. When it and `git log --oneline -20` disagree, git is right
 - At most 60 reminder emails in 24 hours, because sign-in codes share Resend's
   100 a day. Over that they go out later, and one a day late is skipped. Raise
   `MAX_REMINDERS_PER_DAY` only with a bigger Resend plan.
-- `20261224130000_space_reminders.sql` must be applied BEFORE the functions
-  deploy. Pause all sending with `select cron.unschedule('send-reminders')`.
+- `20261224132641_space_reminders.sql` was applied to production on
+  2026-12-24, before the functions deployed. Pause all sending with `select cron.unschedule('send-reminders')`.
 
 ## Homepage message (2026-12-24)
 
