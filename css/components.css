@@ -989,6 +989,15 @@ body[data-flow="1"] .site-footer{display:none}
 }
 @keyframes wz-spin{to{transform:rotate(360deg)}}
 .wz-detected{margin-top:22px;padding:20px 22px;border:var(--rule);border-radius:var(--radius);background:var(--stock)}
+/* the scroll margin keeps the panel clear of the sticky Continue bar */
+.wz-quick{margin-top:22px;scroll-margin-bottom:104px;padding:20px 22px;border:var(--rule-2);border-radius:var(--radius);background:var(--stock)}
+.wz-quick .wd-h{margin:0 0 6px;font-family:var(--sans);font-weight:700;font-size:var(--fs-xl);line-height:1.25;color:var(--ink)}
+.wz-quick .wd-sub{font-size:var(--fs-sm);color:var(--ink-2);margin:0 0 18px}
+.wz-quick .wk-h{font-size:var(--fs-ui);font-weight:600;color:var(--ink-2);margin:0 0 12px}
+.wz-quick .chip{min-height:44px}
+.wz-quick .btn{margin-top:18px}
+.wz-quick #quick-plan-note{margin:10px 0 0;color:var(--clay)}
+.wz-quick #quick-plan-note:empty{display:none}
 .wz-detected .wd-h{font-family:var(--sans);font-weight:700;font-size:var(--fs-ui);margin:0 0 4px;color:var(--ink)}
 .wz-detected .wd-sub{font-size:var(--fs-sm);color:var(--ink-3);margin:0 0 13px}
 .wz-detected .wd-chips{display:flex;flex-wrap:wrap;gap:8px}

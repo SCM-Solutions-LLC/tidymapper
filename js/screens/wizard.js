@@ -20,7 +20,7 @@
    ============================================================ */
 import {
   ROOMS, AREAS, SPACE_CFG, STYLESETS, SETUP_TYPES, SETUP_DIMS, ROOMY, INSIDE_DEPTH,
-  KID_AGES, MOBILITY_NEEDS, PET_TYPES, EFFORT_OPTS, SHOPPING_OPTS,
+  KID_AGES, KID_AGE_YEARS, MOBILITY_NEEDS, PET_TYPES, EFFORT_OPTS, SHOPPING_OPTS,
   roomFor, areaFor, goalIdFor, mergePrefs, optionsForHousehold,
   fmtFt, measureSummary, art, HOME_CONSTRAINTS, constraintsFor, dimsMeasured,
 } from '../wizard-data.js';
@@ -189,7 +189,7 @@ export function applyScanAnswers(scan){
     syncDims(false);
     if(scan.shelfCount && state.dims) state.dims.shelves = scan.shelfCount;
   }
-  if(!state.catsTouched && scan.categories.length) state.cats = scan.categories.slice();
+  if(!state.catsTouched && scan.categories.length) state.cats = optionsForHousehold(scan.categories, state.household);
   state.detected = scan.items.map(i => i.name);
   if(!state.ownedTouched) state.owned = scan.containers.map(c => ({ type: c.type, count: c.count }));
   /* Pets and styles, each only while the user has not answered that step. */
@@ -849,8 +849,14 @@ function renderHouseholdNotes(){
 
 /* Presence stays the canonical 'yes'/'no' strings the rest of the app expects. */
 function syncHouseholdPresence(){
-  const h = state.household;
   state.householdTouched = true;   // a counter moved: the answer is theirs now
+  state.householdQuick = false;    // and so are the counts
+  pruneForHousehold();
+}
+
+/* Keep presence, ages, types and the kid-only picks in step with the counts. */
+function pruneForHousehold(){
+  const h = state.household;
   h.kids.present = (h.kidCount || 0) > 0 ? 'yes' : 'no';
   if(h.kids.present === 'no') h.kids.ages = [];
   h.pets.present = (h.petCount || 0) > 0 ? 'yes' : 'no';
@@ -869,6 +875,62 @@ function syncHouseholdPresence(){
       state.goal = kept.length ? goalIdFor(kept[0]) : null;
     }
   }
+}
+
+/* ---------- the photo step's one safety question ----------
+   A quick plan skips the household step, but children and animals decide
+   where cleaners, blades and small things may go, so that much is asked with
+   the photos. It writes the same household the full step does. `householdQuick`
+   marks counts nobody gave: "Kids under 10" is not "1 kid". */
+export const SAFETY_NONE = 'None of these';
+const SAFETY_KIDS = 'Kids under 10';
+const SAFETY_PETS = { 'Dog': 'Dog', 'Cat': 'Cat', 'Other pet': 'Other' };
+export const SAFETY_OPTIONS = [SAFETY_KIDS, ...Object.keys(SAFETY_PETS), SAFETY_NONE];
+const YOUNG_MAX = 9;
+const isYoungAge = (a) => !KID_AGE_YEARS[a] || KID_AGE_YEARS[a][0] <= YOUNG_MAX;
+
+/* What is ticked now, whoever ticked it: this question, the household step,
+   or a pet the photos showed. Empty means nobody has answered. */
+export function safetySelection(){
+  const h = state.household;
+  const ages = h.kids.ages || [], types = h.pets.types || [];
+  const on = [];
+  if((h.kidCount || 0) > 0 && (!ages.length || ages.some(isYoungAge))) on.push(SAFETY_KIDS);
+  if((h.petCount || 0) > 0){
+    Object.keys(SAFETY_PETS).forEach(o => { if(types.includes(SAFETY_PETS[o])) on.push(o); });
+    if(!types.length) on.push('Other pet');   // a pet nobody named
+  }
+  return on.length || !state.householdTouched ? on : [SAFETY_NONE];
+}
+
+export function toggleSafety(option){
+  const h = state.household;
+  const adding = !safetySelection().includes(option);
+  const dropYoungKids = () => {
+    h.kids.ages = (h.kids.ages || []).filter(a => !isYoungAge(a));
+    if(!h.kids.ages.length) h.kidCount = 0;   // a teen they told us about stays
+  };
+  if(!state.householdTouched) state.householdQuick = true;
+  if(option === SAFETY_NONE){
+    dropYoungKids();
+    h.petCount = 0;
+    h.pets.types = [];
+  }else if(option === SAFETY_KIDS){
+    if(adding){ h.kidCount = Math.max(1, h.kidCount || 0); h.kids.ages = []; }
+    else dropYoungKids();
+  }else{
+    const type = SAFETY_PETS[option];
+    const types = (h.pets.types || []).filter(t => t !== type);
+    if(adding) types.push(type);
+    h.pets.types = types;
+    h.petCount = types.length ? Math.max(types.length, h.petCount || 0) : 0;
+  }
+  pruneForHousehold();
+  /* Unticking the last one takes the answer back. It is not "none": that is
+     its own button, because it is the answer that relaxes the rules. */
+  const answered = adding || !state.householdQuick || h.kidCount > 0 || h.petCount > 0;
+  state.householdTouched = answered;
+  if(!answered) state.householdQuick = false;
 }
 
 function renderKidAges(){
@@ -1120,6 +1182,7 @@ function renderReviewSummary(){
     /* Two adults is the wizard's starting count, not something anyone said,
        and this row presented it as heard. Same treatment as Effort below. */
     ['Who uses it', petsFromPhotos() ? `${people} (pets from your photos, tap Edit to change)`
+      : state.householdQuick ? safetySelection().join(', ').replace(SAFETY_NONE, 'No kids under 10, no pets')
       : householdAnswered() ? people : dflt(people), 'household'],
     /* Mobility, pet types and the free-text note were all collected, all
        forwarded to the model, and none of them appeared here — on the one

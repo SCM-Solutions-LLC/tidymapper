@@ -70,6 +70,7 @@
  * @property {string} shoppingPref              'Use what I have' | 'Open to a few ideas'
  * @property {boolean} shoppingTouched
  * @property {boolean} householdTouched          a counter on the household step was moved
+ * @property {boolean} householdQuick            answered by the photo step's one question, so the counts are ours
  * @property {boolean} upgrades
  * @property {string} afterMode
  * @property {Dims|null} dims                   inches — the plan and 3D contract
@@ -148,7 +149,7 @@ export const state = {
      recommendations on the strength of an answer nobody gave.
      Same shape as setupTouched/catsTouched: keep the default, remember that
      it is ours. */
-  effortTouched:false, shoppingTouched:false, householdTouched:false,
+  effortTouched:false, shoppingTouched:false, householdTouched:false, householdQuick:false,
   detected:[],     // item labels surfaced on the photos step
   /* The quick photo read (scan-space). The steps after the photos pre-fill
      from it, each only while the user has not answered it themselves. */
@@ -322,6 +323,9 @@ const ANSWER_DEFAULTS = {
      answered. Same shape as the other touched flags: set by the first change
      to a counter (js/screens/wizard.js), persisted with the answers. */
   householdTouched:false,
+  /* The photo step's one question says who is at home, not how many. While
+     this is set the counts are placeholders, and nothing may state them. */
+  householdQuick:false,
   upgrades:false, afterMode:'Use existing containers',
   dims:null,
 };

@@ -2,6 +2,7 @@ import { MAP, EXISTING, STEPS, AFTER_MODES, DEMO_CATS } from '../data.js';
 import { SVG, ICON, iconFor } from '../icons.js';
 import { state, persistGuestDraft, isMetric, currentPlanInstance, planInstanceIsCurrent, householdAnswered } from '../state.js';
 import { escapeHtml, toast } from '../ui.js';
+import { safetySelection, SAFETY_NONE } from './wizard.js';
 import { activeSafetyNotes, activeProductNeeds, activeGeometry, activeMapV2, renderZones, modelLabel } from '../plan.js';
 import { wallViewFits } from '../wallView.js';
 import { PART_LAYOUTS } from '../wallParts.js';
@@ -138,9 +139,12 @@ export function buildResults(){
        a chip is a statement. Until the household step was answered there is
        nothing here to state; a reach need, listed below, counts as answering. */
     const answered=householdAnswered();
-    if(answered && h.adults) parts.push(h.adults+(h.adults===1?' adult':' adults'));
-    if(answered && h.kidCount) parts.push(h.kidCount+(h.kidCount===1?' kid':' kids'));
-    if(answered && h.petCount) parts.push(h.petCount+(h.petCount===1?' pet':' pets'));
+    const counted=answered && !state.householdQuick;
+    if(counted && h.adults) parts.push(h.adults+(h.adults===1?' adult':' adults'));
+    if(counted && h.kidCount) parts.push(h.kidCount+(h.kidCount===1?' kid':' kids'));
+    if(counted && h.petCount) parts.push(h.petCount+(h.petCount===1?' pet':' pets'));
+    // The photo step asked who, not how many, so the chip says who.
+    if(state.householdQuick) parts.push(...safetySelection().filter(o=>o!==SAFETY_NONE));
     /* Mobility belongs here more than the counts do. A plan for a household
        with a reach limitation is built around it — the safety notes argue from
        it, the zones are placed for it — and the chip row listed "2 adults"

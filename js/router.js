@@ -309,14 +309,22 @@ export function go(id, opts={}){
 /* The analysis loads with the report (js/planScreens.js), warmed from the
    first wizard step, so it is usually here already. Leaving the loading
    screen before it arrives abandons a run that never began, so it does not
-   begin; a dropped connection goes back to Review rather than leaving a
-   spinner running over nothing. */
-function startAnalysis(){
+   begin; a dropped connection goes back to Review (or the photos
+   step, for a quick plan) rather than leaving a spinner running over nothing. */
+function startAnalysis(from='review'){
   loadLoading().then(m=>{ if(current==='loading') m.runLoading(); }, ()=>{
     if(current!=='loading') return;
     toast('Could not start the analysis. Check your connection and try again.');
-    go('review');
+    go(from);
   });
+}
+/* "Build my plan now" on the photos step: what Review's button does, without
+   the questions in between. Every answer skipped stays marked as ours. */
+export function startQuickPlan(){
+  state.capture='photos';
+  state.returnToReview=false;
+  go('loading');
+  startAnalysis('capture');
 }
 export function goNext(){
   const cfg=FLOW_SCREENS[current];
