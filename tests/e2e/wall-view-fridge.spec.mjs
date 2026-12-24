@@ -1,6 +1,6 @@
 import { test, expect, devices } from 'playwright/test';
 import { validatePlan } from '../../supabase/functions/_shared/planSchema.js';
-import { PLAN_1218, SCAN_1218, PLAN_1224, SCAN_1224 } from '../fixtures/fridge-1216.mjs';
+import { PLAN_1218, SCAN_1218, PLAN_1224, SCAN_1224, PLAN_RERUN4, SCAN_RERUN4 } from '../fixtures/fridge-1216.mjs';
 
 /* The fridge in the wall view, and the item rules both wall views share
    (js/wallView.js). Saawan, 12-18, on the 3D view of a fridge: picking
@@ -230,4 +230,41 @@ test('bottles lie on the bottle rack, end on, in the front view', async ({ page 
     expect(Math.abs(b.w - b.h), 'a bottle seen from its end is round').toBeLessThan(1.5);
     expect(Math.abs(b.gap), 'it rests on the wire').toBeLessThan(8);
   }
+});
+
+/* Re-run 4 (12-23, live): eggs lay on the bottle rack's wires, a door bin
+   stood empty, the leftovers tray was not drawn, the La Croix was a bottle
+   and the potatoes were apples. */
+test('the fourth live run draws its rack, bins, tray, cans and potatoes right', async ({ page }) => {
+  const served = validatePlan(structuredClone(PLAN_RERUN4), { scan: SCAN_RERUN4 });
+  expect(served.ok, served.errors.join('; ')).toBe(true);
+  await page.goto('/index.html');
+  await page.waitForFunction(() => typeof window.openPlanView === 'function');
+  await page.evaluate(async (plan) => {
+    const [{ normalizeAi }, { state }] = await Promise.all([import('/js/plan.js'), import('/js/state.js')]);
+    state.space = 'fridge'; state.setup = 'frenchdoor'; state.dims = null;
+    state.ai = normalizeAi(plan);
+    await window.openPlanView();
+  }, served.value);
+  await page.locator('#v3d-wall[data-layout="fridge"]').waitFor({ state: 'attached', timeout: 20_000 });
+  await page.waitForTimeout(550);
+  const seen = await page.evaluate(() => {
+    const v = window.__v3dView;
+    const has = (sel) => [...new Set(v.items.filter((i) => i.el.querySelector(sel)).map((i) => i.name))].sort();
+    return {
+      lying: has('.wv-end'), tray: has('.wv-tray'), potato: has('.wv-potato'),
+      kinds: Object.fromEntries(v.items.map((i) => [i.name, i.kind])),
+      empty: v.surfaces.filter((s) => s.kind === 'door' && !v.items.some((i) => i.sk === s.key)).map((s) => s.key),
+      bins: v.surfaces.filter((s) => s.kind === 'door').length,
+      names: [...new Set(v.items.map((i) => i.name))],
+    };
+  });
+  expect(seen.lying).toEqual(['LaCroix sparkling water', 'Modelo Especial cans']);
+  expect(seen.kinds['LaCroix sparkling water']).toBe('can');
+  expect(seen.bins).toBe(6);
+  expect(seen.empty, 'a door bin drawn empty').toEqual([]);
+  expect(seen.tray).toEqual(['Takeout leftovers containers']);
+  expect(seen.potato).toEqual(['Potatoes']);
+  expect(seen.names).not.toContain('Dairy');
+  expect(seen.names).not.toContain('Bread spread jar');
 });

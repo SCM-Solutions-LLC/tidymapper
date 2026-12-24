@@ -12,7 +12,7 @@ function clamp(value,min,max){ return Math.max(min,Math.min(max,value)); }
    drawn as two drawers got a 3-inch top drawer over a 31-inch one. Scenario
    authors who set their own fractions still get exactly those. */
 export function evenShelfFracs(count){
-  const n=clamp(Math.round(Number(count)||1),1,12);
+  const n=clamp(Math.round(Number(count)||1),1,LEVELS_MAX);
   if(n===1) return [0.5];
   return Array.from({length:n},(_,i)=>0.92*(i+1)/n);
 }
@@ -26,7 +26,7 @@ export function evenShelfFracs(count){
    twelve boards end at 0.849). Used wherever a geometry says
    `levelsAre: 'boards'`. */
 export function roomShelfFracs(count){
-  const n=clamp(Math.round(Number(count)||1),1,12);
+  const n=clamp(Math.round(Number(count)||1),1,LEVELS_MAX);
   return Array.from({length:n},(_,i)=>0.92*(i+1)/(n+1));
 }
 
@@ -38,9 +38,13 @@ function meansBoards(geometry){
   return !!(geometry&&geometry.levelsAre==='boards');
 }
 
+/* The most levels a plan is drawn with. A shelf added by hand stops at
+   twelve; a French-door fridge with a row for each of its six door bins
+   comes to fourteen (planSchema.js PLAN_ROWS_MAX). */
+export const LEVELS_MAX=14;
 export function normalizeViewerGeometry(geometry,layoutType){
   const source=geometry||{};
-  const shelfCount=clamp(Math.round(Number(source.shelfCount)||5),1,12);
+  const shelfCount=clamp(Math.round(Number(source.shelfCount)||5),1,LEVELS_MAX);
   const valid=Array.isArray(source.shelfYFracs)&&source.shelfYFracs.length===shelfCount&&
     source.shelfYFracs.every((value,index,all)=>Number.isFinite(Number(value))&&Number(value)>=0&&
       Number(value)<=1&&(index===0||Number(value)>Number(all[index-1])));
@@ -84,7 +88,7 @@ export function resampleShelfFracs(fracs,count,boards){
    dragged out by hand. The count is now applied on top of their spacing;
    "Space evenly" is the button that deliberately resets it. */
 export function geometryWithShelfCount(geometry,count,{ preserveSpacing=true }={}){
-  const shelfCount=clamp(Math.round(Number(count)||1),1,12);
+  const shelfCount=clamp(Math.round(Number(count)||1),1,LEVELS_MAX);
   const boards=meansBoards(geometry);
   const shelfYFracs=preserveSpacing
     ?resampleShelfFracs(normalizeViewerGeometry(geometry).shelfYFracs,shelfCount,boards)
@@ -120,7 +124,7 @@ export function geometryWithShelfHeight(geometry,index,height){
    @param {any} geometry @param {number[]} rowIds  the shelf rows, in order */
 export function levelRowsFor(geometry,rowIds){
   const ids=Array.isArray(rowIds)?rowIds:[];
-  const n=clamp(Math.round(Number(geometry&&geometry.shelfCount)||ids.length||1),1,12);
+  const n=clamp(Math.round(Number(geometry&&geometry.shelfCount)||ids.length||1),1,LEVELS_MAX);
   const kept=geometry&&geometry.levelRows;
   if(Array.isArray(kept)&&kept.length===n&&kept.every(Array.isArray)){
     const flat=kept.flat();
@@ -204,7 +208,7 @@ export function geometryWithShelfBelow(geometry,index,rowIds){
    came, srcRows aside. */
 export function mapForShelfCount(map,count){
   const rows=Array.isArray(map)?map:[];
-  const shelfCount=clamp(Math.round(Number(count)||rows.length||1),1,12);
+  const shelfCount=clamp(Math.round(Number(count)||rows.length||1),1,LEVELS_MAX);
   const srcIndex=(row,index)=>Number.isInteger(row.shelfIndex)?row.shelfIndex:index;
   if(rows.length<=shelfCount) return rows.map((row,index)=>({...row,srcRows:[srcIndex(row,index)]}));
   const buckets=Array.from({length:shelfCount},()=>[]);

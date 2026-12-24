@@ -136,7 +136,7 @@ test('the prompt asks for seenSetup from the validator\'s own list and calls it 
    nothing here is enforced by the validator, which stays as loose as it was. */
 test('the prompt states the fridge food-safety and consistency rules', () => {
   const fn = readFileSync(new URL('../supabase/functions/analyze-space/index.ts', import.meta.url), 'utf8');
-  assert.match(fn, /when raw meat or fish is in their contents or in the photos, it goes on the lowest level[^\n]*never shares a shelf or drawer with ready-to-eat food/);
+  assert.match(fn, /when raw meat or fish is in their contents or in the photos, it goes on the lowest level[^\n]*never shares a row with other food, produce included/);
   assert.match(fn, /Keep produce in the crisper drawers/);
   assert.match(fn, /a row never lists an item a step moves off that row/);
 });

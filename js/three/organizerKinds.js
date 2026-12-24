@@ -112,7 +112,24 @@ export function selectedProductNeeds(productNeeds,shopping){
   }).filter(Boolean);
 }
 
-export function organizerSpecFor({surface,row,itemKind,space,styles,prefs,productNeeds,existingText}){
+/* A tray or a clear bin the plan told the reader to use again on this very
+   level: "Use it as the leftovers tray on the middle shelf." Only a line that
+   names the whole level counts, so the bottle rack under the middle shelf
+   gets none. Re-run 4 of a real fridge (12-24) planned the tray, put a step on
+   it, and drew the boxes standing on bare glass. */
+function reusedHere(uses,row){
+  const level=norm(String(row&&(row.lv||row.level)||'').split(':')[0]);
+  if(!level) return null;
+  for(const use of uses||[]){
+    const text=norm(use);
+    if(!` ${text} `.includes(` ${level} `)) continue;
+    if(/\btrays?\b/.test(text)) return 'tray';
+    if(/\bbins?\b/.test(text)) return 'clear-bin';
+  }
+  return null;
+}
+
+export function organizerSpecFor({surface,row,itemKind,space,styles,prefs,productNeeds,existingText,existingUses}){
   if(surface==='rod') return null;
   const need=matchingNeed(productNeeds,row);
   if(need){
@@ -135,6 +152,9 @@ export function organizerSpecFor({surface,row,itemKind,space,styles,prefs,produc
 
   if(['door','pegboard'].includes(surface)) return null;
 
+  const reused=surface==='shelf'?reusedHere(existingUses,row):null;
+  if(reused) return {type:reused,source:'reuse'};
+
   const choices=norm([...(styles||[]),...(prefs||[])].join(' '));
   if(/basket|woven|hidden storage/.test(choices)) return {type:'basket',source:'style'};
   if(/clear container|clear acrylic/.test(choices)) return {type:'clear-bin',source:'style'};
@@ -152,7 +172,7 @@ export function organizerSpecFor({surface,row,itemKind,space,styles,prefs,produc
   return null;
 }
 
-export const ORGANIZER_TYPES=['clear-bin','basket','divider','turntable','riser','door-rack','hook-rack'];
+export const ORGANIZER_TYPES=['clear-bin','tray','basket','divider','turntable','riser','door-rack','hook-rack'];
 
 /* The organizers in a scene, grouped the way the viewer's summary lists
    them. The old summary grouped by type alone and summed quantities, so a

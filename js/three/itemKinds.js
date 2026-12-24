@@ -2,6 +2,10 @@
    should read as the thing named in the plan, not as interchangeable boxes. */
 
 const RULES = [
+  // Drinks sold in cans, before "water" and "beer" read them as bottles. A
+  // case of them is a box, and a bottle that says so stays a bottle.
+  ['container', /(?:la ?croix|seltzer|beer|soda|water|shakes?)\b.*\b(?:box|case|pack)\b/i],
+  ['can', /^(?!.*\bbottles?\b).*(?:\b(?:beer|soda|drink|seltzer|water) cans?\b|la ?croix|seltzer|sparkling water)/i],
   ['shoe', /shoe|boot|sneaker|slipper/i],
   ['linen', /towel|linen|bedding|blanket|duvet|sheet|pillow|washcloth|knit|tee|sweater|folded/i],
   ['bottle', /bottle|spray|refill|skincare|makeup|shampoo|conditioner|lotion|cleaner|drink|coffee|tea|sauce|juice|milk|beer|soda|wine|water|ketchup|mustard|mayo|creamer|dressing|syrup|\boils?\b|vinegar/i],
@@ -23,6 +27,11 @@ export function semanticItemKind(name, surface) {
   }
   return surface === 'drawer' ? 'small-item' : 'container';
 }
+
+/* A potato is brown and has no stem. The palette deals colours in turn, and
+   a round red thing with a stem reads as an apple. */
+const POTATO = /\b(?:potato(?:es)?|yams?)\b/i;
+export const isPotato = name => POTATO.test(String(name || ''));
 
 export const ITEM_HEIGHTS = {
   garment: { s: 14, m: 20, l: 28 },

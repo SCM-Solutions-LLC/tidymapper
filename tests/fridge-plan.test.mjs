@@ -100,3 +100,16 @@ test('a bottle rack row is drawn as a rack: no glass under it, and bottles lie o
   const named = plan('frenchdoor', rows.map((r) => ({ ...r, lv: r.lv === 'Bottle rack' ? 'Middle shelf' : r.lv, zone: 'Bottle rack' })), null);
   assert.equal(named.racks.length, 0);
 });
+
+test('one row for a shelf and the rack is drawn as a shelf', () => {
+  const at = (lv) => plan('frenchdoor', [{ lv: 'Top shelf', surface: 'shelf', shelfIndex: 0 }, { lv, surface: 'shelf', shelfIndex: 1 }], null).racks.length;
+  assert.equal(at('Lower shelf and bottle rack'), 0);
+  assert.equal(at('Bottle rack and lower shelf'), 0);
+  assert.equal(at('Bottle rack under the middle shelf'), 1);
+});
+
+test('door rows hang in the bins they name', () => {
+  const rows = ['Left door: middle bin', 'Left door: bottom bin'].map((lv, i) => ({ lv, surface: 'door', shelfIndex: i }));
+  const p = plan('frenchdoor', rows, null);
+  assert.deepEqual([p.slots.get(0).bin, p.slots.get(1).bin], [1, 2], 'the top bin is the empty one');
+});

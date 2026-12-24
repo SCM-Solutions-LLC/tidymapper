@@ -19,9 +19,19 @@ test('style and reuse choices produce baskets, clear bins, and dividers',()=>{
   assert.equal(organizerSpecFor({...base,productNeeds:[],existingText:'Reuse: 2 baskets'}).type,'basket');
 });
 
+test('a tray the plan says to use again is drawn on the level it names',()=>{
+  const uses=['Existing tray Use it as the leftovers tray on the middle shelf.','Takeout containers Stack them in the tray and keep lids facing out.'];
+  const at=lv=>organizerSpecFor({...base,row:{lv,zone:'Takeout'},space:'fridge',productNeeds:[],existingUses:uses});
+  assert.deepEqual(at('Middle shelf: leftovers'),{type:'tray',source:'reuse'});
+  assert.equal(at('Lower shelf'),null);
+  assert.equal(at('Bottle rack under the middle shelf'),null,'the rack hanging under it is another level');
+  assert.equal(at(''),null);
+  assert.equal(organizerSpecFor({...base,surface:'drawer',row:{lv:'Middle shelf'},space:'fridge',productNeeds:[],existingUses:uses}),null);
+});
+
 test('rods and pegboards stay open and every returned type is renderable',()=>{
   assert.equal(organizerSpecFor({...base,surface:'rod',productNeeds:[{type:'basket',targetZone:'Every zone'}]}),null);
-  for(const type of ORGANIZER_TYPES) assert.ok(['clear-bin','basket','divider','turntable','riser','door-rack','hook-rack'].includes(type));
+  for(const type of ORGANIZER_TYPES) assert.ok(['clear-bin','tray','basket','divider','turntable','riser','door-rack','hook-rack'].includes(type));
 });
 
 test('checked shopping choices drive exact 3D product dimensions and quantity',()=>{

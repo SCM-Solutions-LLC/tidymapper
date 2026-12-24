@@ -11,7 +11,7 @@ const WIDTHS={
 };
 
 const ORGANIZER_WIDTHS={
-  'clear-bin':11,basket:12,divider:12,turntable:12,riser:14,'door-rack':16,'hook-rack':16,
+  'clear-bin':11,tray:12,basket:12,divider:12,turntable:12,riser:14,'door-rack':16,'hook-rack':16,
 };
 
 function clamp(value,min,max){ return Math.max(min,Math.min(max,value)); }

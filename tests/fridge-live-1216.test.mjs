@@ -8,7 +8,7 @@ import { validatePlan } from '../supabase/functions/_shared/planSchema.js';
 import { readFileSync } from 'node:fs';
 import { SETUP_TYPES, SPACE_CFG } from '../js/wizard-data.js';
 import { fridgePlan } from '../js/three/fridgePlan.js';
-import { PLAN_1216, SCAN_1216, PLAN_1217, SCAN_1217, PLAN_1218, SCAN_1218, PLAN_1224, SCAN_1224 } from './fixtures/fridge-1216.mjs';
+import { PLAN_1216, SCAN_1216, PLAN_1217, SCAN_1217, PLAN_1218, SCAN_1218, PLAN_1224, SCAN_1224, PLAN_RERUN4, SCAN_RERUN4 } from './fixtures/fridge-1216.mjs';
 import { untrustedContextBlock } from '../supabase/functions/_shared/promptContext.js';
 
 /* The live French-door run of 2026-12-16 (tests/fixtures/fridge-1216.mjs).
@@ -307,20 +307,20 @@ test('the photo read says which door bin a thing is in, and the analysis is told
 test('a door bin no row covers gets its own row, with what the photos show in it', () => {
   const plan = rerun3();
   const at = plan.map.findIndex((r) => r.level === 'Right door: bottom bin');
-  assert.equal(at, 9, 'after the right door\'s other row, before the freezer');
+  assert.equal(at, 11, 'after the right door\'s other rows, before the freezer');
   const bin = plan.map[at];
   assert.deepEqual(bin.items.map((i) => i.name).sort(), ['Hot sauce', 'Ketchup']);
   assert.match(bin.zone, /Ketchup/);
-  const left = plan.map.find((r) => /^Left door: middle/.test(r.level));
-  assert.deepEqual(left.items.map((i) => i.name), ['Coffee creamer', 'Pickles/olives jar']);
-  assert.doesNotMatch(left.zone, /ketchup|hot sauce/i, 'the other door no longer names them');
+  const left = plan.map.filter((r) => /^Left door: (?:middle|bottom)/.test(r.level));
+  assert.deepEqual(left.flatMap((r) => r.items.map((i) => i.name)), ['Coffee creamer', 'Pickles/olives jar']);
+  for (const r of left) assert.doesNotMatch(r.zone, /ketchup|hot sauce/i, 'the other door no longer names them');
   assert.deepEqual(plan.map[3].items.map((i) => i.name), ['Beer bottles'], 'the bottle rack keeps its bottles');
   // Every index that points at a row still points at the same one.
   assert.deepEqual(plan.map.map((r) => r.shelfIndex), plan.map.map((_, i) => i));
-  assert.equal(plan.geometry.shelfCount, 11);
-  assert.equal(plan.geometry.shelfYFracs.length, 11);
-  assert.deepEqual(plan.layout.sections.map((s) => s.rows), [[0, 1, 2, 3], [4, 5, 10], [6, 7, 8, 9]]);
-  assert.deepEqual(plan.steps.find((s) => /condiments/.test(s.task)).rows, [6, 7, 8, 9], 'the door step covers it too');
+  assert.equal(plan.geometry.shelfCount, 13);
+  assert.equal(plan.geometry.shelfYFracs.length, 13);
+  assert.deepEqual(plan.layout.sections.map((s) => s.rows), [[0, 1, 2, 3], [4, 5, 12], [6, 7, 8, 9, 10, 11]]);
+  assert.deepEqual(plan.steps.find((s) => /condiments/.test(s.task)).rows, [6, 7, 8, 9, 10, 11], 'the door step covers it too');
   assert.match(prompt, /Every bin belongs to a row/);
 });
 
@@ -328,16 +328,16 @@ test('with no row left to add, or nothing seen in it, the bin joins the nearest 
   const empty = structuredClone(SCAN_1224);
   for (const it of empty.items) if (it.door === 'right bottom') delete it.door;
   const plan = rerun3(PLAN_1224, empty);
-  assert.equal(plan.map.length, 10);
-  assert.equal(plan.map[8].level, 'Right door: top, middle and bottom bins');
+  assert.equal(plan.map.length, 12);
+  assert.equal(plan.map[10].level, 'Right door: middle and bottom bins');
 });
 
 test('a fridge whose door rows do not name both doors is left as it is', () => {
   const raw = structuredClone(PLAN_1224);
   raw.map[8].level = 'Door: other bins';
   const plan = rerun3(raw);
-  assert.equal(plan.map.length, 10);
-  assert.equal(plan.map[8].level, 'Door: other bins');
+  assert.equal(plan.map.length, 11, 'only the left door\'s own two-bin row is divided');
+  assert.equal(plan.map[9].level, 'Door: other bins');
 });
 
 test('eggs on the map are not offered again, and other things that share a word are', () => {
@@ -371,4 +371,116 @@ test('a zone title names what the shelf holds, not the tray it sits in', () => {
   assert.equal(plan.map[1].zone, 'Takeout containers · Sauce cups');
   assert.match(plan.map[5].zone, /Raw meat & fish/);
   assert.ok(plan.steps.some((s) => /existing tray/.test(s.task)), 'the step still says what the tray is for');
+});
+
+/* ---- re-run 4 (12-23, live, after #317) ---- */
+const rerun4 = (plan = PLAN_RERUN4, scan = SCAN_RERUN4) => validated(plan, { scan, categories: CATS_1224, categoriesTouched: true });
+const held = (plan, re) => (plan.map.find((r) => re.test(r.level)) || { items: [] }).items.map((i) => i.name);
+
+test('raw meat leaves the crisper row for a drawer of its own', () => {
+  const plan = rerun4();
+  assert.deepEqual(held(plan, /^Crisper drawer$/), ['Potatoes']);
+  const meat = plan.map.find((r) => r.level === 'Second crisper drawer: raw meat only');
+  assert.deepEqual(meat.items.map((i) => i.name), ['Raw meat']);
+  assert.equal(meat.surface, 'drawer');
+  assert.equal(meat.zone, 'Raw meat in a sealed tray');
+  const veg = plan.map[meat.shelfIndex - 1];
+  assert.equal(veg.zone, 'Potatoes');
+  assert.doesNotMatch(veg.why, /meat/i, 'the reason about meat goes with the meat');
+  assert.deepEqual(plan.steps.find((s) => /raw meat/.test(s.task)).rows, [meat.shelfIndex]);
+  assert.match(prompt, /in a map row of its own that holds nothing else/);
+  // The two drawers stand side by side in the drawing.
+  const p = fridgePlan({ setup: 'frenchdoor', map: plan.map, layout: plan.layout, width: 36, height: 69, depth: 24 });
+  const [a, b] = [p.slots.get(veg.shelfIndex), p.slots.get(meat.shelfIndex)];
+  assert.ok(a.y === b.y && a.x < b.x);
+});
+
+test('meat that cannot be given a drawer gets a note, and cooked or sliced meat is left alone', () => {
+  const one = structuredClone(PLAN_RERUN4);
+  one.map[3].level = 'Crisper drawer';
+  one.safetyNotes = [];
+  const plan = rerun4(one);
+  assert.deepEqual(held(plan, /^Crisper drawer$/), ['Potatoes', 'Raw meat']);
+  assert.ok(plan.safetyNotes.some((n) => /^Keep raw meat in a sealed tray of its own/.test(n)));
+  const deli = structuredClone(PLAN_RERUN4);
+  deli.map[3].items[1].name = 'Sliced deli turkey';
+  assert.deepEqual(held(rerun4(deli), /^Crisper drawers$/), ['Potatoes', 'Sliced deli turkey']);
+});
+
+test('the bottle rack is a row of its own under the shelf the photos show, with no eggs on it', () => {
+  const plan = rerun4();
+  assert.equal(plan.map[1].level, 'Middle shelf: leftovers');
+  assert.equal(plan.map[2].level, 'Bottle rack under the middle shelf');
+  assert.deepEqual(plan.map[2].items.map((i) => i.name), ['Modelo Especial cans', 'LaCroix sparkling water']);
+  assert.equal(plan.map[2].zone, 'Beer cans · Sparkling water');
+  assert.equal(plan.map[3].level, 'Lower shelf');
+  assert.deepEqual(plan.map[3].items.map((i) => i.name), ['Eggs']);
+  assert.deepEqual(plan.steps.find((s) => /bottle rack/.test(s.task)).rows, [2]);
+  assert.deepEqual(plan.steps.find((s) => /wipe the shelves/.test(s.task)).rows, [1, 3], 'a shelf step follows its shelf');
+  assert.match(prompt, /never merge it into a shelf's row/);
+  // The read did not say which shelf: it goes right after the one it was named with.
+  const unsure = rerun4(PLAN_RERUN4, { ...SCAN_RERUN4, bottleRack: { shelf: null } });
+  assert.equal(unsure.map[3].level, 'Bottle rack under the lower shelf');
+});
+
+test('eggs on a row that is only the rack move to the shelf above it', () => {
+  const raw = structuredClone(PLAN_RERUN4);
+  raw.map[2].level = 'Bottle rack';
+  const plan = rerun4(raw);
+  assert.deepEqual(held(plan, /^Bottle rack$/), ['Modelo Especial cans', 'LaCroix sparkling water']);
+  assert.ok(held(plan, /^Middle shelf/).includes('Eggs'));
+});
+
+test('two door bins in one row get a row each, with something in both', () => {
+  const plan = rerun4();
+  assert.deepEqual(held(plan, /^Left door: top bin$/), ['Starbucks coffee creamer']);
+  assert.deepEqual(held(plan, /^Left door: middle bin$/), ['Hot sauce']);
+  assert.equal(plan.map.length, 13);
+  assert.deepEqual(plan.map.map((r) => r.shelfIndex), plan.map.map((_, i) => i));
+  assert.deepEqual(plan.layout.sections.map((s) => s.rows), [[0, 1, 2, 3], [4, 5, 12], [6, 7, 8], [9, 10, 11]]);
+  // The client keeps all thirteen, one to a level.
+  const ai = normalizeAi(structuredClone(plan));
+  assert.deepEqual(ai.map.map((m) => m.shelfIndex), plan.map.map((r) => r.shelfIndex));
+  // One thing cannot fill two bins, so that row stays as it is.
+  const one = structuredClone(PLAN_RERUN4);
+  one.map[4].items.pop();
+  assert.ok(rerun4(one).map.some((r) => r.level === 'Left door: top and middle bins'));
+});
+
+test('a thing goes to the door bin the photo read saw it in', () => {
+  const raw = structuredClone(PLAN_RERUN4);
+  const scan = structuredClone(SCAN_RERUN4);
+  scan.items.find((i) => i.name === 'Hot sauce').door = 'left top';
+  const plan = rerun4(raw, scan);
+  assert.deepEqual(held(plan, /^Left door: top bin$/), ['Hot sauce']);
+  assert.deepEqual(held(plan, /^Left door: middle bin$/), ['Starbucks coffee creamer']);
+});
+
+test('the step that sorts the door bins covers every bin on both doors', () => {
+  const plan = rerun4();
+  assert.deepEqual(plan.steps.find((s) => /^Sort door bins/.test(s.task)).rows, [6, 7, 8, 9, 10, 11]);
+  const left = structuredClone(PLAN_RERUN4);
+  Object.assign(left.steps[6], { task: 'Sort the left door bins', rows: [4, 5] });
+  assert.deepEqual(rerun4(left).steps[6].rows, [6, 7, 8], 'a step for one door stays on that door');
+});
+
+test('a fridge title drops a part nothing on the row answers to, and the client makes no item of it', () => {
+  const plan = rerun4();
+  assert.equal(plan.map[0].zone, 'Dairy · Protein shakes');
+  const items = (p, i) => normalizeAi(structuredClone(p)).map[i].items.map((x) => x.name);
+  assert.deepEqual(items(plan, 0), ['Greek yogurt', 'Shredded cheese', 'Protein shakes']);
+  // Something the photos show and the plan placed nowhere is still named.
+  const milk = structuredClone(PLAN_RERUN4);
+  milk.map[0].zone = 'Dairy · Oat milk';
+  const scan = structuredClone(SCAN_RERUN4);
+  scan.items.push({ name: 'Oat milk', shelf: 0, count: 1, flags: [] });
+  assert.ok(items(rerun4(milk, scan), 0).includes('Oat milk'));
+  assert.ok(!items(rerun4(milk), 0).includes('Oat milk'));
+});
+
+test('a safety note names the shelf, not what the shelf is for', () => {
+  const raw = structuredClone(PLAN_RERUN4);
+  raw.map[0].items.push(raw.map[1].items.pop());
+  const plan = rerun4(raw);
+  assert.ok(plan.safetyNotes.includes('Mustard or mayo jar moved down to the middle shelf, so nothing heavy or breakable sits overhead.'), plan.safetyNotes.join(' | '));
 });

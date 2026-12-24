@@ -35,16 +35,22 @@ const DRAWER_H = 5;
 const CRISPER_WORDS = /\bcrispers?\b|\bproduce\b|\bveg|\bfruit|\bsalad|\bgreens\b/i;
 const FREEZER_WORDS = /\bfreez|\bice\b/i;
 const DOOR_WORDS = /\bdoors?\b/i;
+const BIN_NAMES = [/\btop\b/i, /\bmiddle\b/i, /\bbottom\b/i];
 
 function rowText(row) {
   return [row && (row.lv || row.level), row && row.zone].filter(Boolean).join(' ');
 }
 
 /* A row that is the built-in bottle rack: its level names it. A shelf that
-   only mentions the rack in its zone is still a shelf. */
+   only mentions the rack in its zone is still a shelf, and so is one row
+   for both ("Lower shelf and bottle rack"): its eggs cannot lie on wires. */
 const RACK_LEVEL = /\b(?:bottle|wine)\s+rack\b/i;
+const RACK_AND_SHELF = /\bshelf\s*(?:,|&|\+|\band\b)|\brack\s*(?:,|&|\+|\band\b).*\bshelf\b/i;
 /** @param {any} row */
-export const isBottleRack = row => RACK_LEVEL.test(String((row && (row.lv || row.level)) || ''));
+export const isBottleRack = row => {
+  const lv = String((row && (row.lv || row.level)) || '');
+  return RACK_LEVEL.test(lv) && !RACK_AND_SHELF.test(lv);
+};
 const RACK_LIFT = 1.2;    // the wires clear the glass under them
 
 /* The part of the fridge a row belongs to: 'door', 'freezer', 'drawer'
@@ -301,8 +307,12 @@ export function fridgePlan({ setup, map, layout, width, height, depth }) {
   }
   const doors = specs.map(spec => openDoor({ ...spec, bins: Math.min(5, Math.max(spec.bins, spec.rows.length)) }));
   for (const d of doors) {
+    /* Rows that each name a bin of their own hang in it, so a plan with a
+       middle and a bottom row leaves the top bin the empty one. */
+    const own = d.rows.map(e => BIN_NAMES.findIndex(re => re.test(String(e.row.lv || e.row.level))));
+    const namedBins = d.bins === 3 && !own.includes(-1) && new Set(own).size === own.length ? own : [];
     d.rows.forEach((entry, t) => {
-      slots.set(entry.index, doorSlot(entry.index, d, binOf(t, d.rows.length, d.bins), D / 2));
+      slots.set(entry.index, doorSlot(entry.index, d, namedBins[t] ?? binOf(t, d.rows.length, d.bins), D / 2));
     });
   }
 

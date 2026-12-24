@@ -117,6 +117,7 @@ function organizerPlan(){
     prefs:[...(state.prefs||[])],
     productNeeds:selectedProductNeeds(activeProductNeeds(),state.shopping),
     existingText:existing.map(entry=>`${entry.ft||''} ${entry.fd||''}`).join(' '),
+    existingUses:existing.map(entry=>`${entry.ft||''} ${entry.fd||''}`),
   };
 }
 
@@ -1137,7 +1138,7 @@ const ZONE_COLORS=['var(--honey)','var(--primary-bg)','var(--sage-bg)','var(--su
 const MOUNTED_NOUNS={'door-rack':['a door rack','door racks'],'hook-rack':['a hook rack','hook racks']};
 
 const ORGANIZER_LABELS={
-  'clear-bin':'Clear bins','basket':'Woven baskets','divider':'Drawer dividers',
+  'clear-bin':'Clear bins','tray':'Trays','basket':'Woven baskets','divider':'Drawer dividers',
   'turntable':'Turntables','riser':'Shelf risers','door-rack':'Door racks','hook-rack':'Hook racks',
 };
 
@@ -1970,6 +1971,7 @@ function initStructureControls(geometry,resolved){
   const plan=room?roomPlanFor({ map: activeMapV2(), layout: resolved, N: geometry.shelfCount, boardYs: boardYsFor(geometry) }):null;
   const fullest=plan?Math.max(1, ...plan.walls.map(w=>w.rows.length)):1;
   count.min=String(room?Math.min(geometry.shelfCount, fullest):1);
+  count.max=String(Math.max(12, geometry.shelfCount));
   count.value=geometry.shelfCount;
   countValue.textContent=geometry.shelfCount;
   count.oninput=()=>{

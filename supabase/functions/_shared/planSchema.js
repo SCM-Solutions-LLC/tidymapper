@@ -30,7 +30,8 @@ export const WALLS = ['left','back','right','front','floor'];
    these two caps are applied there too. Stated to the model in the
    enforced-limits block from these same constants. */
 export const SPOTTED_MAX = 8;
-export const STEP_ROWS_MAX = 4;
+/* Six, so one step can cover every door bin of a two-door fridge. */
+export const STEP_ROWS_MAX = 6;
 
 // From the analyze-space prompt: "steps": 6-9 by default, scaled by effort.
 export const EFFORT_STEP_RANGES = {
@@ -1034,6 +1035,13 @@ export const HAZARD_MOVE_MIN_IN = 54;
 const STEP_FILLER = new Set(['and', 'the', 'for', 'with', 'all', 'box', 'bag', 'set']);
 
 const lowerFirst = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s);
+/* A level's place without what it is for: "Middle shelf: leftovers" is the
+   middle shelf inside a sentence. "Left wall: middle shelf" names the place
+   after the colon, so it is kept whole. */
+const placeName = (level) => {
+  const [head] = String(level || '').split(':');
+  return /\b(?:shel(?:f|ves)|drawers?|racks?|floor|level)\b/i.test(head) ? head.trim() : String(level || '').trim();
+};
 
 /* A step that sends a moved item back where it came from. The live run on a
    real pantry (12-14) put the slow cooker on the top shelf; the overhead
@@ -1085,7 +1093,7 @@ function retargetSteps(plan, notes) {
       hits.push({ n, dest, high });
     }
     if (!hits.length || hits[0] === null) continue;
-    const levels = [...new Set(hits.map((h) => lowerFirst(String(h.n.to.level || 'lower shelf'))))];
+    const levels = [...new Set(hits.map((h) => lowerFirst(placeName(h.n.to.level) || 'lower shelf')))];
     const up = hits.every((h) => h.n.to.shelfIndex < h.n.from.shelfIndex);
     const toLevel = levels.length === 1 ? levels[0] : (up ? 'upper shelves' : 'lower shelves');
     let next = task;
@@ -1169,7 +1177,7 @@ export function lowerHeavyOverhead(plan, context) {
   /* First, because the client shows at most six notes and this one says the
      plan was changed. */
   addSafetyNotes(plan, [...byTarget].map(([to, names]) =>
-    `${listOfNames(names)} moved down to the ${lowerFirst(String(to.level || 'lower shelf'))}, so nothing heavy or breakable sits overhead.`));
+    `${listOfNames(names)} moved down to the ${lowerFirst(placeName(to.level) || 'lower shelf')}, so nothing heavy or breakable sits overhead.`));
 }
 
 /* Chemicals, medicine, sharp things and, with a dog, the foods that poison
@@ -1263,7 +1271,7 @@ export function secureHazards(plan, context) {
       byTarget.get(n.to).push(n.name);
     }
     for (const [to, names] of byTarget) {
-      lines.push(`${listOfNames(names)} moved up to the ${lowerFirst(String(to.level || 'upper shelf'))}, out of reach.`);
+      lines.push(`${listOfNames(names)} moved up to the ${lowerFirst(placeName(to.level) || 'upper shelf')}, out of reach.`);
     }
     /* Somewhere a flag says "keep-high" or nothing at all: with kids or
        pets in the house a row that now holds a hazard says why it is there. */
@@ -1316,7 +1324,7 @@ export function reachKidItems(plan, context) {
     byTarget.get(n.to).push(n.name);
   }
   addSafetyNotes(plan, [...byTarget].map(([to, names]) =>
-    `${listOfNames(names)} moved to the ${lowerFirst(String(to.level || 'lower shelf'))}, where a child can reach without climbing.`));
+    `${listOfNames(names)} moved to the ${lowerFirst(placeName(to.level) || 'lower shelf')}, where a child can reach without climbing.`));
 }
 
 /* One line of counts per accepted plan, for the function log: whether the
@@ -1353,7 +1361,7 @@ export function planQuality(plan, context = {}) {
    over the top shelf of an 8-foot closet, and its own recommended basket was
    flagged as not fitting. */
 export function evenShelfFracs(count) {
-  const n = Math.max(1, Math.min(12, Math.round(Number(count) || 1)));
+  const n = Math.max(1, Math.min(PLAN_ROWS_MAX, Math.round(Number(count) || 1)));
   if (n === 1) return [0.5];
   return Array.from({ length: n }, (_, i) => 0.92 * (i + 1) / n);
 }
@@ -1648,6 +1656,203 @@ export function dropMisreadIceCream(plan, context = {}) {
   }
 }
 
+/* Puts a new row beside `near`, below it or above it, and moves every index
+   that points past it: the rows, the steps, the chips and the sections. The
+   new row joins the section `near` is in. */
+function insertRow(plan, row, near, below = true) {
+  const at = near.shelfIndex + (below ? 1 : 0);
+  const shift = (i) => (i >= at ? i + 1 : i);
+  for (const r of plan.map) r.shelfIndex = shift(r.shelfIndex);
+  for (const st of plan.steps) if (Array.isArray(st.rows)) st.rows = st.rows.map(shift);
+  for (const s of plan.spotted || []) if (s && Number.isInteger(s.row)) s.row = shift(s.row);
+  for (const sec of plan.layout.sections || []) {
+    const had = (sec.rows || []).map(shift);
+    const k = had.indexOf(near.shelfIndex);
+    if (k >= 0) had.splice(below ? k + 1 : k, 0, at);
+    sec.rows = had;
+  }
+  const pos = plan.map.indexOf(near);
+  plan.map.splice(below ? pos + 1 : pos, 0, { eye: false, safety: { flag: null, why: null }, ...row, shelfIndex: at });
+  alignShelfCount(plan);
+  normalizeShelfYFracs(plan.geometry);
+  return plan.map[below ? pos + 1 : pos];
+}
+
+/* Divides a row's things between it and a new row beside it: the items, the
+   title parts and the steps that worked on it. `goes` says which names
+   leave; `about` matches a step that is about the new row by its words. */
+function splitRow(plan, from, near, to, goes, about) {
+  const leaving = from.items.filter((it) => goes(it.name));
+  from.items = from.items.filter((it) => !leaving.includes(it));
+  const parts = String(from.zone || '').split(' · ').map((q) => q.trim()).filter(Boolean);
+  const titled = (list, items) => list.join(' · ') || items.slice(0, 4).map((it) => it.name).join(' · ');
+  const out = parts.filter(goes);
+  from.zone = titled(parts.filter((q) => !out.includes(q)), from.items);
+  const row = insertRow(plan, { ...to, zone: titled(out, leaving), items: leaving }, near);
+  const named = (task, items) => items.some((it) => sharesWord(thingKey(it.name), thingKey(task)));
+  for (const st of plan.steps) {
+    if (!Array.isArray(st.rows) || !st.rows.includes(from.shelfIndex)) continue;
+    if (!about.test(st.task) && !named(st.task, leaving)) continue;
+    if (!named(st.task, from.items)) st.rows = st.rows.filter((r) => r !== from.shelfIndex);
+    if (!st.rows.includes(row.shelfIndex) && st.rows.length < STEP_ROWS_MAX) st.rows = [...st.rows, row.shelfIndex].sort((a, b) => a - b);
+  }
+  return row;
+}
+
+/* Raw meat in a drawer with food that is not cooked. Re-run 4 (12-24) put
+   "Raw meat" in the crisper row with the potatoes, under a reason saying it
+   was kept away from ready-to-eat food. A row of several drawers gives the
+   meat one of its own; a single drawer or a shelf cannot be divided, so
+   there a note says to keep the meat in a sealed tray of its own. */
+const NOT_RAW = /\b(?:deli|lunch ?meat|cooked|leftovers?|takeout|sliced|smoked|canned|broth|stock|sauce|oil|rotisserie|jerky|frozen)\b/i;
+const RAW_MEAT = (name) => MEAT.test(String(name)) && !NOT_RAW.test(String(name));
+export function giveRawMeatItsOwnDrawer(plan) {
+  if (!plan.layout || plan.layout.type !== 'fridge') return;
+  const textOf = fridgeSectionText(plan);
+  for (const row of [...plan.map]) {
+    if (FREEZER_ROW.test(textOf(row))) continue;
+    const meat = (row.items || []).filter((it) => it && RAW_MEAT(it.name));
+    if (!meat.length || meat.length === row.items.length) continue;
+    if (!/\bdrawers\b/i.test(placeName(row.level)) || plan.map.length >= PLAN_ROWS_MAX) {
+      if (!(plan.safetyNotes || []).some((n) => RAW_MEAT_NOTE.test(n))) {
+        addSafetyNotes(plan, [`Keep ${listOfNames(meat.map((it) => lowerFirst(it.name)))} in a sealed tray of its own, below food you eat without cooking.`]);
+      }
+      continue;
+    }
+    const drawer = placeName(row.level).replace(/\bdrawers\b/i, 'drawer');
+    row.level = drawer;
+    if (MEAT.test(row.why)) row.why = /\bcrisper/i.test(drawer) ? 'The crisper holds humidity, so produce keeps longer.' : `Holds ${lowerFirst(listOfNames(row.items.filter((it) => !meat.includes(it)).slice(0, 3).map((it) => it.name)))}.`;
+    splitRow(plan, row, row, {
+      level: `Second ${lowerFirst(drawer)}: raw meat only`, icon: row.icon, surface: 'drawer',
+      why: 'Raw meat gets a drawer of its own, so nothing drips on other food.',
+    }, RAW_MEAT, MEAT);
+  }
+}
+
+/* A built-in bottle rack run together with a shelf. Re-run 4 had one row,
+   "Lower shelf and bottle rack", with the eggs, the beer and the sparkling
+   water, so the drawing laid the eggs on the wires; the photo read had the
+   rack one shelf higher. The rack becomes a row of its own, under the shelf
+   the read saw it on, with the bottles and cans; everything else keeps the
+   flat shelf. A row that is only the rack sends what cannot lie on wires to
+   the shelf above it. */
+const ON_RACK = /\b(?:beers?|ales?|lagers?|wines?|champagne|prosecco|seltzers?|sodas?|colas?|water|la ?croix|bottles?|cans?|drinks?)\b/i;
+const NOT_ON_RACK = /\b(?:eggs?|box(?:es)?|cartons?|cases?|packs?|containers?|leftovers|tubs?|jars?|pitchers?|jugs?|yogh?urts?|cheeses?|bread)\b/i;
+const RACK_SUITS = (name) => ON_RACK.test(String(name)) && !NOT_ON_RACK.test(String(name));
+const SHARED_RACK = /\s*(?:,|&|\+|\band\b)\s*(?:the\s+|a\s+)?(?:(?:built-in|wire|fold-down)\s+)*(?:wine|bottle|can)\s+racks?\b|\b(?:wine|bottle|can)\s+racks?\s*(?:,|&|\+|\band\b)\s*(?:the\s+)?/i;
+export function giveBottleRackItsOwnRow(plan, context = {}) {
+  if (!plan.layout || plan.layout.type !== 'fridge') return;
+  const textOf = fridgeSectionText(plan);
+  const shelves = () => plan.map.filter((r) => !OFF_SHELF.test(textOf(r)) && !BUILT_IN_RACK.test(r.level));
+  for (const row of [...plan.map]) {
+    if (!BUILT_IN_RACK.test(row.level) || OFF_SHELF.test(textOf(row))) continue;
+    const shared = /\bshel(?:f|ves)\b/i.test(row.level) && SHARED_RACK.test(row.level);
+    if (!shared) {
+      const above = shelves().filter((r) => r.shelfIndex < row.shelfIndex).pop() || shelves()[0];
+      const off = (row.items || []).filter((it) => it && NOT_ON_RACK.test(it.name));
+      if (above && off.length < row.items.length) for (const it of off) moveItem(it, row, above);
+      continue;
+    }
+    const level = row.level.replace(SHARED_RACK, '').trim();
+    row.level = level.charAt(0).toUpperCase() + level.slice(1);
+    const goes = (row.items || []).filter((it) => it && RACK_SUITS(it.name));
+    if (!goes.length || plan.map.length >= PLAN_ROWS_MAX) continue;
+    if (goes.length === row.items.length) { row.level = 'Bottle rack'; continue; }
+    const seen = context && context.scan && context.scan.bottleRack ? context.scan.bottleRack.shelf : null;
+    const list = shelves();
+    const near = Number.isInteger(seen) && seen >= 0 ? list[Math.min(seen, list.length - 1)] : row;
+    splitRow(plan, row, near, {
+      level: `Bottle rack under the ${lowerFirst(placeName(near.level))}`, icon: row.icon, surface: 'shelf',
+      why: 'Bottles and cans lie flat here, so they cannot roll or tip.',
+    }, RACK_SUITS, BUILT_IN_RACK);
+    if (ON_RACK.test(row.why)) row.why = row.items.some((it) => EGGS.test(it.name)) ? 'A main shelf keeps eggs at a steady cold.' : `Holds ${lowerFirst(listOfNames(row.items.slice(0, 3).map((it) => it.name)))}.`;
+  }
+}
+
+/* Two door bins in one row, with things enough for both. The drawings put a
+   row in one bin, so re-run 4's "Left door: top and middle bins" left the
+   other looking empty. The prompt merges bins only to stay in its row limit;
+   here each bin gets its row back. A thing goes to the bin the photo read
+   saw it in, and a bin left with nothing takes one from the fullest. */
+function giveEachBinItsRow(plan, context = {}) {
+  if (!plan.layout || plan.layout.type !== 'fridge') return;
+  const seen = (context && context.scan && Array.isArray(context.scan.items)) ? context.scan.items : [];
+  for (const row of [...plan.map]) {
+    if (!isDoorRow(row) || FREEZER_ROW.test(row.level)) continue;
+    const side = doorSide(row);
+    const bins = BIN_ORDER.filter((b) => BIN_WORDS[b].test(row.level));
+    const items = row.items || [];
+    if (!side || bins.length < 2 || items.length < bins.length || plan.map.length + bins.length - 1 > PLAN_ROWS_MAX) continue;
+    const held = new Map(bins.map((b) => [b, []]));
+    for (const it of items) {
+      const hit = bins.find((b) => seen.some((o) => o && o.door === `${side} ${b}` && sameThing(o.name, it.name)));
+      held.get(hit || bins.reduce((best, b) => (held.get(b).length < held.get(best).length ? b : best), bins[0])).push(it);
+    }
+    for (const b of bins) {
+      if (held.get(b).length) continue;
+      const full = bins.reduce((best, x) => (held.get(x).length > held.get(best).length ? x : best), bins[0]);
+      held.get(b).push(bins.indexOf(b) < bins.indexOf(full) ? held.get(full).shift() : held.get(full).pop());
+    }
+    const door = side === 'left' ? 'Left' : 'Right';
+    const parts = String(row.zone || '').split(' · ').map((q) => q.trim()).filter(Boolean);
+    const titleFor = (list) => parts.filter((q) => list.some((it) => sharesWord(thingKey(q), thingKey(it.name)) || samePhrase(thingKey(q), thingKey(it.name)))).join(' · ')
+      || list.slice(0, 4).map((it) => it.name).join(' · ');
+    const old = row.level;
+    row.level = `${door} door: ${bins[0]} bin`;
+    row.items = held.get(bins[0]);
+    row.zone = titleFor(row.items);
+    for (const need of plan.productNeeds || []) if (need.targetZone === old) need.targetZone = row.level;
+    let near = row;
+    for (const b of bins.slice(1)) {
+      near = insertRow(plan, {
+        level: `${door} door: ${b} bin`, icon: row.icon, surface: 'door', why: row.why, zone: titleFor(held.get(b)), items: held.get(b),
+      }, near);
+      for (const st of plan.steps) {
+        if (Array.isArray(st.rows) && st.rows.includes(row.shelfIndex) && st.rows.length < STEP_ROWS_MAX) st.rows = [...st.rows, near.shelfIndex].sort((a, b2) => a - b2);
+      }
+    }
+  }
+}
+
+/* A step for the door bins that leaves one out: "Sort door bins: sauces
+   left, butter and salsa right" listed four of five door rows. A step that
+   already works on both doors works on all of their bins. */
+function coverDoorStep(plan) {
+  if (!plan.layout || plan.layout.type !== 'fridge') return;
+  const doors = plan.map.filter((r) => isDoorRow(r) && !FREEZER_ROW.test(r.level));
+  if (doors.length > STEP_ROWS_MAX) return;
+  for (const st of plan.steps) {
+    if (!Array.isArray(st.rows) || !/\b(?:doors|door (?:bins|racks|shelves))\b/i.test(st.task)) continue;
+    const on = doors.filter((r) => st.rows.includes(r.shelfIndex));
+    if (new Set(on.map(doorSide)).size < 2 || on.length === doors.length) continue;
+    const others = st.rows.filter((i) => !doors.some((r) => r.shelfIndex === i));
+    st.rows = [...others.slice(0, STEP_ROWS_MAX - doors.length), ...doors.map((r) => r.shelfIndex)].sort((a, b) => a - b);
+  }
+}
+
+/* A fridge title that names something the row does not hold: "Bread spread
+   jar" over the yogurt and cheese, with no such jar in the plan. The report
+   makes a chip of a title part nothing under it answers to, so the jar was
+   drawn. A part stays when an item shares a word with it, when it is the
+   kind of thing the items are ("Dairy") or a built-in rack, or when the photo read saw it and
+   the plan placed it nowhere else. */
+export function dropUnheldZoneParts(plan, context = {}) {
+  if (!plan.layout || plan.layout.type !== 'fridge') return;
+  const seen = (context && context.scan && Array.isArray(context.scan.items)) ? context.scan.items : [];
+  for (const row of plan.map) {
+    const names = (row.items || []).map((it) => it && it.name);
+    if (!names.length) continue;
+    const placed = plan.map.filter((r) => r !== row).flatMap((r) => (r.items || []).map((it) => it && it.name));
+    const holds = (q) => BUILT_IN_RACK.test(q) || names.some((n) => samePhrase(thingKey(q), thingKey(n)) || sharesWord(thingKey(q), thingKey(n))
+        || nameWords(q).some((w) => w.length >= 3 && !JOINING.has(w) && nameWords(n).includes(w)))
+      || categoryHeldBy(names, q)
+      || (seen.some((o) => o && sameThing(o.name, q)) && !placed.some((n) => sameThing(n, q)));
+    const parts = String(row.zone || '').split(' · ');
+    const kept = parts.filter((q) => holds(q.trim()));
+    if (kept.length && kept.length < parts.length) row.zone = kept.join(' · ');
+  }
+}
+
 /* A door bin no row covers. The 12-24 plan had "Right door: top and middle
    bins" and nothing for the bin under them, the fullest one in the photos,
    so its things were filed on the other door and the 3D view drew it empty.
@@ -1659,40 +1864,45 @@ export function dropMisreadIceCream(plan, context = {}) {
    which door they are on is left as it is. */
 const BIN_WORDS = { top: /\b(?:top|upper)\b/i, middle: /\bmiddle\b/i, bottom: /\b(?:bottom|lower)\b/i };
 const BIN_ORDER = ['top', 'middle', 'bottom'];
-const PLAN_ROWS_MAX = 12;
+/* How many rows a repair may take a plan to. The model is held to 12; a
+   French door with six bins, three shelves, a bottle rack, two drawers and
+   a freezer is 13 or 14, and the views draw that many (viewerOptions
+   LEVELS_MAX). */
+const PLAN_ROWS_MAX = 14;
 const NEW_BIN_ITEMS = 6;
 const DOOR_ROW = /\bdoors?\b/i;
+const isDoorRow = (row) => row.surface === 'door' || DOOR_ROW.test(String(row.level));
+const doorSide = (row) => (/\bleft\b/i.test(row.level) ? 'left' : /\bright\b/i.test(row.level) ? 'right' : null);
+/* One name is the other with more words: "Beer" and "Beer bottles". */
+const sameThing = (a, b) => {
+  const x = thingWords(a), y = thingWords(b);
+  return x.length > 0 && y.length > 0 && (x.every((w) => y.includes(w)) || y.every((w) => x.includes(w)));
+};
 export function coverDoorBins(plan, context = {}) {
   if (!plan.layout || plan.layout.type !== 'fridge') return;
   const scan = context && context.scan;
   if (!scan || !Array.isArray(scan.items)) return;
-  const sideOf = (row) => (/\bleft\b/i.test(row.level) ? 'left' : /\bright\b/i.test(row.level) ? 'right' : null);
-  const isDoor = (row) => row.surface === 'door' || DOOR_ROW.test(String(row.level));
-  const doorRows = () => plan.map.filter((r) => isDoor(r) && !FREEZER_ROW.test(String(r.level)));
-  const sides = new Set(doorRows().map(sideOf));
+  const doorRows = () => plan.map.filter((r) => isDoorRow(r) && !FREEZER_ROW.test(String(r.level)));
+  const sides = new Set(doorRows().map(doorSide));
   if (sides.size !== 2 || sides.has(null)) return;
   const binsOf = (row) => { const named = BIN_ORDER.filter((b) => BIN_WORDS[b].test(row.level)); return named.length ? named : BIN_ORDER; };
-  const covering = (side, bin) => doorRows().find((r) => sideOf(r) === side && binsOf(r).includes(bin));
+  const covering = (side, bin) => doorRows().find((r) => doorSide(r) === side && binsOf(r).includes(bin));
   const wanted = DOOR_SPOTS.filter((spot) => scan.doorBins === 6 || scan.items.some((it) => it && it.door === spot));
-  const same = (a, b) => {
-    const x = thingWords(a), y = thingWords(b);
-    return x.length > 0 && y.length > 0 && (x.every((w) => y.includes(w)) || y.every((w) => x.includes(w)));
-  };
   for (const spot of wanted) {
     const [side, bin] = spot.split(' ');
     if (covering(side, bin)) continue;
-    const siblings = doorRows().filter((r) => sideOf(r) === side).sort((a, b) => a.shelfIndex - b.shelfIndex);
+    const siblings = doorRows().filter((r) => doorSide(r) === side).sort((a, b) => a.shelfIndex - b.shelfIndex);
     if (!siblings.length) continue;
     const seen = scan.items.filter((it) => it && it.door === spot);
     // Only a thing the read saw in this bin alone: a sauce that is also in
     // another bin already has a place that is right.
-    const only = seen.filter((it) => !scan.items.some((o) => o && o !== it && o.door && o.door !== spot && same(o.name, it.name)));
+    const only = seen.filter((it) => !scan.items.some((o) => o && o !== it && o.door && o.door !== spot && sameThing(o.name, it.name)));
     const take = [];
     const add = [];
     for (const it of only) {
-      const hits = plan.map.flatMap((row) => (row.items || []).filter((x) => x && same(x.name, it.name)).map((item) => ({ row, item })));
+      const hits = plan.map.flatMap((row) => (row.items || []).filter((x) => x && sameThing(x.name, it.name)).map((item) => ({ row, item })));
       if (!hits.length) add.push({ name: it.name, size: 's', flags: [...(it.flags || [])] });
-      else for (const h of hits) if (isDoor(h.row) && !take.some((t) => t.item === h.item)) take.push(h);
+      else for (const h of hits) if (isDoorRow(h.row) && !take.some((t) => t.item === h.item)) take.push(h);
     }
     const before = siblings.filter((r) => Math.max(...binsOf(r).map((b) => BIN_ORDER.indexOf(b))) < BIN_ORDER.indexOf(bin));
     const after = before[before.length - 1] || null;
@@ -1706,36 +1916,20 @@ export function coverDoorBins(plan, context = {}) {
     });
     if (plan.map.length < PLAN_ROWS_MAX && moves.length + add.length) {
       const near = after || siblings[0];
-      const at = after ? after.shelfIndex + 1 : siblings[0].shelfIndex;
-      const shift = (i) => (i >= at ? i + 1 : i);
-      for (const r of plan.map) r.shelfIndex = shift(r.shelfIndex);
+      const row = insertRow(plan, {
+        level: `${side === 'left' ? 'Left' : 'Right'} door: ${bin} bin`, icon: near.icon, zone: '', surface: 'door', items: [],
+        why: 'These already live in this bin, so they stay easy to find.',
+      }, near, !!after);
       for (const st of plan.steps) {
-        if (!Array.isArray(st.rows)) continue;
-        st.rows = st.rows.map(shift);
         // A step for the doors is a step for the new bin too.
-        if (doorRows().filter((r) => sideOf(r) === side).every((r) => st.rows.includes(r.shelfIndex)) && st.rows.length < STEP_ROWS_MAX) {
-          st.rows = [...st.rows, at].sort((x, y) => x - y);
+        if (Array.isArray(st.rows) && st.rows.length < STEP_ROWS_MAX
+          && doorRows().filter((r) => r !== row && doorSide(r) === side).every((r) => st.rows.includes(r.shelfIndex))) {
+          st.rows = [...st.rows, row.shelfIndex].sort((x, y) => x - y);
         }
       }
-      for (const s of plan.spotted || []) if (s && Number.isInteger(s.row)) s.row = shift(s.row);
-      for (const sec of plan.layout.sections || []) {
-        const had = (sec.rows || []).map(shift);
-        const k = had.indexOf(near.shelfIndex);
-        if (k >= 0) had.splice(after ? k + 1 : k, 0, at);
-        sec.rows = had;
-      }
-      const row = {
-        level: `${side === 'left' ? 'Left' : 'Right'} door: ${bin} bin`, icon: near.icon, zone: '',
-        why: 'These already live in this bin, so they stay easy to find.',
-        eye: false, shelfIndex: at, surface: 'door', safety: { flag: null, why: null }, items: [],
-      };
-      const pos = plan.map.indexOf(near);
-      plan.map.splice(after ? pos + 1 : pos, 0, row);
       for (const m of moves) moveItem(m.item, m.row, row);
       row.items.push(...add.slice(0, Math.max(0, NEW_BIN_ITEMS - row.items.length)));
       row.zone = row.items.slice(0, 4).map((x) => x.name).join(' · ');
-      alignShelfCount(plan);
-      normalizeShelfYFracs(plan.geometry);
     } else {
       const near = after || siblings[0];
       const bins = BIN_ORDER.filter((b) => b === bin || binsOf(near).includes(b));
@@ -1843,9 +2037,14 @@ export function validatePlan(raw, context = {}) {
   placeBuiltInRacks(structural.data);
   dropOrganizerItems(structural.data);
   keepEggsOnAShelf(structural.data);
+  giveRawMeatItsOwnDrawer(structural.data);
+  giveBottleRackItsOwnRow(structural.data, context);
+  giveEachBinItsRow(structural.data, context);
   coverDoorBins(structural.data, context);
+  coverDoorStep(structural.data);
   dropCategoryBesideItems(structural.data, context);
   dropOrganizerZoneParts(structural.data);
+  dropUnheldZoneParts(structural.data, context);
   dropSpottedAlreadyPlaced(structural.data);
   lowerHeavyOverhead(structural.data, context);
   secureHazards(structural.data, context);
