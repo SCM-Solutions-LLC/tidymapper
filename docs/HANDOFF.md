@@ -11,6 +11,23 @@ section condensed here) is in [`docs/handoff-archive.md`](handoff-archive.md).
 trail `main`. When it and `git log --oneline -20` disagree, git is right
 (CLAUDE.md). Re-derive specifics before acting on them (open item 8).
 
+## The plan page in pictures (2026-12-24)
+
+Owner: "we have to make it more visual rather than so text heavy", and why did
+some things look different from others. The report's two sections now read as
+two things: **Where things go** is the finished unit, drawn (a fridge stands
+open with its doors either side), and **Step-by-step** is the way there.
+
+- `js/itemPictures.js` picks a small inline SVG for a thing from its name,
+  falling back to `semanticItemKind`. A picture is a kind of thing, never read
+  from the photo, so the name always sits beside it in Where things go.
+- Things flagged heavy, chemical or sharp carry that word. `fragile` has no
+  mark: it was a shaded chip with its reason in a hover tooltip.
+- A row's zone title only repeated its items, so it moved into the fold.
+- Summary's problems and opportunities fold behind "What this plan fixes";
+  print unfolds them.
+- Step clips play in a tile beside the step, in a 2.1:1 window on a 4:1 clip.
+
 ## Tidy-up reminders (2026-12-24)
 
 - "Set a reminder" sits after the steps and on Save & share. Calendar: a

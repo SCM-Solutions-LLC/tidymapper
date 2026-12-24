@@ -194,28 +194,44 @@ textarea{resize:vertical;min-height:84px}
    word "Eye level" in a tag and nothing else marks it: its label used to be
    the one peach field on the page, and a colour with no word beside it told
    nobody what it meant. The head's background is the same on every row. */
-.shelf{border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;margin-bottom:10px;background:var(--surface)}
-.shelf.eye{border-color:var(--primary-line)}
-.shelf-head{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:12px 14px;text-align:left;background:transparent;border:none;border-radius:0;color:inherit;font-family:inherit;cursor:pointer}
+/* "Where things go" is a drawing, not a stack of cards: one unit, its levels
+   between its boards, the things standing on them (js/itemPictures.js). What
+   a level is made of comes from data-surface. --board is the shelf itself:
+   wood, except a fridge's glass; --inside is the back of the unit. */
+#res-map{--board:oklch(0.76 0.075 72);--board-edge:oklch(0.60 0.08 65);--inside:color-mix(in oklch,var(--room-c,var(--sun)) 16%,var(--stock))}
+#res-map[data-space="fridge"]{--board:oklch(0.84 0.045 225);--board-edge:oklch(0.62 0.06 230);--inside:oklch(0.965 0.014 225)}
+.unit{border:3px solid var(--ink-deep);border-radius:14px;background:var(--inside);overflow:hidden}
+.unit-part + .unit-part{margin-top:18px}
+.open-unit{display:grid;gap:18px;align-items:start}
+@media(min-width:760px){
+  .open-unit.has-left{grid-template-columns:minmax(0,1fr) minmax(0,2.1fr)}
+  .open-unit.has-right{grid-template-columns:minmax(0,2.1fr) minmax(0,1fr)}
+  .open-unit.has-left.has-right{grid-template-columns:minmax(0,1fr) minmax(0,2.1fr) minmax(0,1fr)}
+  .open-unit > *{grid-row:1}
+  .has-left > .unit-left{grid-column:1}.has-left > .unit-body{grid-column:2}
+}
+@media(max-width:759px){
+  .open-unit.has-left.has-right{grid-template-columns:1fr 1fr;gap:18px 12px}
+  .open-unit > .unit-body{grid-column:1/-1}
+}
+.shelf{display:flex;flex-direction:column}
+.shelf + .shelf{border-top:1px solid color-mix(in oklch,var(--board-edge) 40%,transparent)}
+.shelf-head{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 14px 4px;text-align:left;background:transparent;border:none;border-radius:0;color:inherit;font-family:inherit;cursor:pointer}
 .shelf-head:focus-visible{outline:2px solid var(--spot);outline-offset:-3px}
-.shelf-head .ic{flex:none;display:flex;align-items:center;justify-content:center;width:24px;color:var(--ink-3)}
-.shelf-head .ic svg{width:20px;height:20px}
-.shelf-titles{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
-.shelf .lv{font-family:var(--sans);font-size:var(--fs-xs);font-weight:700;letter-spacing:0;text-transform:none;line-height:1.3;color:var(--ink-2)}
-.shelf .zone{font-weight:600;font-size:var(--fs-ui);line-height:1.35;color:var(--ink)}
+.shelf-titles{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.shelf .lv{font-family:var(--sans);font-size:var(--fs-sm);font-weight:700;letter-spacing:0;text-transform:none;line-height:1.3;color:var(--ink-deep)}
+.shelf .zone{font-weight:600;font-size:var(--fs-sm);line-height:1.35;color:var(--ink)}
 .eye-mark{flex:none;display:inline-flex;align-items:center;gap:4px;font-family:var(--sans);font-size:var(--fs-xs);font-weight:600;line-height:1.3;color:var(--primary-2);border:1px solid var(--primary-line);border-radius:var(--radius);padding:2px 8px;white-space:nowrap}
 .eye-mark svg{width:14px;height:14px}
 .shelf-titles .eye-mark{align-self:flex-start;color:var(--primary-2)}
-/* The safety badge sits under the title on a line of its own, in the eye
-   mark's type, so a wrapped title can never run under it. */
-.shelf-titles .safety-tag{align-self:flex-start;margin-top:4px;font-family:var(--sans);font-size:var(--fs-xs);font-weight:600;line-height:1.3;padding:2px 8px}
-/* The chevron is the fold's only hint, so it turns when the fold is open. */
+/* A label under its level's name: inline in the name its padding sat outside
+   the line box and drew over the line above on a phone. */
+.shelf-titles .safety-tag{font-family:var(--sans);font-size:var(--fs-xs);font-weight:600;line-height:1.3;padding:2px 8px}
 .shelf-chev{flex:none;width:7px;height:7px;margin:0 4px 3px 2px;border-right:2px solid var(--ink-3);border-bottom:2px solid var(--ink-3);transform:rotate(45deg);transition:transform .18s}
 .shelf-head[aria-expanded="true"] .shelf-chev{transform:rotate(-135deg);margin:3px 4px 0 2px}
-.shelf-why{padding:0 14px 14px}
-.shelf .why{font-size:var(--fs-sm);color:var(--ink-3);margin-top:9px;line-height:1.45;display:flex;gap:7px;align-items:flex-start}
+.shelf-why{padding:10px 14px 14px;background:var(--stock);border-top:1px solid var(--line)}
+.shelf .why{font-size:var(--fs-sm);color:var(--ink-3);margin-top:7px;line-height:1.45;display:flex;gap:7px;align-items:flex-start}
 .shelf .why svg{width:14px;height:14px;flex:none;margin-top:2px;color:var(--ink-3)}
-.shelf-why .why:first-child{margin-top:0}
 
 /* The wall tabs over a room's map. The outline beside them is the room seen
    from above, floor inside, one stroke per wall the plan has, the front
@@ -265,7 +281,18 @@ textarea{resize:vertical;min-height:84px}
 
 /* move-by-move / guided checklist */
 .steps{display:grid;gap:10px}
-.task{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 15px;transition:.2s;display:grid;grid-template-columns:auto 1fr;gap:13px}
+.task{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;transition:.2s;display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;align-items:stretch}
+.step-body{min-width:0}
+.step-top{display:flex;gap:12px;align-items:center}
+/* The step's own things, as they stand in "Where things go". */
+.step-things{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}
+.step-things .ip{width:40px;height:40px}
+@media(min-width:760px){
+  .step-body{position:relative}
+  .step-body:has(.step-things) :is(.step-top,.meta,.step-cite){padding-right:236px}
+  .step-things{position:absolute;right:6px;bottom:0;top:0;width:220px;margin:0;align-content:center;justify-content:flex-end}
+  .step-things .ip{width:54px;height:54px}
+}
 .task.done{background:var(--primary-bg);border-color:var(--primary-line)}
 /* Set aside, not finished: dimmed out of the way, and visibly NOT the state a
    completed step is in. Skip used to reuse .done, which said the work was done. */
@@ -274,10 +301,10 @@ textarea{resize:vertical;min-height:84px}
    somewhere the reader had to go looking for. */
 .step-cite{margin-top:4px;font-size:var(--fs-sm);font-weight:600;color:var(--primary-ink)}
 /* Where the step happens: the wall and level in a room, the level in a unit. */
-.step-where{margin-top:3px;font-size:var(--fs-sm);color:var(--ink-3)}
+.step-where{font-size:var(--fs-sm);color:var(--ink-3)}
 .task.skipped{opacity:.62;border-style:dashed}
 .task.skipped .tname{text-decoration:line-through;text-decoration-thickness:1px}
-.task .check{width:44px;height:44px;border:2px solid var(--field-line);border-radius:50%;background:var(--stock);display:grid;place-items:center;flex:none;transition:.18s}
+.task .check{width:44px;height:44px;border:2px solid var(--ink-deep);border-radius:50%;background:var(--room-c,var(--sun));display:grid;place-items:center;flex:none;transition:.18s}
 .task .check svg{width:14px;height:14px;color:var(--stock);opacity:0;transition:.18s}
 .task.done .check{background:var(--spot);border-color:var(--spot)}
 .task.done .check svg{opacity:1}
@@ -286,7 +313,7 @@ textarea{resize:vertical;min-height:84px}
 .task .check::before{content:attr(data-n)}
 .task.done .check::before{display:none}
 .task .check svg{position:absolute;inset:0;margin:auto}
-.task .tname{font-weight:600;font-size:var(--fs-ui);margin:2px 0 0}
+.task .tname{font-family:var(--sans);font-weight:700;font-size:var(--fs-ui);line-height:1.3;color:var(--ink-deep)}
 .task.done .tname{text-decoration:line-through;color:var(--ink-3)}
 .task .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
 .task .time{font-variant-numeric:tabular-nums;font-size:var(--fs-2xs);color:var(--ink-3);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius);padding:3px 8px;display:inline-flex;align-items:center;gap:5px}
@@ -296,6 +323,7 @@ textarea{resize:vertical;min-height:84px}
 .task .acts button{min-width:45px;min-height:45px;font-size:var(--fs-xs);font-weight:500;border-radius:var(--radius-btn);padding:9px 12px;border:1px solid var(--line-2);background:var(--surface);color:var(--ink-2);transition:.14s}
 .task .acts button:hover{border-color:var(--ink-3);color:var(--ink)}
 .task .acts .mark{border-color:var(--primary);color:var(--primary-ink);background:var(--primary-bg)}
+.task .acts .quiet{border-color:transparent;background:none;text-decoration:underline;text-underline-offset:3px}
 .task.done .acts .mark{background:var(--primary);color:var(--stock);border-color:var(--primary)}
 
 /* sticks just below the appbar; --appbar-h is measured by ui.js on load/resize */
@@ -511,8 +539,7 @@ body[data-flow="1"] .site-footer{display:none}
 .cab-wall{font-family:var(--sans);font-size:var(--fs-xs);font-weight:700;color:var(--ink-3);letter-spacing:var(--tracking-label);margin:10px 0 6px}
 .cab-wall:first-child{margin-top:2px}
 /* A unit's part over its rows in "Where things go": a fridge's Doors, Freezer. */
-.map-part{font-family:var(--sans);font-size:var(--fs-ui);font-weight:700;color:var(--ink-2);margin:18px 0 8px}
-.map-part:first-child{margin-top:4px}
+.map-part{font-family:var(--sans);font-size:var(--fs-ui);font-weight:700;color:var(--ink-deep);margin:0 0 7px}
 .ba .ba-h{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* stack the panes on phones (the base .ba rule used to override this) */
 @media(max-width:560px){
@@ -521,16 +548,10 @@ body[data-flow="1"] .site-footer{display:none}
 
 /* ---------- Animated step illustrations ---------- */
 .task{position:relative}
-/* The scene is the point of the card: it shows the motion the step is asking
-   for, which is faster to read than the sentence describing it. It used to be
-   a 58px badge pinned in the corner, small enough that the animation inside it
-   could not be made out — decoration next to the text rather than the thing
-   doing the explaining. Now it is a band under the task name at a size the
-   motion actually reads at, and the text has the full column back. */
-/* The clips are 4:1, so at 98px tall the band is 392px wide: on a phone that
-   is the column, on a desktop a full-width band left the clip floating in a
-   letterbox of tint on either side. */
-.step-art{display:grid;place-items:center;width:min(100%,392px);height:98px;margin:11px 0 3px;
+/* The step's motion picture, as a tile beside its words. As a band under the
+   task name it was mostly empty tint and made every card three times as tall
+   as what it said (12-24). */
+.step-art{display:grid;place-items:center;width:100%;min-height:118px;height:100%;
   /* The clips' palette (remotion/src/tokens.ts): the inline scenes draw in
      it too. Olive is the accent, a label is a paper tag with a drawn edge. */
   --primary:var(--spot-ink);--primary-bg:var(--tint-2);--honey:var(--stock);--honey-2:var(--draw);--surface-3:var(--line);
@@ -544,13 +565,31 @@ body[data-flow="1"] .site-footer{display:none}
 .step-art .sa{width:96px;height:96px;overflow:visible}
 /* a produced clip is playing: the inline SVG scene underneath steps aside */
 .step-art.has-clip .sa{visibility:hidden}
-/* contain, not cover: clips are wide-format with the band's own surface color
-   baked in, so letterboxing is invisible and nothing gets cropped (matches the
-   inline style the loader sets in js/stepMedia.js) */
+/* The clips are 4:1 with the furniture in the middle half and flat tint either
+   side (now and then a bin or an arrow, which the step's words cover). A 2.1:1
+   window keeps the whole fridge or shelf in view; cropping to the tile's own
+   shape cut the furniture in two.
+   The baked-in tint is the tile's, so the window has no visible edge. */
 /* The clips are rendered in the site's own palette (remotion/src/tokens.ts
    mirrors css/tokens.css), so they need no correction here. */
-.step-art video{width:100%;height:100%;object-fit:contain}
-@media(max-width:419px){.step-art{height:96px}.step-art .sa{width:88px;height:88px}}
+.step-art{position:relative}
+.step-art video{position:absolute;inset:0;margin:auto;width:100% !important;height:auto !important;aspect-ratio:2.1;object-fit:cover !important}
+@media(max-width:599px){
+  .task{grid-template-columns:104px minmax(0,1fr);gap:12px}
+  .step-art{min-height:84px;height:96px}
+  .task .acts{gap:2px}
+  .task .acts .mark{padding-inline:9px}
+  .task .acts .quiet{padding-inline:5px}
+  .step-art .sa{width:76px;height:76px}
+}
+/* The narrowest phones: the longest word in a step's name ("everything") needs
+   the room more than the drawing does. */
+@media(max-width:359px){
+  .task{grid-template-columns:72px minmax(0,1fr);gap:10px}
+  .step-art{height:72px;min-height:0}
+  .step-art .sa{width:62px;height:62px}
+}
+.step-top .tname{min-width:0;overflow-wrap:break-word}
 @media(prefers-reduced-motion:reduce){.step-art .sa *{animation:none!important}}
 
 /* The furniture the scene stands on: present, but never louder than the thing

@@ -6,6 +6,7 @@ import { safetySelection, SAFETY_NONE } from './wizard.js';
 import { activeSafetyNotes, activeProductNeeds, activeGeometry, activeMapV2, renderZones, modelLabel } from '../plan.js';
 import { wallViewFits } from '../wallView.js';
 import { PART_LAYOUTS } from '../wallParts.js';
+import { itemPicture } from '../itemPictures.js';
 import { areaFor, fmtFt, fmtIn, optionsForHousehold, SPACE_CFG, midSentence } from '../wizard-data.js';
 import { planFromPhotos, planIsSample } from '../planProvenance.js';
 import { currentArchetype, loadCatalog, catalogFailed, catalogProducts, matchProducts, selectionFor, reconcileSelection, fitBadge, searchLinks, priceAsOf, fmtChecked, TYPE_LABEL, packsFor, lineCost, packNote, ILLUSTRATION_NOTE, isIllustration } from '../catalog.js';
@@ -839,32 +840,32 @@ function tipFor(s){
   return 'Finish one shelf completely before starting the next. Small finished wins keep you going.';
 }
 
-/* The things the plan says it saw on this level.
+/* The things on this level, standing on it.
 
-   Every map row already carries items[] with a name, a size and flags; the 3D
-   view builds from them and normalizeAi preserves them, but the report
-   referenced m.items exactly zero times. So the one place the app could show
-   "here is what I identified in your photo" showed nine category chips
-   instead, and the actual contents were carried all the way to the browser and
-   never drawn. Hazard flags come along, because a row listing bleach should
-   say so where the bleach is named. */
-const ITEM_FLAG_LABEL={heavy:'heavy',chemical:'chemical',sharp:'sharp',fragile:'fragile'};
-function itemsRow(m){
+   They used to be word chips under a title that already said the same words,
+   and a chip flagged heavy, chemical, sharp or fragile was shaded with the
+   reason in a hover tooltip. Saawan, 12-24: "why is Mayonnaise/mustard jar a
+   different look than eggs and bread?" It was glass. A look nobody can read
+   is noise, so a hazard is now a word on the thing. Fragile is left out: in a
+   fridge it marks half the jars and changes nothing the reader does.
+
+   A row that names no items stands its zone's own words instead. */
+const ITEM_FLAG_LABEL={heavy:'heavy',chemical:'chemical',sharp:'sharp'};
+function rowThings(m){
   const items=(m.items||[]).filter(it=>it&&it.name);
+  return items.length?items:parseZone(m.zone).map(name=>({ name }));
+}
+function itemsRow(m){
+  const items=rowThings(m);
   if(!items.length) return '';
-  const chips=items.map(it=>{
-    const flags=(it.flags||[]).filter(f=>ITEM_FLAG_LABEL[f]);
-    const title=flags.length?` title="${escapeHtml(flags.map(f=>ITEM_FLAG_LABEL[f]).join(', '))}"`:'';
-    return `<span class="mi${flags.length?' mi-flag':''}" role="listitem"${title}>${escapeHtml(it.name)}</span>`;
+  const figs=items.map(it=>{
+    const flags=(it.flags||[]).filter(f=>ITEM_FLAG_LABEL[f]).map(f=>`<span class="mi-flag">${ITEM_FLAG_LABEL[f]}</span>`).join('');
+    return `<span class="mi" role="listitem"><span class="mi-pic">${itemPicture(it.name, m.surface)}</span><span class="mi-name">${escapeHtml(it.name)}${flags}</span></span>`;
   }).join('');
-  /* "Items in this zone", not "identified here". applyCategoryEdits pushes the
-     user's own contents-step taps into these same rows (personalize.js), so a
-     reader who ticked "Camping gear" was shown it on a shelf as something the
-     analysis had identified in their photo. The new name is true whichever
-     source a chip came from. */
-  /* A name on a plain div is not read: aria-label needs a role to attach to.
-     The chips are a list, so the div is one. */
-  return `<div class="map-items" role="list" aria-label="Items in this zone">${chips}</div>`;
+  /* "Items in this zone", not "identified here": applyCategoryEdits pushes the
+     reader's own contents-step taps into these rows (personalize.js), so not
+     every thing here was seen in a photo. aria-label needs the role. */
+  return `<div class="map-items" role="list" aria-label="Items in this zone">${figs}</div>`;
 }
 
 /* ---------- Where things go ---------- */
@@ -899,14 +900,15 @@ function rowsByIndex(map){
 
 const SAFETY_LABEL={'kid-safe':'kid safe','keep-high':'keep high','lock-or-latch':'lock or latch'};
 
-/* One row of the map. The head is the tap target: icon, level, zone and the
-   safety badge, with the reasons folded beneath it, because six rows of
-   "why" prose made the chapter a wall of text. The eye row says "Eye level"
-   as a tag: it used to be the one peach label field on the page, and a
-   colour with no word beside it told nobody what it marked. `i` is the row's
-   position, which keeps the fold ids unique across wall panels; `idx` is its
-   shelf index, the number a step's `rows` points at. */
-function shelfRow(m, i, idx, stripWall){
+/* One row of the map, drawn as the shelf it is: its name, the things standing
+   on it, and the board (or drawer front, door bin, rod: data-surface). The
+   head is the tap target, with the reasons folded beneath, because six rows
+   of "why" prose made the chapter a wall of text. The zone title is folded
+   too: it repeated the things' own names. The eye row says "Eye level" as a
+   tag, since a colour with no word beside it told nobody what it marked. `i`
+   is the row's position, which keeps the fold ids unique across wall panels;
+   `idx` is its shelf index, the number a step's `rows` points at. */
+function shelfRow(m, i, idx, stripWall, part=''){
   const flag=m.safety&&m.safety.flag;
   /* The badge is its own line under the title, not a box inside it. Inline
      in the title, its padding sat outside the line box, so wherever the
@@ -915,25 +917,29 @@ function shelfRow(m, i, idx, stripWall){
   const badge=flag?`<span class="tag safety-tag ${flag==='kid-safe'?'green':'warn'}">${SAFETY_LABEL[flag]}</span>`:'';
   const safetyWhy=(m.safety&&m.safety.why)?`<div class="why">${SVG.shield}<span>${escapeHtml(m.safety.why)}</span></div>`:'';
   // Under a wall tab the wall is said already, so "Back wall: eye level" reads "Eye level".
-  const lv=stripWall?levelLabel(m.lv):String(m.lv||'');
+  // So is a unit's part: "Left door: top bin" under "Left door" reads "Top bin".
+  const full=String(m.lv||'');
+  const cut=part&&full.toLowerCase().startsWith(part.toLowerCase()+':');
+  const rest=cut?full.slice(part.length+1).trim():'';
+  const lv=rest?rest.charAt(0).toUpperCase()+rest.slice(1):stripWall?levelLabel(full):full;
   /* The eye row says "Eye level" once. Every template names that row's level
      "eye level" already, so there the level itself becomes the mark (icon and
      word); a model row called something else gets the mark beside its titles. */
   const eyeLevel=!!m.eye&&/^eye level$/i.test(lv);
   const eyeWords=eyeMarkFor(m)&&!eyeLevel;
   return `
-    <div class="shelf${m.eye?' eye':''}" data-row="${idx}">
+    <div class="shelf${m.eye?' eye':''}" data-row="${idx}" data-surface="${escapeHtml(m.surface||'shelf')}">
       <button type="button" class="shelf-head" aria-expanded="false" aria-controls="shelf-why-${i}">
-        <span class="ic">${iconFor(m.ic)}</span>
         <span class="shelf-titles">
           <span class="lv${eyeLevel?' eye-mark':''}">${eyeLevel?SVG.eye:''}${escapeHtml(lv)}</span>
-          <span class="zone">${escapeHtml(m.zone)}</span>${badge}
+          ${badge}
         </span>
         ${eyeWords?`<span class="eye-mark">${SVG.eye}Eye level</span>`:''}
         <span class="shelf-chev" aria-hidden="true"></span>
       </button>
       ${itemsRow(m)}
       <div class="shelf-why" id="shelf-why-${i}" hidden>
+        <div class="zone">${escapeHtml(m.zone)}</div>
         <div class="why">${ICON.why}<span>${escapeHtml(m.why)}</span></div>${safetyWhy}
       </div>
     </div>`;
@@ -971,6 +977,7 @@ function selectWall(wrap, id, { focus=false }={}){
    handler added each time would fire once per render. */
 function renderMap(map, placement){
   const wrap=document.getElementById('res-map'); if(!wrap) return;
+  wrap.dataset.space=state.space||state.sharedSpaceId||'';
   const walls=placement.walls;
   const tabbed=placement.kind==='room'&&walls.length>=2;
   const parts=!tabbed&&placement.parts&&placement.parts.length?placement.parts:null;
@@ -978,20 +985,31 @@ function renderMap(map, placement){
     // A unit the plan divided into parts (a fridge's shelves, drawers, doors
     // and freezer) lists its rows under those names, in the plan's order.
     const by=rowsByIndex(map);
-    wrap.innerHTML=parts.map(g=>`<h3 class="map-part">${escapeHtml(g.label)}</h3>`
-      +g.rows.flatMap(idx=>(by.get(idx)||[]).map(r=>shelfRow(r.m, r.i, idx, false))).join('')).join('');
+    /* Doors stand open either side of the body, the way the unit looks with
+       its owner in front of it. The page keeps the plan's order; only the
+       columns move, and a phone puts the doors under the body. */
+    const isDoor=g=>g.rows.length>0&&g.rows.every(idx=>(by.get(idx)||[]).every(r=>r.m.surface==='door'));
+    const side=g=>!isDoor(g)?'body':/right/i.test(g.id+' '+g.label)?'right':'left';
+    const sides=new Set(parts.map(side));
+    const col=(name)=>parts.filter(g=>side(g)===name).map(g=>`<section class="unit-part"><h3 class="map-part">${escapeHtml(g.label)}</h3><div class="unit">${
+      g.rows.flatMap(idx=>(by.get(idx)||[]).map(r=>shelfRow(r.m, r.i, idx, false, g.label))).join('')}</div></section>`).join('');
+    wrap.innerHTML=`<div class="open-unit${sides.has('left')?' has-left':''}${sides.has('right')?' has-right':''}">${
+      ['body','left','right'].filter(n=>sides.has(n)).map(n=>`<div class="unit-${n}">${col(n)}</div>`).join('')}</div>`;
   }else if(!tabbed){
-    wrap.innerHTML=map.map((m,i)=>shelfRow(m, i, Number.isInteger(m.shelfIndex)?m.shelfIndex:i, false)).join('');
+    wrap.innerHTML=`<div class="unit">${map.map((m,i)=>shelfRow(m, i, Number.isInteger(m.shelfIndex)?m.shelfIndex:i, false)).join('')}</div>`;
   }else{
     const by=rowsByIndex(map);
     const tabs=walls.map((w,k)=>`<button type="button" role="tab" id="wall-tab-${w.id}" data-wall="${w.id}" aria-selected="${k?'false':'true'}" aria-controls="map-wall-${w.id}" tabindex="${k?'-1':'0'}">${escapeHtml(w.label)}</button>`).join('');
-    const panels=walls.map((w,k)=>`<div id="map-wall-${w.id}" class="wall-panel" role="tabpanel" aria-labelledby="wall-tab-${w.id}" data-label="${escapeHtml(w.label)}"${k?' hidden':''}>${
-      w.rows.flatMap(idx=>(by.get(idx)||[]).map(r=>shelfRow(r.m, r.i, idx, true))).join('')}</div>`).join('');
+    const panels=walls.map((w,k)=>`<div id="map-wall-${w.id}" class="wall-panel" role="tabpanel" aria-labelledby="wall-tab-${w.id}" data-label="${escapeHtml(w.label)}"${k?' hidden':''}><div class="unit">${
+      w.rows.flatMap(idx=>(by.get(idx)||[]).map(r=>shelfRow(r.m, r.i, idx, true))).join('')}</div></div>`).join('');
     wrap.innerHTML=`<div class="wall-nav"><div id="res-wall-tabs" class="wall-tabs" role="tablist" aria-label="Walls">${tabs}</div>${wallOutline(walls)}</div>${panels}`;
     selectWall(wrap, walls[0].id);
   }
   wrap.onclick=(e)=>{
-    const head=e.target.closest('.shelf-head');
+    // A tap on the things opens the shelf as well; the head is the button a
+    // keyboard and a screen reader use.
+    const stood=e.target.closest('.map-items');
+    const head=e.target.closest('.shelf-head')||(stood&&stood.closest('.shelf').querySelector('.shelf-head'));
     if(head){
       const open=head.getAttribute('aria-expanded')!=='true';
       head.setAttribute('aria-expanded', open?'true':'false');
@@ -1409,6 +1427,20 @@ export function stepScene(step, spaceId){
     `${MOTIF_ART[motif]||MOTIF_ART.shelves}${build(glyph)}`);
 }
 
+/* The pictures a step is about: things on the rows it touches that its own
+   words name, so "Move Modelo cans onto the bottle rack" shows the cans as
+   they stand in "Where things go". A step that names none shows none; the
+   words are what decide it, never a guess from the row. */
+function stepThings(s, map){
+  if(!Array.isArray(s.rows)||!s.rows.length) return [];
+  const words=new Set(String(s.t||'').toLowerCase().match(/[a-z]{4,}/g)||[]);
+  const seen=new Set();
+  return map.filter((m,i)=>s.rows.includes(Number.isInteger(m.shelfIndex)?m.shelfIndex:i))
+    .flatMap(rowThings)
+    .filter(it=>(it.name.toLowerCase().match(/[a-z]{4,}/g)||[]).some(w=>words.has(w)))
+    .filter(it=>!seen.has(it.name)&&seen.add(it.name)).slice(0,6);
+}
+
 export function renderSteps(rawList){
   const wrap=document.getElementById('res-steps'); wrap.innerHTML='';
   /* Steps normally arrive normalized ({t,m,w}), but a guest draft or a saved
@@ -1416,7 +1448,7 @@ export function renderSteps(rawList){
      {task,time,why} steps — which rendered as "undefined". Accept both. */
   const list=(rawList||[]).map(s=>(s && s.t!==undefined) ? s
     : {t:(s&&s.task)||'', m:((s&&s.time)||'–'), w:(s&&s.why)||'', ...(s&&Array.isArray(s.rows)?{rows:s.rows}:{})}).filter(s=>s.t);
-  /* Where each step happens, under its task. A step the plan tied to rows
+  /* Where each step happens, beside its time. A step the plan tied to rows
      names the wall and the level in a room, the level in a unit; a step
      about the whole space says nothing, which is better than a blank line. */
   const map=activeMap();
@@ -1427,19 +1459,22 @@ export function renderSteps(rawList){
     const t=document.createElement('div'); t.className='task'; t.id='task-'+i;
     const art=stepScene(s, state.space);
     const where=whereFor(s.rows, map, placement);
+    const things=stepThings(s, map);
     t.innerHTML=`
-      <button type="button" class="check" data-n="${i+1}" onclick="toggleStep(${i})" aria-label="Mark step ${i+1} complete" aria-pressed="false">${ICON.check}</button>
-      <div>
+      <span class="step-art" data-step-media="${mediaKeyFor(s, state.space)}">${art}</span>
+      <div class="step-body">
         <div class="num">Step ${i+1}</div>
-        <div class="tname">${escapeHtml(s.t)}</div>
-        ${where?`<div class="step-where">${escapeHtml(where)}</div>`:''}
+        <div class="step-top">
+          <button type="button" class="check" data-n="${i+1}" onclick="toggleStep(${i})" aria-label="Mark step ${i+1} complete" aria-pressed="false">${ICON.check}</button>
+          <div class="tname">${escapeHtml(s.t)}</div>
+        </div>
         ${(s.cite && !state.shareView) ? `<div class="step-cite">${escapeHtml(s.cite)}</div>` : ''}
-        <span class="step-art" data-step-media="${mediaKeyFor(s, state.space)}">${art}</span>
-        <div class="meta"><span class="time">${SVG.clock} ${escapeHtml(s.m)}</span></div>
+        <div class="meta"><span class="time">${SVG.clock} ${escapeHtml(s.m)}</span>${where?`<span class="step-where">${escapeHtml(where)}</span>`:''}</div>
+        ${things.length?`<div class="step-things" aria-hidden="true">${things.map(it=>itemPicture(it.name)).join('')}</div>`:''}
         <div class="acts">
           <button class="mark" onclick="toggleStep(${i})">Mark complete</button>
-          <button onclick="skipStep(${i})">Skip</button>
-          <button class="whybtn" onclick="toggleStepTip(${i})"
+          <button class="quiet" onclick="skipStep(${i})">Skip</button>
+          <button class="quiet whybtn" onclick="toggleStepTip(${i})"
                   aria-expanded="false" aria-controls="step-tip-${i}">Why?</button>
         </div>
         <div class="step-tip hide" id="step-tip-${i}">

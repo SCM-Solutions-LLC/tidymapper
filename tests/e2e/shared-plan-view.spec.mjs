@@ -213,8 +213,8 @@ test('markup in a shared plan’s icon fields never reaches the page', async ({ 
     const html = await page.locator(sel).innerHTML();
     expect(html, `${sel} carried the row's own markup onto the page`).not.toMatch(/onerror|onload|href="x"/);
   }
-  // The rows still get an icon: the fallback is drawn, not blanked.
-  await expect(page.locator('#res-map .ic svg')).toHaveCount(2);
+  // The rows draw their things, never the payload's icon; the reuse card falls back to its own.
+  await expect(page.locator('#res-map .shelf:has(.mi-pic svg)')).toHaveCount(2);
   await expect(page.locator('#res-existing .fi svg')).toHaveCount(1);
 });
 
