@@ -51,6 +51,8 @@ function emailHtml({ name, parts, tape, open, off, why }) {
     + `<p style="margin:0 0 6px;font:700 14px/1.4 ${SANS};color:${INK}">Time for a ${MINUTES}-minute tidy</p>`
     + `<h1 style="margin:0;font:800 27px/1.2 ${SANS};letter-spacing:-.5px;color:${INK}">${html(name)}</h1></td></tr>`
     + `<tr><td bgcolor="#fbf9f5" style="padding:24px 28px 32px;border-radius:0 0 14px 14px">`
+    // Plays once (scripts/render-email-tidy.mjs). Decoration, so no alt text.
+    + `<img src="${SITE}assets/email/tidy.gif" width="504" alt="" style="display:block;width:100%;max-width:504px;height:auto;margin:0 0 20px">`
     + `<p style="margin:0 0 20px;font:16px/1.5 ${SERIF};color:${INK}">${html(parts.intro)}</p>`
     + table('width="100%"', steps)
     + (shelves ? `<h2 style="margin:20px 0 14px;font:700 17px/1.4 ${SANS};color:${INK}">Where things go</h2>${table('width="100%"', shelves)}` : '')

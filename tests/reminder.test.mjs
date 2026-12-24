@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -193,4 +194,13 @@ test('the email escapes names, can be stopped, and never names the household', a
   await postToResend(mail, { apiKey: 'k', idempotencyKey: 'i', fetchFn });
   assert.equal(calls[0].headers['idempotency-key'], 'i');
   await assert.rejects(() => postToResend(mail, { apiKey: 'k', idempotencyKey: 'i', fetchFn }), /resend_422/);
+});
+
+test('every picture the email loads is on the site, and the animation never loops', () => {
+  const { html } = buildReminderEmail(row(1), { name: 'Pantry', space_type: 'pantry', plan: null }, 'https://f.example');
+  const files = [...new Set([...html.matchAll(/https:\/\/tidymapper\.com\/(assets\/[^")]+)/g)].map((m) => m[1]))];
+  assert.equal(files.length, 3);
+  for (const f of files) assert.ok(readFileSync(new URL(`../${f}`, import.meta.url)).length < 300_000, f);
+  // A looping GIF carries this block. Mail apps have no pause button.
+  assert.ok(!readFileSync(new URL('../assets/email/tidy.gif', import.meta.url)).includes('NETSCAPE2.0'));
 });
