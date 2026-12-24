@@ -91,6 +91,33 @@ test('orbiting the camera renders again, and stops once it settles', async ({ pa
   expect(stillStopped, 'rendering resumed after it had already stopped').toBe(previous);
 });
 
+test('a turn that has come to rest is not still being drawn', async ({ page }) => {
+  await openSamplePantry3d(page);
+  await page.waitForTimeout(1500);
+  const box = await page.locator('#v3d-canvas').boundingBox();
+  // How far the furthest-moving item goes across the screen between drawings.
+  await page.evaluate(() => {
+    const v = window.__v3dView, draw = v.renderer.render.bind(v.renderer), tall = v.renderer.domElement.clientHeight / 2;
+    let last = null; window.__steps = [];
+    v.renderer.render = (s, c) => {
+      const at = v.items.flatMap((i) => { const p = i.position.clone().project(c); return [p.x * c.aspect * tall, p.y * tall]; });
+      if (last) window.__steps.push(Math.max(...at.map((n, k) => Math.abs(n - last[k]))));
+      last = at;
+      draw(s, c);
+    };
+  });
+  await page.mouse.move(box.x + 10, box.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 90, box.y + 10, { steps: 8 });
+  await page.mouse.up();
+  const steps = await page.evaluate(async () => {
+    for (let n = -1, still = 0; still < 8;) { still = window.__steps.length === n ? still + 1 : 0; n = window.__steps.length; await new Promise(requestAnimationFrame); }
+    return window.__steps;
+  });
+  expect(steps.length, 'the turn was not eased to a stop').toBeGreaterThan(20);
+  expect(steps.filter((px) => px < 0.01).length, 'frames drawn with nothing to see in them').toBeLessThan(6);
+});
+
 test('dragging an item renders while it moves, with a hover spotlight rendering too', async ({ page }) => {
   await openSamplePantry3d(page);
   await page.waitForTimeout(1500);

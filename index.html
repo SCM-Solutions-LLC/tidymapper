@@ -1009,7 +1009,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
   <!-- The middle sentence is written by the viewer when it opens: whose space
        this is depends on whether the plan came from photos, from the wizard,
        from the landing page's sample, or from somebody else's share link. -->
-  <p class="muted small" id="v3d-intro" style="margin-top:8px;max-width:60ch">Drag to spin it around, scroll to zoom. Use Adjust to change the layout or sizes.</p>
+  <p class="muted small" id="v3d-intro" style="margin-top:8px;max-width:60ch">Drag to turn it, scroll to zoom. Use Adjust to change the layout or sizes.</p>
 
   <div class="v3d-body">
     <div class="v3d-main">
@@ -1032,12 +1032,34 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
                on the shelf the pick is for. Hidden with the add control, for
                "use what I have" and for a share link. -->
           <button type="button" class="v3d-labels-btn hide" id="v3d-inv-btn" data-owner-only>Add a product</button>
-          <!-- A thing of the owner's own, from a ready-made list or typed in
-               (wall view only). -->
+          <!-- A thing of the owner's own, from a ready-made list or typed
+               in, or in 3D an empty bin. -->
           <button type="button" class="v3d-labels-btn hide" id="v3d-own-btn" data-owner-only>Add an item</button>
           <!-- A bin to put several small things in (wall view only). -->
           <button type="button" class="v3d-labels-btn hide" id="v3d-bin-btn" data-owner-only>Add a bin</button>
+          <!-- Every box laid out and one brought forward (js/screens/viewer3dApart.js). -->
+          <button type="button" class="v3d-labels-btn hide" id="v3d-apart-btn">Take it apart</button>
           <button type="button" class="v3d-labels-btn v3d-mode-btn hide" id="v3d-mode-btn" data-mode="3d">See it in 3D</button>
+        </div>
+        <!-- Close up, what is in each box, on the box (js/screens/viewer3dAround.js).
+             The same words are in the bar under a chosen box. -->
+        <div class="v3d-tags hide" id="v3d-tags" aria-hidden="true"></div>
+        <!-- Closer, further, and a shelf at a time: the drag and the pinch as
+             buttons, for reaching the other shelves while zoomed in. -->
+        <div class="v3d-pad" id="v3d-pad" role="group" aria-label="Move the view">
+          <button type="button" class="v3d-pad-btn" data-around="in" aria-label="Zoom in">+</button>
+          <button type="button" class="v3d-pad-btn" data-around="out" aria-label="Zoom out">&minus;</button>
+          <button type="button" class="v3d-pad-btn" data-around="up" aria-label="See the shelf above">&#9650;</button>
+          <button type="button" class="v3d-pad-btn" data-around="down" aria-label="See the shelf below">&#9660;</button>
+          <button type="button" class="v3d-pad-btn v3d-pad-word hide" data-around="whole" aria-label="See the whole space">All</button>
+          <p class="v3d-pad-name hide" id="v3d-pad-name"></p>
+        </div>
+        <!-- How to use the drawing, by finger or by mouse. Up the first time a
+             3D view opens on this device, and behind the ? button after. -->
+        <div class="v3d-guide hide" id="v3d-guide" role="region" aria-labelledby="v3d-guide-title">
+          <h2 class="v3d-guide-title" id="v3d-guide-title">Getting around in 3D</h2>
+          <ul class="v3d-guide-steps" id="v3d-guide-steps"></ul>
+          <button type="button" class="v3d-guide-ok" id="v3d-guide-ok">Got it</button>
         </div>
         <!-- A shelf chosen for editing (js/screens/viewer3d.js openShelfBar):
              the Adjust tab's count and height sliders, on the shelf itself. -->
@@ -1056,12 +1078,27 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
           <p class="v3d-move-name" id="v3d-place-text"></p>
           <button type="button" class="v3d-move-btn v3d-place-cancel" id="v3d-place-cancel">Cancel</button>
         </div>
+        <!-- What was just taken off, and the way to have it back. -->
+        <div class="v3d-move hide" id="v3d-undo">
+          <p class="v3d-move-name" id="v3d-undo-text"></p>
+          <button type="button" class="v3d-move-btn v3d-place-cancel" id="v3d-undo-btn">Undo</button>
+        </div>
         <!-- Shown while an item is chosen (a tap, or a click that does not
              move): its name and where it sits, and the keyboard's four moves
              as buttons, so a thumb can move something too small to drag. -->
         <div class="v3d-move hide" id="v3d-move" role="group" aria-label="Move the chosen item">
           <p class="v3d-move-name" id="v3d-move-name"></p>
+          <!-- The organizer it stands in: size, and why the plan has it. -->
+          <p class="v3d-move-detail hide" id="v3d-move-detail"></p>
+          <form class="v3d-name-form hide" id="v3d-rename">
+            <label class="sr-only" for="v3d-rename-name">New name</label>
+            <input type="text" id="v3d-rename-name" maxlength="28" autocomplete="off">
+            <button type="submit" class="v3d-move-btn v3d-shelf-word">Save</button>
+          </form>
           <div class="v3d-move-btns">
+            <button type="button" class="v3d-move-btn v3d-shelf-word v3d-look hide" data-move="look">Look inside</button>
+            <button type="button" class="v3d-move-btn v3d-shelf-word hide" data-move="rename">Rename</button>
+            <button type="button" class="v3d-move-btn v3d-shelf-word hide" data-move="depth">To back</button>
             <button type="button" class="v3d-move-btn v3d-shelf-word hide" data-move="remove" aria-label="Remove this item">Remove</button>
             <button type="button" class="v3d-move-btn v3d-shelf-word hide" data-move="size" aria-label="Change its size">Size M</button>
             <button type="button" class="v3d-move-btn v3d-shelf-word hide" data-move="wall" aria-label="To the next wall">Next wall</button>
@@ -1072,6 +1109,18 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
             <button type="button" class="v3d-move-btn v3d-move-done" data-move="done" aria-label="Done">&times;</button>
           </div>
         </div>
+        <!-- Taken apart: everything on the drawing as a row of buttons, and
+             what is known about the one brought forward. -->
+        <div class="v3d-apart-strip hide" id="v3d-apart-strip" role="group" aria-label="Everything in this space"></div>
+        <section class="v3d-apart-card hide" id="v3d-apart-card" aria-label="What is in it">
+          <div class="v3d-apart-btns">
+            <button type="button" class="v3d-move-btn v3d-shelf-word" data-apart="all">All pieces</button>
+            <span class="v3d-apart-count" id="v3d-apart-count"></span>
+            <button type="button" class="v3d-move-btn" data-apart="prev" aria-label="The one before">&#9664;</button>
+            <button type="button" class="v3d-move-btn" data-apart="next" aria-label="The next one">&#9654;</button>
+          </div>
+          <div id="v3d-apart-body"></div>
+        </section>
       </div>
       <!-- A chosen bin: name it, take things out, put things in
            (js/screens/viewer3d.js showBinPanel). It sits under the drawing, so the
@@ -1091,7 +1140,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
            under every drawing. It is behind this button now and starts hidden.
            It stays the drawing's description while hidden: aria-describedby
            reads an element the page does not display. -->
-      <button type="button" id="v3d-keys-btn" class="v3d-keys-btn" aria-expanded="false" aria-controls="v3d-keys" aria-label="Keyboard help">?</button>
+      <button type="button" id="v3d-keys-btn" class="v3d-keys-btn" aria-expanded="false" aria-controls="v3d-guide v3d-keys" aria-label="How to use this drawing">?</button>
       <p class="small muted" id="v3d-keys" style="margin:8px 0 0" hidden>Keyboard: Tab to the drawing, then Left and Right choose an item, Space picks it up, the arrows carry it to another shelf or along one, Space puts it down, Escape puts it back.</p>
       <p class="sr-only" id="v3d-live" role="status" aria-live="polite" aria-atomic="true"></p>
       <p class="note" id="v3d-status" style="margin-top:10px"></p>
@@ -1234,6 +1283,16 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
 </section>
 
 <!-- The 3D view's inventory tray (js/screens/viewer3d.js openInventory). -->
+<!-- Asked when a thing is put where there is not enough room: it is shown
+     there, and stays only if its owner says so (js/screens/viewer3d.js askAnyway). -->
+<dialog class="v3d-ask" id="v3d-ask" aria-labelledby="v3d-ask-title" aria-describedby="v3d-ask-text">
+  <h2 id="v3d-ask-title"></h2>
+  <p id="v3d-ask-text"></p>
+  <div class="v3d-ask-btns">
+    <button type="button" class="btn btn-ghost" id="v3d-ask-no">Put it back</button>
+    <button type="button" class="btn btn-primary" id="v3d-ask-yes">Put it here anyway</button>
+  </div>
+</dialog>
 <div class="modal-backdrop hide" id="v3d-own">
   <div class="modal v3d-inv-modal" role="dialog" aria-modal="true" aria-labelledby="v3d-own-title">
     <button class="modal-x" type="button" aria-label="Close the item list">

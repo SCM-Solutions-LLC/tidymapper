@@ -1,5 +1,5 @@
 import { test, expect } from 'playwright/test';
-import { openViewer } from './helpers.mjs';
+import { openViewer, putAnyway } from './helpers.mjs';
 
 /* "There are also spice racks and stuff that can't be moved" (Saawan, 12-11).
    A riser, a turntable or a bin is drawn under the item it holds and travels
@@ -93,6 +93,7 @@ for (const viewport of [{ width: 1280, height: 720 }, { width: 1920, height: 108
 
       await page.getByRole('button', { name: 'Up a shelf' }).click();
       expect((await centreOf(page, 'Large containers')).shelf).toBe(item.shelf - 1);
+      await putAnyway(page);
 
       const box = await page.locator('#v3d-canvas').boundingBox();
       await page.mouse.click(box.x + 12, box.y + box.height / 2);

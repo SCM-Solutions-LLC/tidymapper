@@ -1,4 +1,5 @@
 import { test, expect, devices } from 'playwright/test';
+import { putAnyway } from './helpers.mjs';
 
 /* The wall view (js/wallView.js). Saawan, 12-17: the 3D viewer is "clunky
    and hard to move around, rotate, and move the objects within it". For a
@@ -56,6 +57,7 @@ test('an item dragged to another shelf snaps there, marks the plan unsaved, and 
   await expect(item).toHaveClass(/wv-lifted/);
   await page.mouse.up();
   expect(await placementOf(page, '1-0-')).toMatchObject({ shelfIndex: 2 });
+  await putAnyway(page);
   await expect(page.locator('#v3d-save')).toBeEnabled();
   // Laid out on the middle shelf: its bottom on that shelf, level with its neighbours.
   // (Polled: it slides and settles into place.)
@@ -81,6 +83,7 @@ test('a chosen item moves with the arrow buttons and the keyboard', async ({ pag
   await expect(page.locator('#v3d-move-name')).toContainText('Paper goods');
   await page.locator('#v3d-move [data-move="down"]').click();
   expect(await placementOf(page, '0-0-')).toMatchObject({ shelfIndex: 1 });
+  await putAnyway(page);
   await page.locator('.wv-item[data-item-id^="0-0-"]').focus();
   await page.keyboard.press('ArrowUp');
   expect(await placementOf(page, '0-0-')).toMatchObject({ shelfIndex: 0 });

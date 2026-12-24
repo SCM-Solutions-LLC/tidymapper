@@ -3,7 +3,7 @@
 What is deployed, what is true of production, what is open, and why the code
 does the things that look arbitrary. Read it before changing anything.
 
-**Last refreshed: 2026-12-24 (homepage message).** History (dated
+**Last refreshed: 2026-12-24 (3D viewer models, movement and editing).** History (dated
 sessions, scorecard, closed items, and the full pre-trim text of every
 section condensed here) is in [`docs/handoff-archive.md`](handoff-archive.md).
 
@@ -47,6 +47,109 @@ open with its doors either side), and **Step-by-step** is the way there.
   `MAX_REMINDERS_PER_DAY` only with a bigger Resend plan.
 - `20261224132641_space_reminders.sql` was applied to production on
   2026-12-24, before the functions deployed. Pause all sending with `select cron.unschedule('send-reminders')`.
+
+## 3D viewer: real-size organizers and movement (2026-12-24)
+
+- Organizers are modelled in code at their size in inches
+  (`js/three/organizerModels.js`), with no model files. `group.scale` is still
+  the size, which the fit checks read.
+- `js/three/shelfPack.js` gives everything on a shelf its own stretch. A plan
+  can recommend more than fits: clear bins stack, then organizers narrow, then
+  fewer are drawn, then all shrink. The fit verdict and counts do not change.
+  `three-no-overlap.spec.mjs` checks all 37 setups.
+- `js/three/glide.js` eases only what is drawn: positions change for the
+  render call and are put back after it, so anything reading one gets the
+  real place. Reduced motion skips it.
+- During a pointer drag the shelf and slot are really set, so the row makes
+  room. `interact.js` remembers the old places for a refused or dropped drag.
+
+## 3D viewer: getting round it close up (2026-12-24)
+
+Saawan: "hard to look at other shelves when you're zoomed in", wants first-use
+directions by device, and "still can't see what is in the containers".
+
+- `js/three/moveAbout.js` owns the movement. Seen whole, a drag turns; zoomed in
+  past `CLOSE`, a drag slides and the right button or two fingers turn. Zoom goes
+  to the pointer. How far the view may slide grows with the zoom and is nothing
+  at the opening view, so zooming out always recentres.
+- Close up, a mouse press on an unchosen thing slides the view (`interact.js`);
+  click it first, then drag to move it. Seen whole, one drag still moves it.
+- `js/screens/viewer3dAround.js` holds the buttons (+, -, a shelf up or down,
+  All), the guide and the tags. The guide opens once per device
+  (`localStorage tm_v3d_guide`) and lives behind the "?" button. The Playwright
+  config marks it seen; the spec about it starts with empty storage.
+- Tags name what is in each box close up; the shelves' own labels are hidden
+  then. Two quick presses on a box look inside.
+- `contentsFor` splits a line that names several things ("Granola bars and
+  crackers") into the plan's own things. Only a line that names a kind gets
+  examples, always worded "Things like".
+- Not tried on a real phone.
+
+## 3D viewer: things keep their size, and a full shelf asks (2026-12-24)
+
+Saawan: "when moving the objects, they should not necessarily change the size
+and shape", and "if the user wants to override and add more than what should be
+allowed, then they should let it happen but ask them".
+
+- **One size for good.** `settleSizes()` (`js/three/scene.js`) gives each thing
+  its size once per build, from the shelf the PLAN put it on, not the one it is
+  on now. So nothing about size is saved, and a reopened plan draws the same.
+  Things taken off still hold their place in that first packing (`homes`), or
+  removing one would make its old neighbours grow.
+- After that `packShelf(..., { keep:true })` only moves things: a riser takes a
+  neighbour back, gaps close to 0.1 in, then the row stands two deep
+  (`twoDeep`), and what is still too long overlaps evenly and reports `over`.
+- `view.overOf(item)` says why a thing does not fit. `ifItFits` (interact.js)
+  and `settleDrop` (wallView.js) put it there first, then ask through `onOver`;
+  "Put it back" restores every thing, not only the one moved.
+- All questions are one dialog, `askAnyway` in `js/screens/viewer3d.js`. A
+  shelf already said yes to is not asked about again for width.
+- Boxes ask past 12 lines (`MOST_INSIDE`), wall-view bins when full or too
+  small. A back row forced where there is no depth is saved as `tight`.
+- Still changes shape, on purpose: a garment folds when it leaves a rod, and
+  bottles lie down on a bottle rack. A jar or a bin is still refused on a rod.
+
+## 3D viewer: changing what is there, front and back (2026-12-24)
+
+Saawan: "what if i want to add or remove something from the list or rename
+something", and "something in the front of the shelf and something in the back".
+
+- `js/arrangeEdits.js` holds what the owner changed about the plan's own lines:
+  `{ name, things, gone }` by plan item id, saved as `arrangement.contents`.
+  The plan and the shopping list are not touched. Added things and bins keep
+  their own homes (`extras`, `containers`).
+- The first change to a typical list makes the list the owner's ("Inside", not
+  "Things like"). What is edited is the list as it is shown, so the row pressed
+  is the row that changes.
+- A removed line still uses up its organizer, so its neighbour does not
+  inherit the bin.
+- `rebuildScene` re-keys the changes when shelves are added or taken out
+  (`moveEdits`), because plan item ids hold the shelf's number.
+- `lane` was the wall view's back row; 3D now draws it (`planShelf` in
+  `js/three/scene.js`). Where real depth does not allow it (the sample
+  pantry's 14 in bins on an 18 in shelf) it says so and asks, see below.
+- The wall view shows new names and removals. It does not show box lists.
+
+## 3D viewer: take it apart and look inside (2026-12-24)
+
+- "Take it apart" lays every box and loose thing out facing the reader; a tap
+  brings one forward with what is in it, named, and a card of facts
+  (`js/screens/viewer3dApart.js` for words and buttons, `js/three/teardown.js`
+  for the drawing, `teardownLayout.js` for the arithmetic). It poses things
+  for the render call only, outside the glide, so nothing is really moved. The
+  drag rules come off while apart, and any rebuild puts it back first.
+- The plan names a group ("Daily snacks"), not the packets in it.
+  `js/contentsExamples.js` supplies typical ones, always marked `example`, and
+  the card says so. Names are printed on packs only when the plan or the owner
+  named the thing. Never show an example as something read from a photo.
+- Only organizers have measured sizes. Contents get none on purpose.
+- 3D now draws the bins packed in the wall view, with their own things in
+  them, and moves them whole. Packing still happens in the wall view.
+  `placementsWithSpots` carries the single units 3D does not report.
+- A turn stops drawing once the view is within `SEEN_PX` of its last drawing
+  (`onViewChange` in `scene.js`): 82 frames, not 120, for the same coast.
+- `touchend` on the canvas is cancelled: a tap's own click used to land on
+  whatever the move bar put under the finger.
 
 ## Homepage message (2026-12-24)
 

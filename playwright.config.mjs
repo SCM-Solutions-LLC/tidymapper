@@ -15,6 +15,11 @@ export default defineConfig({
   reporter: process.env.CI ? 'line' : 'list',
   use: {
     baseURL: 'http://localhost:8123',
+    /* The 3D view's first-time guide lies over the drawing, and most specs
+       press the drawing. The one about the guide starts with empty storage. */
+    storageState: { cookies: [], origins: [8123, 8124].map((port) => ({
+      origin: `http://localhost:${port}`, localStorage: [{ name: 'tm_v3d_guide', value: '1' }],
+    })) },
     launchOptions: {
       executablePath: process.env.CHROMIUM_PATH || undefined,
     },

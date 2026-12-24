@@ -160,6 +160,10 @@
 .v3d-move-name,.v3d-move-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .v3d-move-name span{display:block;font-weight:400;color:var(--ink-2)}
 .v3d-move-btns{display:flex;gap:4px;flex:none}
+/* The organizer's size and reason: a line of its own over the buttons. */
+.v3d-move:has(.v3d-move-detail:not(.hide)){flex-wrap:wrap;padding-top:10px}
+.v3d-move-detail{order:-1;flex:1 1 100%;margin:0;font-family:var(--sans);font-size:var(--fs-sm);line-height:1.35;color:var(--ink-2)}
+.v3d-move-detail.hide{display:none}
 .v3d-move-btn{
   width:44px;height:44px;border:var(--rule);border-radius:var(--radius);
   background:var(--tint);color:var(--ink);font-family:var(--sans);font-size:var(--fs-sm);
@@ -192,8 +196,62 @@
   #v3d-move:has(.v3d-shelf-word:not(.hide)) .v3d-move-name span{display:inline;margin-left:6px}
   #v3d-move:has(.v3d-shelf-word:not(.hide)) .v3d-move-btns{flex:1 1 100%;flex-wrap:wrap;justify-content:space-between}
   #v3d-move:has(.v3d-shelf-word:not(.hide)) .v3d-move-btns::before{content:'';order:1;flex:0 0 100%;height:0}
-  #v3d-move .v3d-shelf-word{flex:1 1 0}
+  #v3d-move .v3d-shelf-word{flex:1 1 auto;padding:0 8px}
+  /* What is in it is worth the room; the box's own size is on its card. */
+  .v3d-move-detail b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  .v3d-move-detail b:not(:empty)~span{display:none}
   #v3d-move .v3d-move-btn:not(.v3d-shelf-word){order:2}
+}
+/* Taken apart (js/screens/viewer3dApart.js): the drawing keeps only the way
+   back, the row of names runs under it, and the card stands over its left
+   side, or under the row where there is no width to spare. */
+.v3d-wrap.is-apart .v3d-labels-btn:not(#v3d-apart-btn){display:none}
+.v3d-wrap.is-apart canvas{cursor:pointer}
+.v3d-apart-strip{border-top:var(--rule);background:var(--stock)}
+.v3d-apart-strip.hide,.v3d-apart-card.hide{display:none}
+.v3d-apart-chips{display:flex;gap:18px;overflow-x:auto;padding:8px 12px 10px;scrollbar-width:thin}
+.v3d-apart-group{display:grid;grid-auto-flow:column;grid-template-rows:auto auto;gap:4px 6px;justify-content:start}
+.v3d-apart-level{grid-row:1;grid-column:1/-1;font-family:var(--sans);font-size:var(--fs-sm);color:var(--ink-2);white-space:nowrap}
+.v3d-apart-group .v3d-bin-chip{grid-row:2;white-space:nowrap}
+.v3d-apart-group .v3d-bin-chip[aria-pressed="true"]{background:var(--primary);border-color:var(--primary);color:#fff}
+.v3d-apart-card{padding:10px 14px 14px;border-top:var(--rule);background:var(--stock);font-family:var(--sans);font-size:var(--fs-sm);line-height:1.4}
+.v3d-apart-btns{display:flex;align-items:center;gap:4px}
+.v3d-apart-count{flex:1;text-align:center;color:var(--ink-2);white-space:nowrap}
+.v3d-apart-title{margin:10px 0 0;font-weight:800;font-family:var(--sans);font-size:var(--fs-lg);line-height:1.25}
+.v3d-apart-about{margin:4px 0 0;color:var(--ink-2)}
+.v3d-apart-facts{margin:10px 0 0}
+.v3d-apart-facts>div{display:grid;grid-template-columns:88px 1fr;gap:8px;padding:6px 0;border-top:var(--rule)}
+.v3d-apart-facts dt{color:var(--ink-2)}
+.v3d-apart-facts dd{margin:0;font-weight:700}
+.v3d-apart-facts dd.is-plain{font-weight:400}
+.v3d-apart-facts ul{margin:0;padding:0;list-style:none}
+.v3d-apart-note{margin:6px 0 0;color:var(--ink-2)}
+.v3d-apart-own{display:flex;gap:16px}
+.v3d-text-btn{min-height:44px;padding:0;border:0;background:none;color:var(--primary-2);font-family:var(--sans);font-size:var(--fs-sm);font-weight:700;text-align:left;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.v3d-apart-undo{display:flex;align-items:center;gap:10px;margin:6px 0 0;padding:0 10px;border-radius:var(--radius);background:var(--sel-bg);font-family:var(--sans);font-size:var(--fs-sm)}
+.v3d-apart-undo .v3d-text-btn{margin-left:auto}
+/* The list its owner can change: a name to press, and a way out for each. */
+.v3d-in{padding:8px 0;border-top:var(--rule)}
+.v3d-in-h{margin:0;font-family:var(--sans);font-size:var(--fs-sm);font-weight:700}
+.v3d-in ul{margin:6px 0;padding:0;list-style:none}
+.v3d-in li{display:flex;align-items:center;border-top:var(--rule)}
+.v3d-in li .v3d-name-form{flex:1;margin:4px 0}
+.v3d-in-name,.v3d-in-out{min-height:44px;border:0;background:none;color:var(--ink);font-family:var(--sans);font-size:var(--fs-sm);cursor:pointer}
+.v3d-in-name{flex:1;min-width:0;padding:0;font-weight:700;text-align:left}
+.v3d-in-name:hover{text-decoration:underline;text-underline-offset:2px}
+.v3d-in-out{width:44px;flex:none;font-size:var(--fs-lg);color:var(--ink-2)}
+.v3d-in-out:hover{background:var(--sel-bg);border-radius:var(--radius)}
+.v3d-name-form{display:flex;gap:6px;margin:8px 0 0}
+.v3d-name-form.hide{display:none}
+.v3d-name-form input{flex:1 1 0;min-width:0;height:44px;padding:0 10px;border:var(--rule);border-radius:var(--radius);background:var(--paper,#fff);color:var(--ink);font-family:var(--sans);font-size:var(--fs-body)}
+/* Typing a new name takes the bar over until it is saved. */
+.v3d-move .v3d-name-form{flex:1 1 100%;order:3;margin:0}
+.v3d-move:has(.v3d-name-form:not(.hide)){flex-wrap:wrap}
+.v3d-move:has(.v3d-name-form:not(.hide)) .v3d-move-btns{display:none}
+.v3d-move-btn.is-full{color:var(--ink-2);font-weight:400}
+@media(min-width:640px){
+  .v3d-apart-card{position:absolute;top:64px;left:10px;z-index:1;width:264px;max-height:calc(min(68vh,560px) - 76px);overflow-y:auto;
+    border:var(--rule);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}
 }
 /* The drawing takes keyboard focus (it is a widget, not a picture); the ring
    sits inside the frame so the frame's own rule stays a rule. */
@@ -220,7 +278,45 @@
 }
 .v3d-labels-btn:hover{background:var(--tint)}
 .v3d-labels-btn.hide{display:none}
+/* Two rows of them on a phone, not three: the third stood over the top shelf. */
+@media (max-width:480px){
+  .v3d-tools{gap:6px;max-width:calc(100% - 66px)}
+  .v3d-tools .v3d-labels-btn{padding:0 9px;font-size:var(--fs-xs)}
+}
+/* Getting round the drawing (js/screens/viewer3dAround.js): a column under the
+   ? button, the shelf's name beside its up and down, the guide over the foot. */
+.v3d-pad{position:absolute;top:62px;right:10px;z-index:1;display:grid;gap:4px;width:44px}
+.v3d-pad.hide,.v3d-pad .hide,.v3d-guide.hide,.v3d-tags.hide{display:none}
+.v3d-pad-btn{width:44px;height:44px;border:var(--rule);border-radius:var(--radius-lg);background:var(--stock);color:var(--ink);
+  font-family:var(--sans);font-size:var(--fs-lg);font-weight:700;line-height:1;display:grid;place-items:center;box-shadow:var(--shadow-sm);cursor:pointer;touch-action:manipulation}
+.v3d-pad-btn:hover{background:var(--tint)}
+.v3d-pad-btn[aria-disabled="true"]{color:#a59f94;background:var(--tint)}
+.v3d-pad-btn[data-around="up"],.v3d-pad-btn[data-around="down"]{font-size:var(--fs-sm)}
+.v3d-pad-word{font-size:var(--fs-sm)}
+.v3d-pad-name{position:absolute;top:122px;right:52px;margin:0;padding:6px 10px;max-width:180px;width:max-content;
+  border-radius:var(--radius-pill);background:var(--primary);color:#fff;font-family:var(--sans);font-size:var(--fs-sm);font-weight:700;line-height:1.25;pointer-events:none}
+.v3d-tags{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.v3d-tag{position:absolute;top:0;left:0;width:max-content;padding:4px 8px;border:var(--rule);border-radius:var(--radius-lg);background:var(--stock);
+  font-family:var(--sans);font-size:var(--fs-sm);line-height:1.25;color:var(--ink)}
+.v3d-tag b{display:block}
+.v3d-tag span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;color:var(--ink-2)}
+.v3d-guide{position:absolute;left:8px;bottom:8px;z-index:2;width:min(340px,calc(100% - 16px));max-height:calc(100% - 16px);overflow-y:auto;
+  padding:12px 14px 14px;border:var(--rule);border-radius:var(--radius-lg);background:var(--stock);box-shadow:var(--shadow-sm);font-family:var(--sans);font-size:var(--fs-sm);line-height:1.4}
+.v3d-guide-title{margin:0;font-family:var(--sans);font-weight:800;font-size:var(--fs-lg);line-height:1.25}
+.v3d-guide-steps{margin:8px 0 10px;padding:0;list-style:none;display:grid;gap:6px}
+.v3d-guide-ok,.v3d-move .v3d-look{background:var(--primary);border-color:var(--primary);color:#fff}
+.v3d-guide-ok{min-height:44px;padding:0 18px;border:var(--rule);border-radius:var(--radius-pill);font-family:var(--sans);font-size:var(--fs-sm);font-weight:700;cursor:pointer}
 .v3d-place-cancel{width:auto;padding:0 14px;font-weight:700}
+/* The question about a shelf that is too full. Low on the screen and with
+   nothing dimmed behind it, so the thing it is about can be seen. */
+.v3d-ask{width:min(420px,calc(100vw - 24px));margin:auto auto max(16px,env(safe-area-inset-bottom));padding:16px 18px 18px;border:var(--rule);
+  border-radius:var(--radius-lg);background:var(--stock);color:var(--ink);box-shadow:0 10px 40px oklch(0.2 0.015 75 / .35);font-family:var(--sans)}
+.v3d-ask-top{margin:76px auto auto}
+.v3d-ask::backdrop{background:transparent}
+.v3d-ask h2{margin:0;font-family:var(--sans);font-size:var(--fs-lg);font-weight:800;line-height:1.25}
+.v3d-ask p{margin:6px 0 14px;font-size:var(--fs-sm);line-height:1.45}
+.v3d-ask-btns{display:flex;flex-wrap:wrap;gap:8px}
+.v3d-ask-btns .btn{flex:1 1 150px;min-height:44px}
 /* The inventory tray: a tall modal with its own scroll, one product a row. */
 .v3d-inv-modal{max-width:520px;max-height:min(86vh,720px);display:flex;flex-direction:column}
 .v3d-inv-title{margin:0;font-family:var(--sans);font-size:var(--fs-lg)}

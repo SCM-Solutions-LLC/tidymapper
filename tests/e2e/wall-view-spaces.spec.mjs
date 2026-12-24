@@ -1,4 +1,5 @@
 import { test, expect } from 'playwright/test';
+import { ifAsked } from './helpers.mjs';
 
 /* The front-on editor outside the pantry (js/wallView.js wallViewFits).
    Saawan, 12-18: put things in a container and drag it into the space,
@@ -89,6 +90,7 @@ test('a garage rack is drawn as a rack, and is packed like any shelf: a bin, a m
   await expect(page.locator('.wv-top')).toBeVisible();
   await page.locator('#v3d-bin-btn').click();
   await expect(page.locator('.wv-topi-bin')).toHaveCount(1);
+  await ifAsked(page);
   expect(await page.evaluate(() => window.__v3dView.containers().map((c) => c.shelfIndex))).toEqual([1]);
   await page.locator('.wv-top-back').click();
   await expect(page.locator('.wv-item.wv-box')).toHaveCount(1);

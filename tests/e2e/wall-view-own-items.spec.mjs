@@ -1,6 +1,7 @@
 import { test, expect } from 'playwright/test';
 import { validatePlan } from '../../supabase/functions/_shared/planSchema.js';
 import { PLAN_1218, SCAN_1218 } from '../fixtures/fridge-1216.mjs';
+import { ifAsked } from './helpers.mjs';
 
 /* Adding a thing by name in the wall view (js/itemLibrary.js, js/wallView.js
    `own`, js/screens/viewer3d.js). Saawan, 12-18: things come from the photo
@@ -79,11 +80,21 @@ test('a typed name is added, goes into a bin, survives the 3D view and a save, a
   expect(await page.evaluate(() => window.__v3dView.extras())).toEqual([]);
 });
 
-test('a thing from the plan has no Remove on its move bar', async ({ page }) => {
+/* Until 12-24 only an added thing could be taken off; then Saawan asked to
+   "add or remove something from the list or rename something". */
+test('a thing from the plan is renamed, and removed alone, with a way back', async ({ page }) => {
   await openFridge(page);
-  await page.evaluate(() => { const v = window.__v3dView; v._select(v.items.find((i) => !i.own && !i.container)); });
-  await expect(page.locator('#v3d-move')).toBeVisible();
-  await expect(page.locator('#v3d-move [data-move="remove"]')).toBeHidden();
+  const ids = () => page.evaluate(() => window.__v3dView.items.map((i) => i.itemId || i.id).sort());
+  const before = await ids();
+  const id = await page.evaluate(() => { const v = window.__v3dView, i = v.items.find((q) => !q.own && !q.container); v._select(i); return i.itemId || i.id; });
+  await page.locator('#v3d-move [data-move="rename"]').click();
+  await page.locator('#v3d-rename-name').fill('Oat drink');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#v3d-move-name')).toContainText('Oat drink');
+  await page.locator('#v3d-move [data-move="remove"]').click();
+  expect(await ids()).toEqual(before.filter((q) => q !== id));
+  await page.locator('#v3d-undo-btn').click();
+  expect(await ids()).toEqual(before);
 });
 
 /* Saawan, 12-18: rough sizes by type. Every added thing was drawn as the same
@@ -93,6 +104,7 @@ async function addNamed(page, name) {
   await page.locator('#v3d-own-name').fill(name);
   await page.locator('#v3d-own-form button[type="submit"]').click();
   await tapShelf(page);
+  await ifAsked(page);
   return page.evaluate((n) => { const i = window.__v3dView.items.filter((q) => q.own && q.name === n).pop(); return { id: i.id, w: i.nat, h: i.hIn }; }, name);
 }
 
@@ -189,6 +201,7 @@ test('a heavy thing tapped onto a high shelf goes on the eye-level one, and drag
     await page.locator('#v3d-own-form button[type="submit"]').click();
     const at = await page.evaluate((k) => window.__v3dView.pointOn(k, 0.5, 0.5), String(top));
     await page.mouse.click(at.x, at.y);
+    await ifAsked(page);
     return page.evaluate((n) => window.__v3dView.items.find((q) => q.own && q.name === n), name);
   };
   const soup = await add('Canned soup');
@@ -200,5 +213,6 @@ test('a heavy thing tapped onto a high shelf goes on the eye-level one, and drag
   await page.evaluate(() => { const t = document.getElementById('toast'); if (t) t.textContent = ''; });
   await page.locator(`.wv-item[data-item-id="${soup.id}"]`).click();
   await page.locator('#v3d-move [data-move="up"]').click();
+  await ifAsked(page);
   await expect(page.locator('#toast')).toContainText('“Canned soup” is above eye level');
 });
