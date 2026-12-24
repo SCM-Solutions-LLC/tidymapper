@@ -32,6 +32,7 @@ import { lowerRowFor, aboveEye, keepLowKind, keepLowWord } from '../keepLow.js';
 
 let view=null, detach=null, resizeHandler=null, contextLostHandler=null;
 let viewRows=[];     // the plan rows of the view on screen, for the keep-low check (keepLow.js)
+let viewGeometry=null; // and its size, for a wall with no eye row
 let layoutOverride=null;
 let dimsPreview=null;
 /* A unit's own levels (the count or heights the reader set, or a saved unit
@@ -212,7 +213,7 @@ function dragOptions(kids){
       const kidShelf=shelf.row && shelf.row.safety && shelf.row.safety.flag==='kid-safe';
       if(kids && hazardous && kidShelf){
         toast('Heads up: “'+item.userData.name+'” is within kids’ reach. We recommend a higher shelf.');
-      }else if(keepLowKind(item.userData) && aboveEye(viewRows, shelf.row)){
+      }else if(keepLowKind(item.userData) && aboveEye(viewRows, shelf.row, viewGeometry)){
         toast(`Heads up: “${item.userData.name}” is above eye level. ${keepLowWord(item.userData)} are safer at eye level or lower.`);
       }
       markDirty();
@@ -370,7 +371,7 @@ function placeOwn(raw){
     showPlaceBar('');
     /* Heavy things and glass go at eye level or lower: a tap above the eye
        puts them on the eye row of that wall instead, and says so. */
-    const low=surface&&lowerRowFor({ name }, viewRows, surface.row);
+    const low=surface&&lowerRowFor({ name }, viewRows, surface.row, viewGeometry);
     const to=(low&&(view.surfaces||[]).find(s=>s.index===low.shelfIndex&&s.rack==null&&!s.off))||surface;
     const item=view.own.add({ name }, to);
     if(!item) return;
@@ -723,6 +724,7 @@ function buildView({ geometry, map, resolved, placements }){
   if(wallHost) wallHost.classList.toggle('hide', !wall);
   const kids=state.household.kids.present==='yes';
   viewRows=Array.isArray(map)?map:[];
+  viewGeometry=geometry||null;
   if(wall){
     if(canvas) delete canvas.dataset.layout;
     view=buildWallView({ geometry, map, placements, containers:binsCarried(), extras:ownCarried(), host:wallHost, layout:resolved, organizerPlan:organizerPlan(), readOnly:!!state.shareView, flashNeedKey, wall:wallFace });

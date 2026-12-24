@@ -34,7 +34,8 @@ import { goalIdFor, prefsForStyles, fmtIn } from './wizard-data.js';
 import { mentionsMissingSurface, contentRuleFor } from './setupStructure.js';
 import { resetWizardAnswers } from './state.js';
 import { SPOTTED_MAX } from './plan.js';
-import { hazardFlagsFor, overheadKind } from '../supabase/functions/_shared/hazards.js';
+import { hazardFlagsFor } from '../supabase/functions/_shared/hazards.js';
+import { lowerRowFor } from './keepLow.js';
 import { categoryHeldBy } from '../supabase/functions/_shared/scanSchema.js';
 
 export { hazardFlagsFor };
@@ -1295,17 +1296,6 @@ function keywordFit(rows, name) {
   return null;
 }
 
-/* The row a heavy or breakable thing may go on instead of `fit`: `fit`
-   itself when it is not above the eye-level row of its wall, else the
-   eye-level row (the validator's overhead rule, lowerHeavyOverhead, says
-   the same). A plan with no eye row keeps `fit`. */
-function notOverhead(rows, fit) {
-  const wall = (m) => (m && m.wall != null ? m.wall : '');
-  const eye = rows.find(m => m.eye && wall(m) === wall(fit)) || rows.find(m => m.eye);
-  if (!eye) return fit;
-  return rowIndex(rows, fit) < rowIndex(rows, eye) && wall(fit) === wall(eye) ? eye : fit;
-}
-
 /* Whether a row may carry a safety badge: the validator rejects one in a
    household with no kids and no pets, and the plan records that through
    the badges it already has. A plan with no badge anywhere is left without
@@ -1465,7 +1455,7 @@ export function applyCategoryEdits(normalized, cats, { offered, archetype } = {}
     const flags = hazardFlagsFor(cat);
     let fit = flags.length ? safeRowFor(normalized.map) : null;
     if (!fit) fit = keywordFit(normalized.map, cat) || normalized.map.find(m => m.eye) || normalized.map[0];
-    if (fit && !flags.length && overheadKind({ name: cat, flags: [] })) fit = notOverhead(normalized.map, fit);
+    if (fit && !flags.length) fit = lowerRowFor({ name: cat }, normalized.map, fit, normalized.geometry) || fit;
     if (fit) {
       fit.items = fit.items || [];
       fit.items.push({ name: cat, size: 'm', flags });
@@ -1572,7 +1562,7 @@ export function includeSpotted(normalized, index, offered = null, { archetype } 
      validator moves a slow cooker or a glass jar off a high shelf
      (lowerHeavyOverhead), and one tap here used to put the same thing back
      on the top shelf where the photo saw it. */
-  const low = !holder && !flags.length && fit && overheadKind({ name, flags: [] }) ? notOverhead(rows, fit) : fit;
+  const low = (!holder && !flags.length && fit && lowerRowFor({ name }, rows, fit, normalized.geometry)) || fit;
   const lowered = low !== fit;
   fit = low;
   if (fit && !holder) {
@@ -1613,7 +1603,7 @@ export function includeSpotted(normalized, index, offered = null, { archetype } 
     const said = entry.source === 'photo' ? 'You added it from your photo.' : 'You added it back to the plan.';
     normalized.steps.push({
       t: title, m: '5 min', w: flags.length ? `${said} It goes up high, out of reach.`
-        : lowered ? `${said} It goes at eye level, not overhead.` : said,
+        : lowered ? `${said} It goes ${fit.eye ? 'at eye level' : 'lower down'}, not overhead.` : said,
       ...(row >= 0 ? { rows: [row] } : {}),
       _p: true,
     });

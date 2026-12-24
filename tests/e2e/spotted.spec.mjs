@@ -62,10 +62,10 @@ const PLAN = {
 
 const TICKED = ['Dry goods & grains', 'Canned goods'];
 
-async function buildFromPhoto(page) {
+async function buildFromPhoto(page, plan = PLAN) {
   await page.route('**/functions/v1/analyze-space', (route) => route.fulfill({
     status: 200, contentType: 'application/json',
-    body: JSON.stringify({ plan: PLAN, model: 'test-model', requestId: 'test' }),
+    body: JSON.stringify({ plan, model: 'test-model', requestId: 'test' }),
   }));
   await driveWizardToReview(page, { photo: PHOTO, cats: TICKED });
   await page.locator('#flow-next').click();          // review → build
@@ -158,4 +158,21 @@ test('a shared plan does not offer the owner\'s leftovers to a visitor', async (
   });
   await expect(page.locator('#res-spotted')).toBeHidden();
   await expect(page.locator('#res-spotted .spot-chip')).toHaveCount(0);
+});
+
+/* The left wall has no eye-level row, so the rule reads its shelf heights. */
+test('a heavy or glass thing seen on a high shelf goes lower down, on a wall with no eye-level shelf too', async ({ page }) => {
+  const walls = ['left', 'left', 'back', 'back', 'floor'];
+  await buildFromPhoto(page, { ...PLAN, map: PLAN.map.map((r, i) => ({ ...r, wall: walls[i] })), spotted: [{ name: 'Slow cooker', row: 0 }, { name: 'Wine bottles', row: 0 }, { name: 'Paper towels', row: 0 }] });
+  for (const [name, where, note] of [
+    ['Slow cooker', 'Left wall · Lower shelf', /It goes lower down, not overhead\./],
+    ['Wine bottles', 'Left wall · Lower shelf', /It goes lower down, not overhead\./],
+    ['Paper towels', 'Left wall · Top shelf', null],
+  ]) {
+    await page.locator('#res-spotted .spot-chip', { hasText: name }).click();
+    const task = page.locator('#res-steps .task').filter({ has: page.locator('.tname', { hasText: new RegExp(`^Find a spot for ${name}`, 'i') }) });
+    await expect(task.locator('.step-where')).toHaveText(where);
+    if (note) await expect(task).toContainText(note);
+    else await expect(task).not.toContainText('overhead');
+  }
 });
