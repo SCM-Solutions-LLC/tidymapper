@@ -1295,6 +1295,16 @@ function keywordFit(rows, name) {
   return null;
 }
 
+const FROZEN_NOTE = 'Keep frozen food in the freezer. This plan covers the fridge shelves, drawers and doors.';
+/* A fridge plan's freezer row, by its own name or its section's. */
+function freezerRow(plan) {
+  const filed = new Set(((plan.layout && plan.layout.sections) || [])
+    .filter(sec => /\bfreez/i.test(`${sec.id || ''} ${sec.label || ''}`)).flatMap(sec => sec.rows || []));
+  // Its items are not asked: "Freezer bags" on a shelf do not make it one.
+  return plan.map.find(m => /\bfreez/i.test(m.lv || '') || filed.has(m.shelfIndex))
+    || plan.map.find(m => /\bfreez/i.test(m.zone || '')) || null;
+}
+
 /* The row a heavy or breakable thing may go on instead of `fit`: `fit`
    itself when it is not above the eye-level row of its wall, else the
    eye-level row (the validator's overhead rule, lowerHeavyOverhead, says
@@ -1448,8 +1458,18 @@ export function applyCategoryEdits(normalized, cats, { offered, archetype } = {}
      note the projection writes when it removes one, so the tick is answered
      rather than ignored. */
   const rule = contentRuleFor(archetype);
+  const fridge = archetype === 'fridge' || (normalized.layout && normalized.layout.type === 'fridge');
   for (const cat of want) {
     if (present(cat)) continue;
+    /* Frozen food goes in the freezer or nowhere. A plan with no freezer row
+       had both frozen chips put on the eye-level fridge shelf (12-24). */
+    const frozen = fridge && /\bfrozen\b/i.test(cat);
+    const freezer = frozen ? freezerRow(normalized) : null;
+    if (frozen && !freezer) {
+      normalized.safetyNotes = Array.isArray(normalized.safetyNotes) ? normalized.safetyNotes : [];
+      if (!normalized.safetyNotes.includes(FROZEN_NOTE)) normalized.safetyNotes.unshift(FROZEN_NOTE);
+      continue;
+    }
     if (rule && rule.excludes(cat)) {
       normalized.safetyNotes = Array.isArray(normalized.safetyNotes) ? normalized.safetyNotes : [];
       if (!normalized.safetyNotes.includes(rule.note)) normalized.safetyNotes.unshift(rule.note);
@@ -1464,7 +1484,7 @@ export function applyCategoryEdits(normalized, cats, { offered, archetype } = {}
        breakable chip never goes above the eye-level row. */
     const flags = hazardFlagsFor(cat);
     let fit = flags.length ? safeRowFor(normalized.map) : null;
-    if (!fit) fit = keywordFit(normalized.map, cat) || normalized.map.find(m => m.eye) || normalized.map[0];
+    if (!fit) fit = freezer || keywordFit(normalized.map, cat) || normalized.map.find(m => m.eye) || normalized.map[0];
     if (fit && !flags.length && overheadKind({ name: cat, flags: [] })) fit = notOverhead(normalized.map, fit);
     if (fit) {
       fit.items = fit.items || [];

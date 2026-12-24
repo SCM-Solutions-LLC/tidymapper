@@ -5,6 +5,7 @@ import { normalizeAi, buildAnalysisContext } from '../js/plan.js';
 import { applyScanAnswers, freezerUnasked } from '../js/screens/wizard.js';
 import { normalizeScan, categoryHeldBy, scanContextLines } from '../supabase/functions/_shared/scanSchema.js';
 import { validatePlan } from '../supabase/functions/_shared/planSchema.js';
+import { applyCategoryEdits } from '../js/personalize.js';
 import { readFileSync } from 'node:fs';
 import { SETUP_TYPES, SPACE_CFG } from '../js/wizard-data.js';
 import { fridgePlan } from '../js/three/fridgePlan.js';
@@ -240,6 +241,7 @@ test('a frozen thing in spotted leaves the list when the fridge plan has no free
   raw.map = raw.map.slice(0, 10);
   raw.geometry = { ...raw.geometry, shelfCount: 10, shelfYFracs: raw.geometry.shelfYFracs.slice(0, 10) };
   raw.layout = { ...raw.layout, sections: raw.layout.sections.filter((s) => s.id !== 'freezer') };
+  raw.categories = raw.categories.filter((c) => !/frozen/i.test(c));   // ticked, they would give it one
   const plan = rerun2(raw);
   assert.ok(!(plan.spotted || []).some((s) => /ice cream/i.test(s.name)));
   assert.ok(plan.safetyNotes.some((n) => /ice cream.*freezer/i.test(n)));
@@ -524,4 +526,65 @@ test('a bin nothing was seen in shares its neighbour\'s things, so no door bin i
     'Right door: top bin', 'Right door: middle bin', 'Right door: bottom bin']);
   assert.ok(doors.every((r) => r.items.length > 0));
   assert.deepEqual(plan.steps.find((s) => /^Sort door bins/.test(s.task)).rows, doors.map((r) => r.shelfIndex));
+});
+
+/* ---------- Re-run 6 (12-24) ---------- */
+
+/* What the live site answered: re-run 5's plan with no freezer row, and the
+   note that said why. */
+const NO_FREEZER_NOTE = 'No frozen food is visible, so the freezer drawer is not planned here.';
+const noFreezer = () => {
+  const raw = structuredClone(PLAN_RERUN5);
+  raw.map.pop();
+  raw.steps.pop();
+  raw.geometry = { ...raw.geometry, shelfCount: 11, shelfYFracs: raw.geometry.shelfYFracs.slice(0, 11) };
+  raw.layout.sections[1].rows = [4, 5];
+  raw.safetyNotes = [NO_FREEZER_NOTE, 'Raw meat stays sealed in its own drawer.'];
+  return raw;
+};
+const rerun6 = (raw, more = {}) => validated(raw, { scan: SCAN_RERUN5, categories: CATS_1224, categoriesTouched: true, setup: { id: 'frenchdoor' }, ...more });
+
+test('ticked frozen food gets a freezer row, and the note that denied it goes', () => {
+  const plan = rerun6(noFreezer());
+  const last = plan.map[plan.map.length - 1];
+  assert.equal(last.level, 'Freezer drawer');
+  assert.deepEqual(last.items.map((i) => i.name), ['Frozen meals', 'Frozen vegetables & fruit']);
+  assert.deepEqual(plan.safetyNotes, ['Raw meat stays sealed in its own drawer.']);
+  const filed = plan.layout.sections.filter((s) => s.rows.includes(last.shelfIndex));
+  assert.deepEqual(filed.map((s) => s.label), ['Freezer'], 'its own section, not the right door\'s');
+  assert.equal(rerun6(noFreezer(), { setup: { id: 'topfreezer' } }).map.at(-1).level, 'Freezer');
+});
+
+test('frozen food the plan put on a shelf moves to that new row, once', () => {
+  const raw = noFreezer();
+  raw.map[1].items.push({ name: 'Frozen meals', size: 'm', flags: [] });
+  const plan = rerun6(raw);
+  assert.deepEqual(held(plan, /^Freezer drawer$/).sort(), ['Frozen meals', 'Frozen vegetables & fruit']);
+  assert.equal(names(plan).filter((n) => n === 'Frozen meals').length, 1);
+});
+
+test('no freezer row is made up when no frozen food was ticked, or a second one when there is one', () => {
+  const plain = rerun6(noFreezer(), { categories: ['Leftovers', 'Drinks'] });
+  assert.ok(!plain.map.some((r) => /freez/i.test(r.level)));
+  assert.ok(plain.safetyNotes.includes(NO_FREEZER_NOTE));
+  assert.ok(!rerun6(noFreezer(), { categoriesTouched: false }).map.some((r) => /freez/i.test(r.level)));
+  assert.equal(rerun6(structuredClone(PLAN_RERUN5)).map.filter((r) => /freez/i.test(r.level)).length, 1);
+});
+
+test('the page puts a ticked frozen chip in the freezer, or says where it goes, never on a fridge shelf', () => {
+  const without = normalizeAi(rerun6(noFreezer(), { categories: ['Leftovers', 'Drinks'] }));
+  applyCategoryEdits(without, CATS_1224, { archetype: 'fridge' });
+  assert.ok(!names(without).some((n) => /frozen/i.test(n)));
+  assert.equal(without.safetyNotes.filter((n) => /^Keep frozen food in the freezer/.test(n)).length, 1);
+  // A freezer row that shares no word with the chip still takes it.
+  const raw = structuredClone(PLAN_RERUN5);
+  Object.assign(raw.map[11], { zone: 'Ice cubes', items: [{ name: 'Ice cubes', size: 's', flags: [] }] });
+  raw.map[3].items.push({ name: 'Freezer bags', size: 's', flags: [] });
+  const plan = normalizeAi(rerun6(raw));
+  applyCategoryEdits(plan, CATS_1224, { archetype: 'fridge' });
+  assert.deepEqual(plan.map.at(-1).items.map((i) => i.name), ['Ice cubes', 'Frozen meals', 'Frozen vegetables & fruit']);
+});
+
+test('the analysis is told to plan a freezer for ticked frozen food', () => {
+  assert.match(prompt, /When their contents list has frozen food, the plan has a freezer row for it, even when no photo shows the freezer/);
 });
