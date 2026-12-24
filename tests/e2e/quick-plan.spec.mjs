@@ -45,6 +45,9 @@ test('a photo and one answer build the plan, from what the photos showed', async
 
   await page.setInputFiles('#photo-input', PHOTO);
   const build = page.locator('#quick-plan-build');
+  // The trade-off is said by the button, before it is pressed.
+  await expect(page.locator('#quick-plan-tradeoff')).toContainText('may not be as strong');
+  await expect(build).toHaveAccessibleDescription(/press Continue instead/);
   // The question can be answered during the read; the button waits for it.
   await chip(page, 'Kids under 10').click();
   await expect(chip(page, 'Kids under 10')).toBeFocused();

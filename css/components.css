@@ -995,7 +995,8 @@ body[data-flow="1"] .site-footer{display:none}
 .wz-quick .wd-sub{font-size:var(--fs-sm);color:var(--ink-2);margin:0 0 18px}
 .wz-quick .wk-h{font-size:var(--fs-ui);font-weight:600;color:var(--ink-2);margin:0 0 12px}
 .wz-quick .chip{min-height:44px}
-.wz-quick .btn{margin-top:18px}
+.wz-quick .wq-tradeoff{margin:18px 0 0;font-size:var(--fs-sm);line-height:1.5;color:var(--ink)}
+.wz-quick .btn{margin-top:14px}
 .wz-quick #quick-plan-note{margin:10px 0 0;color:var(--clay)}
 .wz-quick #quick-plan-note:empty{display:none}
 .wz-detected .wd-h{font-family:var(--sans);font-weight:700;font-size:var(--fs-ui);margin:0 0 4px;color:var(--ink)}
