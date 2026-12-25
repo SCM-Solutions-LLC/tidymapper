@@ -37,7 +37,7 @@ test('on paper the report keeps the plan and drops the controls', async ({ page 
     '#res-steps .acts', '#res-rate', '#res-actions', '.v3d-cta', '.shop-actions']) {
     expect(await shown(sel), `${sel} prints`).toBe(false);
   }
-  for (const sel of ['#plan-hero-img', '#res-map .shelf', '#res-steps .task', '.print-colophon']) {
+  for (const sel of ['#plan-overview', '#res-map .shelf', '#res-steps .task', '.print-colophon']) {
     expect(await shown(sel), `${sel} is missing from the printout`).toBe(true);
   }
   // A step's reason is a tap away on screen and the only copy on paper.

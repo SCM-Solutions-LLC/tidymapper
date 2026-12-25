@@ -229,25 +229,6 @@ test('photo slots degrade gracefully until real photography exists', () => {
   assert.ok(landingCss.includes('.no-photo'), 'no-photo layout styles missing');
 });
 
-/* The plan hero shipped with a truncated 1x1 GIF as its placeholder — header
-   and screen descriptor, then a bare image separator and nothing else. Every
-   browser rejected it, so the img's onerror fired on every load and hid the
-   whole figure, taking the "Walk through it in 3D" button down with it. The
-   illustration results.js sets afterwards never brought either back. */
-test('the plan hero placeholder is a decodable image, not a truncated one', () => {
-  const src = /id="plan-hero-img"[^>]*\ssrc="data:image\/gif;base64,([^"]+)"/.exec(html);
-  assert.ok(src, 'plan hero placeholder is no longer an inline GIF — re-point this test');
-  const gif = Buffer.from(src[1], 'base64');
-  assert.equal(gif.subarray(0, 6).toString('latin1'), 'GIF89a', 'not a GIF header');
-  assert.equal(gif[gif.length - 1], 0x3b, 'GIF is truncated: no trailer byte, so it fails to decode');
-  assert.ok(gif.includes(Buffer.from([0x2c])), 'GIF has no image descriptor');
-
-  // And the figure has to come back even if some future src does fail first.
-  const results = readFileSync(new URL('../js/screens/results.js', import.meta.url), 'utf8');
-  assert.match(results, /plan-hero-photo'\)\.classList\.remove\('hide'\)/,
-    'results.js sets a good illustration without clearing a stale hide');
-});
-
 // The Marked-up Shelf (2026-11-24): warm paper, ink buttons, olive as the
 // one accent ink, quiet supporting fields. It replaced the Warm Shelf (cream,
 // terracotta, pastel cards), which the owner found read as AI-generated. The
@@ -275,39 +256,6 @@ test('ink buttons, soft corners, an olive accent, no ambient gradients', () => {
   for (const css of [landingCss, baseCss, tokens]) {
     assert.ok(!css.includes('radial-gradient'), 'ambient gradient present');
     assert.ok(!css.includes('backdrop-filter'), 'glass surface present');
-  }
-});
-
-/* results.js draws the elevation plate as an <img>, reading each colour from
-   the tokens at draw time with a hex fallback. All seven fallbacks were still
-   the palette before the Warm Shelf until 2026-10-25: a palette change has no
-   reason to open results.js. (Five since stage 3 took the pastel fields out.)
-   So each token is converted here, OKLCH to sRGB
-   and clipped, which gives the same hex as Chromium for every one of them. */
-test('the plate\'s colour fallbacks are the tokens they stand in for', () => {
-  const toHex = (L, C, H) => {
-    const a = C * Math.cos(H * Math.PI / 180), b = C * Math.sin(H * Math.PI / 180);
-    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
-    const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
-    const s = (L - 0.0894841775 * a - 1.2914855480 * b) ** 3;
-    const rgb = [
-      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
-      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
-      -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s,
-    ];
-    return '#' + rgb.map((x) => {
-      const c = Math.min(1, Math.max(0, x));
-      const v = c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055;
-      return Math.round(v * 255).toString(16).padStart(2, '0');
-    }).join('');
-  };
-  const results = readFileSync(new URL('../js/screens/results.js', import.meta.url), 'utf8');
-  const fallbacks = [...results.matchAll(/v\('(--[a-z0-9-]+)','(#[0-9a-f]{6})'\)/g)];
-  assert.ok(fallbacks.length >= 5, `found only ${fallbacks.length} plate fallbacks`);
-  for (const [, name, fallback] of fallbacks) {
-    const token = new RegExp(`\\s${name}:\\s*oklch\\(([\\d.]+) ([\\d.]+) ([\\d.]+)\\)`).exec(tokens);
-    assert.ok(token, `${name} is not an oklch() token`);
-    assert.equal(fallback, toHex(+token[1], +token[2], +token[3]), `results.js falls back to a stale ${name}`);
   }
 });
 
@@ -444,8 +392,7 @@ test('wizard controls are not pills and its art stages are not tinted', () => {
 
 /* Stage 3 of the redesign (2026-11-24): the plan report. Its tags, time
    chips, task buttons and tabs take a soft corner, not a pill; its callouts
-   and the elevation plate's shelves are the plain sheet, not a pastel field
-   (the eye-level shelf alone keeps the faint olive). The clips were re-rendered
+   and the drawing at the top are not a pastel field. The clips were re-rendered
    in the new palette, so the frozen --clip-* tokens are gone. */
 test('the report has no pills and no pastel fields', () => {
   const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -470,9 +417,9 @@ test('the report has no pills and no pastel fields', () => {
   const report_ = html.slice(html.indexOf('id="ch-reuse"'), html.indexOf('id="ch-shop"'));
   assert.ok(!/style="[^"]*(sage|butter|sky)-/.test(report_), 'the reuse chapter is a pastel card again');
 
-  const results = readFileSync(new URL('../js/screens/results.js', import.meta.url), 'utf8');
-  assert.ok(!/v\('--(sky|butter|sage)-f'/.test(results), 'the elevation plate paints its shelves in pastel fields again');
-  assert.match(results, /fill="\$\{m\.eye\?EL_TINT2:EL_SHEET\}"/, 'the plate\'s shelves are not the plain sheet');
+  const drawing = report.split('}').filter((r) => /\.ov[\s\-.{:>]/.test(r.split('{')[0])).join('}');
+  assert.ok(drawing.length > 200, 'the drawing at the top has no rules');
+  assert.ok(!/--(sage|butter|sky)/.test(drawing), 'the drawing at the top paints its shelves in pastel fields again');
   assert.ok(!tokens.includes('--clip-'), 'the frozen clip palette is back in tokens.css');
   assert.ok(!components.includes('--clip-'), 'the step band reads the frozen clip palette again');
 });

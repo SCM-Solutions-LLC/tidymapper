@@ -1,7 +1,7 @@
 import { MAP, EXISTING, STEPS, AFTER_MODES, DEMO_CATS } from '../data.js';
 import { SVG, ICON, iconFor } from '../icons.js';
 import { state, persistGuestDraft, isMetric, currentPlanInstance, planInstanceIsCurrent, householdAnswered } from '../state.js';
-import { escapeHtml, toast } from '../ui.js';
+import { escapeHtml, toast, scrollIntoViewSafely } from '../ui.js';
 import { safetySelection, SAFETY_NONE } from './wizard.js';
 import { activeSafetyNotes, activeProductNeeds, activeGeometry, activeMapV2, renderZones, modelLabel } from '../plan.js';
 import { wallViewFits } from '../wallView.js';
@@ -21,7 +21,7 @@ import { updateSpacePatch, persistAnswers, coverUrl } from '../db.js';
 import { classifyAction, motifForSpace, glyphForStep, mediaKeyFor, hydrateStepMedia } from '../stepMedia.js';
 import { track } from '../telemetry.js';
 import { applyCategoryEdits, includeSpotted } from '../personalize.js';
-import { LEVELS_MAX } from '../three/viewerOptions.js';
+import { overviewHtml } from '../planOverview.js';
 import { placementFor, levelLabel, whereFor, headingGroups } from '../placement.js';
 import { resolveLayout, eyeMarkFor } from '../layout.js';
 import { go } from '../router.js';
@@ -94,20 +94,14 @@ export function buildResults(){
      the map, the steps and the after drawing below, so the four agree. */
   const mapData=(A&&A.map.length)?A.map:MAP;
   const placement=currentPlacement(mapData);
-  const hero=document.getElementById('plan-hero-img');
+  const hero=document.getElementById('plan-overview');
   if(hero){
-    /* The drawing goes in as an <img>, where the stylesheet's re-inking of
-       the card art (css/components.css .card-art-svg) cannot reach it, so the
-       same plate is applied to the markup before it is encoded. */
-    const svg=planElevationSvg(mapData, placement);
-    hero.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
-    hero.alt=`Illustrated ${resultArea.label.toLowerCase()} organization plan`;
+    hero.innerHTML=overviewHtml(mapData, placement, {
+      space:resultArea.id, setup:state.setup, layout:A&&A.layout, archetype:currentArchetypeOf(mapData),
+    });
+    hero.setAttribute('aria-label', `The ${midSentence(spaceLabel)} at a glance`);
     hero.dataset.space=resultArea.id;
-    // The figure carries the "Walk through it in 3D" button, so a failed load
-    // earlier in the session must not keep it hidden once a good illustration
-    // is in place — the onerror handler puts "hide" back if this one fails too.
-    hero.closest('.plan-hero-photo').classList.remove('hide');
-    hero.closest('.plan-hero-photo').classList.add('illustrated');
+    hero.onclick=(e)=>{ const spot=e.target.closest('.ov-spot'); if(spot) showShelf(spot.dataset.row); };
   }
   const mastDate=document.getElementById('mast-date');
   if(mastDate) mastDate.textContent = new Date().toLocaleString('en-US',{month:'long',year:'numeric'});
@@ -886,13 +880,14 @@ function itemsRow(m){
    is a room with walls or one unit. The setup card decides when the rows say
    nothing: a walk-in whose rows all came back "Top shelf" is still a walk-in,
    and the report still offers its walls. */
-function currentPlacement(map){
-  const A=state.ai;
-  const archetype=resolveLayout({
-    ai:A, setup:state.setup, setupTouched:state.setupTouched, aiFromPhotos:planFromPhotos(),
+function currentArchetypeOf(map){
+  return resolveLayout({
+    ai:state.ai, setup:state.setup, setupTouched:state.setupTouched, aiFromPhotos:planFromPhotos(),
     scenarioKey:state.space, override:state.arrangement&&state.arrangement.layoutOverride, map,
   }).type;
-  return placementFor(map, { layout:A&&A.layout, archetype });
+}
+function currentPlacement(map){
+  return placementFor(map, { layout:state.ai&&state.ai.layout, archetype:currentArchetypeOf(map) });
 }
 
 /* The rows keyed the way placementFor keys them: a row's own shelfIndex when
@@ -1139,190 +1134,24 @@ export function includeSpottedItem(i){
   if(getSession()) updateSpacePatch({ plan: state.ai }); else persistGuestDraft();
 }
 
-/* The plan's own cupboard, drawn the way the landing page draws Figure 1: an
-   inked elevation, one shelf per level of the map, the zone printed on the
-   shelf and a few glyphs standing in for what lives there. It ships as an
-   <img>, so the plate's colours are written in by hand rather than taken
-   from the stylesheet. */
-/* The plate's colours, read from the stylesheet at draw time so a change to
-   css/tokens.css reaches this drawing too. The fallbacks only matter if the
-   tokens are missing, which the design tests do not allow; those tests also
-   hold each fallback to its token's sRGB hex. */
-function plate(){
-  const cs=getComputedStyle(document.documentElement);
-  const v=(name,fb)=>(cs.getPropertyValue(name)||'').trim()||fb;
-  return { ink:v('--draw','#4d473f'), spot:v('--spot','#23201c'), tint:v('--tint','#ece5db'), tint2:v('--tint-2','#e4e9d3'),
-    sheet:v('--stock','#fbf9f5') };
-}
-const EL_GLYPHS={
-  jar:'<path d="M6 8h20v34a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4Z"/><path d="M4 8h24M8 3h16v5H8z"/><path d="M11 20h10" class="l"/>',
-  can:'<rect x="3" y="4" width="22" height="30"/><path d="M3 9h22M3 29h22"/>',
-  box:'<rect x="3" y="3" width="40" height="66"/><path d="M3 14h40"/><path d="M10 30h26M10 40h18" class="l"/>',
-  bottle:'<path d="M8 3h8v9l5 8v40a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V20l5-8Z"/><path d="M7 32h10M7 40h10" class="l"/>',
-  bag:'<path d="M6 12l4-8h24l4 8v34a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4Z"/><path d="M6 12h32"/><path d="M14 26h16M14 34h10" class="l"/>',
-  bin:'<path d="M4 8h108l-6 42H10Z"/><path d="M4 8h108"/><path d="M44 30h28" class="l"/>',
-};
-const EL_SIZE={jar:[32,46],can:[28,36],box:[46,72],bottle:[24,64],bag:[44,52],bin:[116,54]};
-const EL_ROWS=[['bag','box','bottle','bag'],['jar','jar','can','can','bag','bottle'],['bin','jar','jar','bottle'],['bin','bin','bag'],['box','box','bag','can'],['bin','jar','bag']];
-/* What stands on the drawing's shelves, by space. Every space used to get the
-   pantry's bags and cans, so a fridge's freezer and a closet's shelf showed
-   flour sacks. A fridge holds cartons, bottles, jars and bins; spaces of
-   gear hold boxes and bins; a vanity holds bottles and jars. */
-const EL_ROWS_BY_SPACE={
-  fridge:[['box','bottle','jar','bottle'],['bin','jar','box'],['bottle','box','can','can'],['bin','bin'],['jar','jar','bottle','box'],['bin','box']],
-  bathroom:[['bottle','jar','bottle'],['bin','bottle','jar'],['jar','bottle','bottle','jar'],['bin','bin']],
-  closet:[['box','box','bin'],['bin','box'],['box','bin','box']],
-  dresser:[['box','box','bin'],['bin','box'],['box','bin','box']],
-  linen:[['box','box','bin'],['bin','box'],['box','bin','box']],
-  garage:[['box','bin','box'],['bin','bin'],['box','box','bin']],
-  workbench:[['box','jar','jar','box'],['bin','box'],['jar','box','bin']],
-  drawers:[['bin','bin'],['bin','box','bin'],['bin','bin']],
-};
-
-/* Words wrapped to a width in characters, at most two lines: a long zone
-   gets a second line rather than an ellipsis. Angle brackets and ampersands
-   go, because the text is written straight into SVG markup. */
-function zoneLines(text, max){
-  const words=String(text||'').replace(/[<>&]/g,'').split(/\s+/);
-  const lines=[]; let cur='';
-  /* A line that wraps on a separator would start with "· Spare" or end
-     with "bedding,"; the separators belong between words, not at the ends. */
-  const tidy=l=>l.trim().replace(/^[·,;:\s]+|[·,;:\s]+$/g,'');
-  words.forEach(w=>{ if((cur+' '+w).trim().length>max){ lines.push(tidy(cur)); cur=w; } else cur=(cur+' '+w); });
-  if(tidy(cur)) lines.push(tidy(cur));
-  const kept=lines.filter(Boolean);
-  // Two lines is the room; what does not fit is marked cut rather than dropped in silence.
-  if(kept.length>2) kept[1]=kept[1]+'…';
-  return kept.slice(0,2);
-}
-
-/* The glyphs standing on one shelf, left to right until the shelf is full. */
-function shelfGlyphs(rowI, x0, x1, base, scale, sets=EL_ROWS){
-  let out='', x=x0;
-  // A shelf too short for a legible glyph keeps its zone name and nothing else.
-  if(scale<0.3) return out;
-  sets[rowI%sets.length].forEach(k=>{
-    const [w,h]=EL_SIZE[k]; const gw=w*scale, gh=h*scale;
-    if(x+gw>x1) return;
-    out+=`<g class="g" transform="translate(${x} ${base-gh-4}) scale(${scale})">${EL_GLYPHS[k]}</g>`;
-    x+=gw+10;
-  });
-  return out;
-}
-
-function elevationStyle({ ink, spot, sheet }){
-  return `<style>.c{fill:none;stroke:${ink};stroke-width:2.5;stroke-linejoin:round}.o{stroke-width:3}.g{fill:${sheet};stroke:${ink};stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.g .l{stroke:${spot};stroke-width:2.6}`
-    +`.z{font:700 18px Archivo,Helvetica,Arial,sans-serif;letter-spacing:0;fill:${ink}}.zs{font-size:16px}.cap{font:600 13px Archivo,Helvetica,Arial,sans-serif;fill:${ink}}.e{fill:${spot}}</style>`;
-}
-
-/* The hero. A unit is one case, one shelf per zone. A room is one case per
-   wall, side by side, because a walk-in drawn as a single tall cupboard
-   said nothing about which wall a zone was on. */
-function planElevationSvg(map, placement){
-  const P=plate();
-  P.items=EL_ROWS_BY_SPACE[state.space||state.sharedSpaceId]||EL_ROWS;
-  const rows=map||[];
-  const cases=(placement&&placement.kind==='room')
-    ? placement.walls.filter(w=>w.id!=='floor'&&w.id!=='other') : [];
-  if(cases.length) return roomElevation(rows, placement, cases, P);
-  /* A unit the plan divided into parts draws one case per part, so a
-     twelve-zone fridge shows every zone under Fridge shelves, Drawers, Doors
-     and Freezer instead of its first six in one tall cupboard. */
-  const parts=placement&&placement.kind==='unit'&&Array.isArray(placement.parts)?placement.parts.slice(0,4):[];
-  if(parts.length>=2) return roomElevation(rows, { walls:[] }, parts, P);
-  return unitElevation(rows, P);
-}
-
-function unitElevation(map, P){
-  const { tint2:EL_TINT2, sheet:EL_SHEET }=P;
-  /* Every zone is drawn: a seven-shelf reach-in pantry lost its floor here
-     when the drawing stopped at six. Past seven the plate grows taller
-     instead of the shelves growing too thin to name. */
-  const rows=(map||[]).slice(0,LEVELS_MAX); const n=Math.max(rows.length,2);
-  const W=760, top=24, left=30, caseW=700, shelfH=Math.max(60,Math.round(440/n)), H=top+shelfH*n+26;
-  let out=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="An elevation of the plan: one shelf per zone">`
-    +elevationStyle(P);
-  // Each shelf is the plain sheet clipped to the rounded case, and only the
-  // eye-level shelf takes the faint olive; the shelf lines and zone names
-  // separate the rest (pastel fields per shelf went with stage 3, 11-24).
-  out+=`<defs><clipPath id="cx"><rect x="${left+1}" y="${top+1}" width="${caseW-2}" height="${shelfH*n-2}" rx="19"/></clipPath></defs><g clip-path="url(#cx)">`;
-  rows.forEach((m,i)=>{ out+=`<rect x="${left}" y="${top+shelfH*i}" width="${caseW}" height="${shelfH}" fill="${m.eye?EL_TINT2:EL_SHEET}"/>`; });
-  out+='</g>';
-  out+=`<rect class="c o" x="${left}" y="${top}" width="${caseW}" height="${shelfH*n}" rx="20"/>`;
-  rows.forEach((m,i)=>{
-    const base=top+shelfH*(i+1);
-    if(i<n-1) out+=`<line class="c" x1="${left}" y1="${base}" x2="${left+caseW}" y2="${base}"/>`;
-    // The zone is printed along the top of its shelf, full width, so nothing
-    // is cut off; a long name gets a second line rather than an ellipsis.
-    const lines=zoneLines(m.zone||m.lv, 52);
-    const scale=Math.min(1.2,(shelfH-34-(lines.length>1?16:0))/72);
-    out+=shelfGlyphs(i, left+22, left+caseW-24, base, scale, P.items);
-    lines.forEach((ln,li)=>{
-      out+=`<text class="z${m.eye?' e':''}" x="${left+14}" y="${top+shelfH*i+24+li*18}">${ln}</text>`;
-    });
-  });
-  return out+'</svg>';
-}
-
-/* A room: one case per wall in wall order, the back wall widest because it
-   is the one you face walking in. Every case is the same height so the
-   walls read as one room, and each case's rows share that height between
-   them, stacked by tier. A floor zone runs under the cases as a strip. Rows
-   the placement could not put on a wall are drawn in the back case after its
-   own, since a row with no wall still has to be somewhere. */
-function roomElevation(rows, placement, cases, P){
-  const { tint:EL_TINT, tint2:EL_TINT2, sheet:EL_SHEET }=P;
-  const by=rowsByIndex(rows);
-  const rowFor=idx=>(by.get(idx)||[]).map(r=>r.m)[0];
-  const host=cases.find(w=>w.id==='back')||cases[0];
-  const other=placement.walls.find(w=>w.id==='other');
-  const perCase=cases.map(w=>{
-    const idxs=(w===host&&other)?w.rows.concat(other.rows):w.rows;
-    return idxs.map(rowFor).filter(Boolean);
-  });
-  const maxRows=Math.max(1, ...perCase.map(r=>r.length));
-  const shelfH=Math.max(50,Math.round(400/maxRows)), caseH=shelfH*maxRows;
-  const W=760, top=24, left=30, bandW=700, gap=15;
-  const n=cases.length;
-  const backAt=cases.findIndex(w=>w.id==='back');
-  const wideAt=backAt>=0?backAt:Math.min(1,n-1);
-  const widths=n===1?[bandW]
-    :n===2?cases.map((w,k)=>k===wideAt?385:300)
-    :n===3?cases.map((w,k)=>k===wideAt?330:170)
-    :cases.map(()=>Math.floor((bandW-gap*(n-1))/n));
-  const floor=placement.walls.find(w=>w.id==='floor');
-  const floorRow=floor?rowFor(floor.rows[0]):null;
-  const captionY=top+caseH+20;
-  const floorY=captionY+12;
-  const H=(floorRow?floorY+34:captionY)+22;
-  let out=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="An elevation of the plan: one case per wall">`
-    +elevationStyle(P);
-  let cx=left;
-  cases.forEach((w,k)=>{
-    const cw=widths[k], rs=perCase[k], rowH=caseH/rs.length;
-    out+=`<defs><clipPath id="cx${k}"><rect x="${cx+1}" y="${top+1}" width="${cw-2}" height="${caseH-2}" rx="19"/></clipPath></defs><g clip-path="url(#cx${k})">`;
-    rs.forEach((m,i)=>{ out+=`<rect x="${cx}" y="${top+rowH*i}" width="${cw}" height="${rowH}" fill="${m.eye?EL_TINT2:EL_SHEET}"/>`; });
-    out+='</g>';
-    out+=`<rect class="c o" x="${cx}" y="${top}" width="${cw}" height="${caseH}" rx="20"/>`;
-    rs.forEach((m,i)=>{
-      const y0=top+rowH*i, base=y0+rowH;
-      if(i<rs.length-1) out+=`<line class="c" x1="${cx}" y1="${base}" x2="${cx+cw}" y2="${base}"/>`;
-      // 16px type at about 8.8px a character: a line fills its case and no more.
-      const max=Math.min(cw>200?44:26, Math.floor((cw-28)/8.8));
-      const lines=zoneLines(m.zone||m.lv, max);
-      const scale=Math.min(1.2,(rowH-30-(lines.length>1?14:0))/72);
-      out+=shelfGlyphs(i, cx+16, cx+cw-16, base, scale, P.items);
-      lines.forEach((ln,li)=>{ out+=`<text class="z zs${m.eye?' e':''}" x="${cx+12}" y="${y0+20+li*17}">${ln}</text>`; });
-    });
-    out+=`<text class="cap" x="${cx+cw/2}" y="${captionY}" text-anchor="middle">${String(w.label).replace(/[<>&]/g,'')}</text>`;
-    cx+=cw+gap;
-  });
-  if(floorRow){
-    out+=`<rect x="${left}" y="${floorY}" width="${bandW}" height="34" rx="10" fill="${EL_TINT}"/>`
-      +`<rect class="c" x="${left}" y="${floorY}" width="${bandW}" height="34" rx="10"/>`
-      +`<text class="z zs" x="${left+14}" y="${floorY+22}">${zoneLines('Floor · '+(floorRow.zone||floorRow.lv||''), 80)[0]||''}</text>`;
+/* From a spot on the drawing in the masthead to its row in "Where things go":
+   the chapter unfolds, the wall's tab is picked, and the row is lit for a
+   moment so the eye finds it. */
+export function showShelf(idx){
+  const row=/** @type {HTMLElement} */ (document.querySelector(`#res-map .shelf[data-row="${Number(idx)}"]`));
+  if(!row) return;
+  const ch=row.closest('.chapter');
+  if(ch&&ch.classList.contains('collapsed')){
+    ch.classList.remove('collapsed');
+    ch.querySelector('.ch-head').setAttribute('aria-expanded','true');
   }
-  return out+'</svg>';
+  const panel=/** @type {HTMLElement} */ (row.closest('.wall-panel'));
+  if(panel&&panel.hidden) selectWall(document.getElementById('res-map'), panel.id.replace('map-wall-',''));
+  scrollIntoViewSafely(row);
+  /** @type {HTMLElement} */ (row.querySelector('.shelf-head')).focus({ preventScroll:true });
+  row.classList.remove('found');
+  void row.offsetWidth; // so a second press on the same spot lights it again
+  row.classList.add('found');
 }
 
 /* ---------- Animated step illustrations ----------

@@ -4,7 +4,7 @@
 import { toast, setAppbarHeightVar, toggleSiteNav } from './ui.js';
 import { state, restoreGuestDraft, applySharedSpace, resetPlanRecord, persistGuestDraft, getUnits } from './state.js';
 import { fetchSharedSpace } from './api.js';
-import { normalizeAi } from './plan.js';
+import { normalizeAi, mergeRepeats } from './plan.js';
 import { track, telemetryStatus } from './telemetry.js';
 import { setRail, go, goNext, goBack, restart, getCurrentScreen, initHistory } from './router.js';
 import { getSession } from './auth.js';
@@ -131,7 +131,13 @@ initializeRoute({
   search:location.search,
   fetchSpace,
   applyLoadedSpace,
-  restoreGuestDraft,
+  /* A saved arrangement finds its things by their place in the row
+     (itemIdFor), so a plan that has one keeps the lists it was made from. */
+  restoreGuestDraft: ()=>{
+    const res = restoreGuestDraft();
+    if(!state.arrangement) mergeRepeats(state.ai);
+    return res;
+  },
   prepareResults:async()=>{ resultsScreen=await loadResults(); },
   buildResults:()=>resultsScreen.buildResults(),
   applySavedProgress:(steps)=>resultsScreen.applySavedProgress(steps),
@@ -182,7 +188,7 @@ initializeRoute({
   // normalize the plan for rendering.
   applySharedPlan: (space)=>{
     applySharedSpace(space);
-    state.ai = normalizeAi(space.plan);
+    state.ai = mergeRepeats(normalizeAi(space.plan));
     state.planMeta = space.planMeta || null;
     track('shared_plan_viewed', {});
   },

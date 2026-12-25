@@ -412,3 +412,44 @@ export function scanContextLines(scan) {
   if (builtIn.length) lines.push(`Built into the appliance, not organizers they own: ${builtIn.join('; ')}.`);
   return lines;
 }
+
+const singular = (w) => (w.length > 3 && !w.endsWith('ss') ? w.replace(/s$/, '') : w);
+export const nameWords = (name) => String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ')
+  .split(' ').filter(Boolean).map(singular);
+/* Words that join a name and say nothing about the thing: "Glass jars of dry
+   goods" and "Dry goods in glass jars" are one group. */
+export const JOINING = new Set(['of', 'in', 'with', 'and', 'the', 'a', 'for']);
+export const groupKey = (name) => [...new Set(nameWords(name).filter((w) => !JOINING.has(w)))].sort().join(' ');
+
+/* Every copy of a thing that a plan lists twice, except the one to keep. The
+   rule and its reasons are at dropSameNameTwice in planSchema.js. Rows are
+   read raw (`level`) or as the browser stores them (`lv`).
+   @param {any[]} map @param {boolean} fridge
+   @returns {{row: any, item: any}[]} */
+export function repeatedCopies(map, fridge) {
+  const rows = Array.isArray(map) ? map : [];
+  const wallOf = (row) => (row.wall == null ? '' : row.wall);
+  if (!fridge && new Set(rows.map(wallOf)).size < 2) return [];
+  const place = (row) => (fridge ? row : wallOf(row));
+  const groups = new Map();
+  for (const row of rows) {
+    for (const item of row.items || []) {
+      const key = groupKey(item && item.name);
+      if (!key) continue;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push({ row, item });
+    }
+  }
+  const out = [];
+  for (const list of groups.values()) {
+    if (new Set(list.map((x) => place(x.row))).size < 2) continue;
+    const words = nameWords(list[0].item.name);
+    const score = ({ row }) => {
+      const said = new Set(nameWords(`${row.level ?? row.lv} ${row.zone}`));
+      return words.filter((w) => said.has(w)).length * 2 + (row.eye === true ? 1 : 0);
+    };
+    const keep = list.reduce((best, x) => (score(x) > score(best) ? x : best), list[0]);
+    out.push(...list.filter((x) => place(x.row) !== place(keep.row)));
+  }
+  return out;
+}

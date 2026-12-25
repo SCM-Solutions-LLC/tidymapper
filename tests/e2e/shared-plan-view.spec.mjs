@@ -291,11 +291,11 @@ const WORKBENCH = {
 test('a shared plan is illustrated as the space it is about, not as a pantry', async ({ page }) => {
   await openShared(page, WORKBENCH);
 
-  const hero = page.locator('#plan-hero-img');
+  const hero = page.locator('#plan-overview');
   await expect(hero).toBeVisible();
 
   const shown = await hero.evaluate((img) => ({
-    space: img.dataset.space || '', alt: img.alt || '',
+    space: img.dataset.space || '', alt: img.getAttribute('aria-label') || '',
   }));
   expect(shown.space || shown.alt.toLowerCase(),
     `the workbench plan is illustrated as: ${JSON.stringify(shown)}`).not.toMatch(/pantry/i);

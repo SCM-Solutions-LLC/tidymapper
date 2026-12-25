@@ -696,7 +696,8 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
       </div>
     </div>
     <figure class="plan-hero-photo">
-      <img id="plan-hero-img" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Your illustrated organization plan" onerror="this.closest('.plan-hero-photo').classList.add('hide')">
+      <div class="ov" id="plan-overview" role="group" aria-label="Your space at a glance"></div>
+      <p class="ov-hint">Tap a spot to see what goes there.</p>
       <button class="plan-3d-badge" onclick="openPlanView()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 9l10 6 10-6-10-6Z"/><path d="m2 15 10 6 10-6"/><path d="m2 9 10 6 10-6"/></svg> <span data-plan-view-wall="Arrange it shelf by shelf">Walk through it in 3D</span></button>
     </figure>
     <div id="res-share-note" class="callout hide" style="margin-top:18px;grid-column:1/-1"></div>
