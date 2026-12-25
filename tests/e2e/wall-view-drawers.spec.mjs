@@ -63,7 +63,7 @@ for (const [space, setup, layout] of DRAWERS) {
     // The plan put each thing in its drawer, so none is flagged too tall for it.
     await expect(page.locator('#v3d-wall .wv-item.wv-tall')).toHaveCount(0);
     await expect(page.locator('#v3d-title')).toContainText('drawer by drawer');
-    await expect(page.locator('#v3d-intro')).toContainText("a drawer's name to see that drawer from above");
+    await expect(page.locator('#v3d-intro')).toContainText('from drawer to drawer');
     await expect(page.locator('#v3d-intro')).not.toContainText('shelf');
     expect(errors).toEqual([]);
   });

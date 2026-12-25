@@ -275,6 +275,7 @@ function dragOptions(kids){
     onSelect(item, where){
       if(item) closeShelfBar();
       showMoveBar(item, where);
+      clearOfMoveBar(item);
       showBinPanel(item&&item.userData&&item.userData.container?item.userData.id:null);
     },
     onOver(item, surface, over, answers){ return askOver(item, surface, over, answers); },
@@ -382,6 +383,19 @@ function barSide(bar, item){
   const y=r.top+(1-item.position.clone().project(view.camera).y)/2*r.height;
   const b=bar.getBoundingClientRect();
   if(y>b.top-24&&y<b.bottom+24) bar.classList.toggle('at-top', y>r.top+r.height/2);
+}
+
+/* The bar rides the bottom of the window in the wall view, so it could open on
+   top of the very thing just tapped. The page moves up by what it covers, once
+   the finger is off the drawing. */
+function clearOfMoveBar(item){
+  if(mode!=='wall'||!item||!item.el) return;
+  setTimeout(()=>{
+    const bar=document.getElementById('v3d-move');
+    if(!bar||bar.classList.contains('hide')||!item.el.isConnected||document.querySelector('.wv-dragging')) return;
+    const over=item.el.getBoundingClientRect().bottom+10-bar.getBoundingClientRect().top;
+    if(over>0) window.scrollBy({ top:over, behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth' });
+  },180);
 }
 
 function showMoveBar(item, where){
@@ -1345,17 +1359,17 @@ function updateHeading(){
   const intro=document.getElementById('v3d-intro');
   if(intro) intro.textContent = (mode==='wall'
     ? (noHover()
-      ? `Drag any one thing to another ${ww.word} or along one. Things sit side by side with no gaps. Tap an item to move it with the arrows. Tap a ${ww.word}'s name to see that ${ww.word} from above. `
-      : `Drag any one thing to another ${ww.word} or along one. Things sit side by side with no gaps. Click an item to move it with the arrows. Click a ${ww.word}'s name to see that ${ww.word} from above. `)
+      ? `Drag things from ${ww.word} to ${ww.word}, or tap one for more. `
+      : `Drag things from ${ww.word} to ${ww.word}, or click one for more. `)
     : noHover()
-    ? 'Drag to turn it, pinch to zoom. Zoomed in, drag to slide to the other shelves. Tap a box to see what is inside. '
-    : 'Drag to turn it, scroll to zoom. Zoomed in, drag to slide to the other shelves. Click a box to see what is inside. ')
-    + (shelfEditAllowed(currentLayout())&&!(mode==='wall'&&ww.parts)?`${noHover()?'Tap':'Click'} a shelf to raise, lower, add or remove it. `:'') + {
-    shared: 'The model follows this plan\'s layout and size.',
-    photos: 'The model follows your photos and your answers.',
-    sample: `This is our sample ${name}, not your space. Plan your own to see it drawn at your layout and size.`,
-    answers: 'The model follows your answers. No photos were added, so nothing here comes from a look at your space.',
-  }[kind] + ' Use Adjust to change the layout or sizes.';
+    ? 'Drag to turn it, pinch to zoom, tap anything for more. '
+    : 'Drag to turn it, scroll to zoom, click anything for more. ')
+    + {
+    shared: 'Drawn from this plan\'s layout and size.',
+    photos: 'Drawn from your photos and answers.',
+    sample: `This is our sample ${name}, not your space.`,
+    answers: 'No photos were added, so it follows your answers.',
+  }[kind];
 }
 
 function updateStatus(geometry, resolved, sourceGeometry=geometry){

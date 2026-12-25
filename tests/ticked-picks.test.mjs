@@ -96,3 +96,40 @@ test('the sample leaves nobody at home, and the next real plan does not inherit 
   dropNobodysHousehold(state);
   assert.equal(state.household.adults, 1);
 });
+
+/* The rest of the same review: advice that read as careless. */
+test('the final photo is the last step, after the ones the answers add', () => {
+  const plan = getDemoScenario('pantry', null, { ...household, mobility: ['Uses a wheelchair'] },
+    { prefs: [], budget: null, effort: 'Weekend reset', toggles: {} }, 'reachin');
+  assert.ok(plan.steps.some((s) => /seated reach band/.test(s.task)), 'the answer added its step');
+  assert.match(plan.steps.at(-1).task, /final photo/i);
+});
+
+test('hanging clothes go on a rod, and spare bedding never does', () => {
+  every((p) => p.ai.map.filter((m) => p.ai.map.some((r) => r.surface === 'rod'))
+    .flatMap((m) => names(m).filter((n) => (/hanging clothes/i.test(n) && m.surface !== 'rod') || (/bedding/i.test(n) && m.surface === 'rod')).map((n) => `${n} on ${m.lv}`)));
+});
+
+test('a counter keeps the appliances, and the glasses go up to eye level', () => {
+  every((p) => {
+    const counter = p.ai.map.find((m) => m.surface === 'worktop');
+    return p.space === 'cabinet' && counter && names(counter).some((n) => /\bglasses\b/i.test(n)) && 'glasses on the counter';
+  });
+});
+
+test('a cleaner is not listed twice in two wordings', () => {
+  every((p) => {
+    const all = p.ai.map.flatMap(names);
+    return all.includes('Cleaning supplies') && all.some((n) => /^cleaning (?:spray|product)/i.test(n)) && 'cleaning supplies twice';
+  });
+});
+
+test('an under-bed plan never sends anything to a bottom drawer or a top', () => {
+  const steps = plans.find((p) => p.id === 'underbed').ai.steps;
+  assert.doesNotMatch(JSON.stringify(steps), /bottom drawer|tray on top/i);
+});
+
+test('a fridge plan uses its door, and a top freezer comes first', () => {
+  for (const p of plans.filter((q) => q.space === 'fridge')) assert.ok(p.ai.map.some((m) => m.surface === 'door'), p.id);
+  assert.match(plans.find((p) => p.id === 'topfreezer').ai.map[0].lv, /freezer/i);
+});

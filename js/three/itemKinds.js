@@ -23,7 +23,8 @@ export function semanticItemKind(name, surface) {
   if (surface === 'pegboard') return 'tool';
   const text = String(name || '');
   for (const [kind, pattern] of RULES) {
-    if (pattern.test(text)) return kind;
+    // Folded: a shirt in a drawer was drawn standing up on a hanger.
+    if (pattern.test(text)) return kind === 'garment' && surface === 'drawer' ? 'linen' : kind;
   }
   return surface === 'drawer' ? 'small-item' : 'container';
 }

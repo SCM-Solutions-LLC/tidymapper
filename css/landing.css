@@ -134,7 +134,8 @@
 .space-group .room-card[data-room="bath"]{--c:var(--room-bath)}
 .space-group .room-card[data-room="garage"]{--c:var(--room-garage)}
 .space-group .room-card:hover{translate:0 -3px;transform:none;box-shadow:0 14px 26px -14px oklch(0 0 0 / .4);background:var(--c)}
-.space-group .room-card .rc-img{width:auto;margin:12px 12px 0;padding:10px 18px;border:none;border-radius:10px;background:var(--stock)}
+/* The room tag and the arrow get a strip of their own over the drawing. */
+.space-group .room-card .rc-img{width:auto;margin:12px 12px 0;padding:42px 14px 8px;aspect-ratio:1/1;border:none;border-radius:10px;background:var(--stock)}
 .space-group .rc-tag{
   position:absolute;z-index:1;left:20px;top:20px;padding:3px 8px;border-radius:4px;
   font-family:var(--sans);font-size:var(--fs-2xs);font-weight:700;color:var(--ink-deep);background:var(--c);
@@ -177,11 +178,6 @@
 .story-3d .story-label{margin-top:0}
 .story-3d-shot{position:relative;cursor:pointer}
 .story-3d-shot:hover img{box-shadow:var(--shadow-md)}
-.story-3d-chip{
-  position:absolute;left:20px;bottom:20px;display:inline-flex;align-items:center;gap:6px;
-  padding:6px 10px;border-radius:10px;background:var(--stock);color:var(--ink);
-  font-family:var(--sans);font-weight:600;font-size:var(--fs-sm);box-shadow:var(--shadow-sm);
-}
 .story-3d-btn{margin-top:14px;display:inline-flex;align-items:center;gap:8px}
 .story-3d figcaption{font-family:var(--sans);font-size:var(--fs-sm);line-height:1.5;color:var(--ink-3);padding:10px 0 0}
 

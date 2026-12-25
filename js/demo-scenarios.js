@@ -106,7 +106,7 @@ function pantryScenario() {
       {task: 'Pull similar items into groups', time: '15 min', why: 'Similar items need to live together so the system is easy to maintain.'},
       {task: 'Separate daily-use items from rarely used items', time: '10 min', why: 'Daily-use items should be easier to reach.'},
       {task: 'Move light backups, like paper goods, to the top shelf', time: '10 min', why: 'They are rarely needed, and nothing heavy sits overhead.'},
-      {task: 'Put heavy items on the lowest shelf', time: '5 min', why: 'Bulk overflow goes here too. It is safer and more stable.'},
+      {task: 'Put the heaviest things, like bulk bags, on the lowest shelf', time: '5 min', why: 'Cans are fine at waist height. It is safer and more stable.'},
       {task: 'Use existing baskets for snacks and breakfast items', time: '10 min', why: 'Loose packets create clutter unless they have a clear home.'},
       {task: 'Assign a clear zone to every category', time: '15 min', why: 'The system only works if every item has a home.'},
       {task: 'Add labels if available', time: '10 min', why: 'Labels make the system easier to maintain.'},
@@ -185,7 +185,7 @@ function cabinetScenario(setupId) {
       ...(cabinet ? [{task: 'Adjust shelf heights to match your tallest items per zone', time: '5 min', why: 'Wasted vertical gaps between shelves are lost capacity.'}] : []),
       {task: 'Place daily plates and bowls at eye level', time: '5 min', why: 'Most-used items need the most accessible position.'},
       {task: 'Stand baking sheets upright using vertical dividers', time: '5 min', why: 'Upright storage prevents the leaning and sliding problem.'},
-      {task: 'Group mugs on the lower shelf with a riser if available', time: '5 min', why: 'A riser doubles visible space without stacking mugs.'},
+      {task: 'Give the mugs a riser if you have one', time: '5 min', why: 'A riser doubles visible space without stacking mugs.'},
       {task: 'Place serving dishes on the lower shelf', time: '5 min', why: 'Heavy, breakable things should never have to come down from above your head.'},
       {task: 'Take a final photo', time: '2 min', why: 'This helps track progress and compare before / after.'}
     ],
@@ -1000,20 +1000,25 @@ function fridgeScenario() {
            the food-safety reason is the row's own why. */
         safety: {flag: null, why: null},
         items: [{name: 'Raw meat & fish', size: 'm', flags: []}], surface: 'shelf'},
+      {level: 'Door shelves', icon: 'door', zone: 'Condiments & sauces',
+        why: 'The door is the warmest spot, and bottled sauces are the food that minds it least.',
+        eye: false, shelfIndex: 3,
+        safety: {flag: null, why: null},
+        items: [{name: 'Condiments & sauces', size: 'm', flags: []}], surface: 'door'},
       {level: 'Crisper drawers', icon: 'drawer', zone: 'Leafy greens (high humidity) · Fruit (low humidity)',
         why: 'Set correctly, the two drawers roughly double produce life.',
-        eye: false, shelfIndex: 3,
+        eye: false, shelfIndex: 4,
         safety: {flag: null, why: null},
         items: [{name: 'Leafy greens', size: 'm', flags: []}, {name: 'Fruit', size: 'm', flags: []}], surface: 'drawer'},
       /* 'Freezer', not 'Freezer drawer': the same plan serves a top-freezer
          fridge, whose freezer is a compartment above, not a drawer below. */
-      {level: 'Freezer', icon: 'down', zone: 'Bags filed upright · Meals dated on top',
-        why: 'Upright bags read like files. No more archaeology.',
-        eye: false, shelfIndex: 4,
+      {level: 'Freezer', icon: 'down', zone: 'Frozen vegetables · Frozen meals',
+        why: 'File the bags upright and put dated meals on top. Upright bags read like files, so there is no more archaeology.',
+        eye: false, shelfIndex: 5,
         safety: {flag: null, why: null},
         items: [{name: 'Frozen vegetables', size: 'm', flags: []}, {name: 'Frozen meals', size: 'm', flags: []}], surface: 'drawer'}
     ],
-    geometry: {unit: 'in', width: 33, height: 66, depth: 24, shelfCount: 5, shelfYFracs: [0.10, 0.28, 0.46, 0.62, 0.85], estimated: true},
+    geometry: {unit: 'in', width: 33, height: 66, depth: 24, shelfCount: 6, shelfYFracs: [0.10, 0.28, 0.46, 0.54, 0.62, 0.85], estimated: true},
     layout: {type: 'fridge'},
     safetyNotes: [
       'Raw meat always below ready-to-eat food. The one fridge rule that is about health, not tidiness.',
@@ -1040,7 +1045,7 @@ function fridgeScenario() {
       {task: 'Move raw meat to the lowest shelf on a tray', time: '2 min', why: 'This is the single most important food-safety fix.'},
       {task: 'Set up the “eat me first” bin at eye level', time: '5 min', why: 'Leftovers only get eaten when they are seen.'},
       {task: 'Set crispers: greens high humidity, fruit low', time: '2 min', why: 'Correct settings roughly double produce life.'},
-      {task: 'Move condiments to the door', time: '5 min', why: 'Frees prime shelf space for food that spoils.'},
+      {task: 'Move condiments to the door shelves', time: '5 min', why: 'Frees prime shelf space for food that spoils.'},
       {task: 'File freezer bags upright and date everything', time: '10 min', why: 'Upright bags end the freezer avalanche.'}
     ],
     time: '40–60 min',
@@ -1192,7 +1197,7 @@ function dresserScenario() {
       {task: 'File-fold tops so they stand upright', time: '15 min', why: 'Upright folding shows every item and survives daily grabs.'},
       {task: 'Give socks and underwear divided sections', time: '10 min', why: 'Small items stay sorted only when a divider holds the line.'},
       {task: 'Move jeans and sweaters to the bottom drawer', time: '5 min', why: 'Heavy and bulky items belong low, where the deep drawer fits them.'},
-      {task: 'Box off-season overflow and move it out', time: '10 min', why: 'Daily drawers should hold only the current season.'},
+      {task: 'Box off-season overflow at the back of the bottom drawer', time: '10 min', why: 'The front of every drawer should hold only the current season.'},
       {task: 'Set one tray on top for pocket contents', time: '2 min', why: 'A defined landing spot keeps the surface from becoming a pile.'},
       {task: 'Label each drawer by category', time: '5 min', why: 'Labels keep the whole household refilling drawers the same way.'},
       {task: 'Take a final photo', time: '2 min', why: 'This helps track progress and compare before / after.'}
@@ -1943,6 +1948,35 @@ function rewriteMobilityLanguage(plan, mobility) {
    Public API
    ============================================================ */
 
+/* What the setup itself settles, once every step and row is in. */
+function finishPlan(plan, setupId) {
+  /* "Take a final photo" closes the scenario's own list, and the steps the
+     answers added used to follow it. */
+  const photo = plan.steps.findIndex((s) => /\bfinal photo\b/i.test(s.task));
+  if (photo >= 0) plan.steps.push(...plan.steps.splice(photo, 1));
+
+  if (setupId === 'underbed') {
+    // Two bays under a bed: no top to stand a tray on, and no bottom drawer.
+    const bays = (t) => String(t)
+      .replace(/^Box off-season overflow at the back of the bottom drawer$/, 'Box off-season overflow behind the rest in the back bay')
+      .replace(/\b(to|of) the bottom drawer\b/gi, '$1 the back bay')
+      .replace(/^Set one tray on top for pocket contents$/, 'Set one tray at the front for small things')
+      .replace(/^A defined landing spot keeps the surface from becoming a pile\./, 'One spot for small things keeps them out of the clothes.')
+      .replace(/\blow, where the deep drawer fits them\b/, 'at the back, where they are not in the way');
+    plan.steps = plan.steps.map((s) => ({ ...s, task: bays(s.task), why: bays(s.why) }));
+  }
+
+  // The freezer is above the fridge on this one, so the plan lists it first.
+  if (setupId === 'topfreezer') {
+    const at = plan.map.findIndex((m) => m.level === 'Freezer');
+    if (at > 0) {
+      plan.map.unshift(...plan.map.splice(at, 1));
+      plan.map.forEach((m, i) => { m.shelfIndex = i; });
+      plan.geometry.shelfYFracs = [0.10, 0.34, 0.50, 0.66, 0.74, 0.86];
+    }
+  }
+}
+
 /**
  * Returns a raw plan object for the given space type, ready to pass
  * through normalizeAi().  Adapts based on goal, household, and — when the
@@ -2033,6 +2067,8 @@ export function getDemoScenario(spaceType, goal, household, answers, setupId) {
      again afterwards would put a step-removing pass back after sizing, which is
      the bug this ordering exists to fix. */
   if (answers) sizeToEffort(plan, answers, { archetype: finalArchetype, setup: setupId });
+
+  finishPlan(plan, setupId);
 
   speakAsTypical(plan);
 

@@ -155,6 +155,7 @@ function coverZoneParts(items, zone){
     if(!words.length || out.length>=6) continue;
     if(out.some(it=>words.some(re=>re.test(it.name)))) continue;
     if(categoryHeldBy(items.map(it=>it.name), part)) continue;
+    if(/^(?:chemicals|hazardous items)$/i.test(part.trim()) && items.some(it=>it.flags.includes('chemical'))) continue;
     out.push({ name: part.trim(), size: 's', flags: [] });
   }
   return out;

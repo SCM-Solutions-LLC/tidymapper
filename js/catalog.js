@@ -303,7 +303,9 @@ export function selectionFor(need, needIdx){
     ? matchProducts(need).find(m=>m.product.id===need.pickedProductId) : null;
   const top=picked||matchProducts(need).filter(m=>m.fit!=='no-fit')[0];
   return {
-    needIdx, checked:true, qty:need.qty,
+    // Extras wait to be asked for: a list called optional opened at $136 with
+    // everything ticked. What the reader added is ticked.
+    needIdx, checked:!!picked||!!need.addedByUser||need.priority!=='nice', qty:need.qty,
     type:need.type,
     productId: top?top.product.id:null,
     name: top?top.product.name:TYPE_LABEL[need.type],

@@ -1,3 +1,4 @@
+import { state } from '../state.js';
 import { SAVE_OPTS } from '../data.js';
 import { toast, scrollIntoViewSafely } from '../ui.js';
 import { loadPlanExport, loadReminder } from '../planScreens.js';
@@ -28,6 +29,15 @@ async function doSave(){
    safety notes wholesale, and any remaining sentence that names this
    household — so the sentence below is finally about what the visitor sees
    rather than about which columns were selected. */
+/* A phone's own share sheet, which goes straight to Messages. False when there
+   is none, or it will not open this long after the tap, and the link is copied
+   instead. Closing the sheet is an answer, not a failure. */
+async function offeredShareSheet(url){
+  if(!navigator.share || !matchMedia('(pointer:coarse)').matches) return false;
+  try{ await navigator.share({ title:'Our TidyMapper plan', url }); return true; }
+  catch(e){ return e && e.name==='AbortError'; }
+}
+
 async function doShare(){
   try{
     toast('Creating your share link…');
@@ -37,6 +47,7 @@ async function doShare(){
     const shareId=await setShareEnabled(true, spaceId);
     track('share_link_created', {});
     const url=shareUrlFor(shareId);
+    if(await offeredShareSheet(url)) return;
     try{
       await navigator.clipboard.writeText(url);
       toast('Read-only link copied. It shows the plan for this space: no photos, and nothing about your household or its safety notes.');
@@ -53,7 +64,10 @@ export function buildSave(){
   registerAuthIntent('save', doSave);
   registerAuthIntent('share', doShare);
   const wrap=document.getElementById('save-opts'); wrap.innerHTML='';
+  const photos=!!(state.uploadedFiles&&state.uploadedFiles.length)||!!(state.frames&&state.frames.length)||!!state.beforePhotoUrl;
   SAVE_OPTS.forEach(([ico,t])=>{
+    // Nothing was photographed, so there is no "before" to hold the plan against.
+    if(t==='Compare before &amp; after' && !photos) return;
     const b=document.createElement('button'); b.className='opt';
     b.innerHTML=`<span class="ico">${ico}</span><span class="ttl">${t}</span>`;
     b.onclick=()=>{
