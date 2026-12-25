@@ -26,6 +26,20 @@ export async function expandChapters(page) {
   }));
 }
 
+/* The Home Edit bin went out of stock on 2026-12-25, and it was the sample
+   pantry's default clear bin: one at a time, 10 in deep. A test about pack
+   prices or about two bins that both fit needs that bin, not whatever a store
+   has today, so it puts the bin back on sale for itself. Call before goto(). */
+const SINGLE_BIN = 'home-edit-large-bin-10x10';
+export async function restockSingleBin(page) {
+  await page.route('**/data/catalog.json*', async (route) => {
+    const response = await route.fetch();
+    const catalog = await response.json();
+    catalog.products.find((p) => p.id === SINGLE_BIN).available = true;
+    await route.fulfill({ response, json: catalog });
+  });
+}
+
 /* ---------- a signed-in visitor, offline ----------
    supabase-js reads its session straight out of localStorage, so a plausible
    JWT put there before the app boots is a signed-in user for every purpose a

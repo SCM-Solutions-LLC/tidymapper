@@ -18,13 +18,14 @@ test('every product shows once until a room is picked', async ({ page }) => {
   await expect(page.locator('#prod-count')).toHaveText(`${names.length} products`);
 });
 
-test('the pantry lists the door rack and the mop holder', async ({ page }) => {
+test('the pantry lists the mop holder, and not the door rack while it is out of stock', async ({ page }) => {
   await openLibrary(page);
   await page.locator('#prod-room-filter .chip', { hasText: 'Kitchen' }).click();
   await page.locator('#prod-space-filter .chip', { hasText: 'Pantry' }).click();
   await expect(page.locator('#proom-kitchen')).toHaveText('Pantry');
   const names = page.locator('#prod-groups .pc-name');
-  await expect(names.filter({ hasText: 'Over the Door Pantry Organizer' })).toHaveCount(1);
+  // Walmart sold out of the door rack on 2026-12-25 (data/catalog.json says so)
+  await expect(names.filter({ hasText: 'Over the Door Pantry Organizer' })).toHaveCount(0);
   await expect(names.filter({ hasText: 'Mop Holder' })).toHaveCount(1);
   // and the bedroom closet no longer offers a mop holder
   await page.locator('#prod-room-filter .chip', { hasText: 'Bedroom' }).click();

@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures.mjs';
+import { restockSingleBin } from './helpers.mjs';
 
 /* A set of 2 bins answers a need for 2 bins with one purchase. The card, the
    summary list under the total and the Cost tile priced it per bin instead:
@@ -11,6 +12,8 @@ test('a 2 pack for 2 bins costs one pack on the card, the list and the total', a
   await page.setViewportSize({ width: 390, height: 844 });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  // The comparison needs a single bin that fits as the default pick.
+  await restockSingleBin(page);
   await page.goto('/index.html');
   await page.getByRole('button', { name: 'View a sample plan' }).click();
   await expect(page.locator('#screen-results')).toHaveClass(/active/);
