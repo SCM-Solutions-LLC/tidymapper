@@ -1,5 +1,5 @@
 import { test, expect, devices } from 'playwright/test';
-import { expandChapters, openViewer } from './helpers.mjs';
+import { expandChapters, openViewer, restockSingleBin } from './helpers.mjs';
 
 /* The inventory (Saawan, 12-11: "choose from an inventory to add products to
    the areas"): the catalog's real products for the space, a bare type only
@@ -32,6 +32,8 @@ for (const device of [null, 'iPhone 13', 'iPad (gen 7)']) {
     }
 
     test('a product picked from the inventory and tapped onto a shelf reaches the list as that product', async ({ page }) => {
+      // Two clear bins that both fit the shelf, or the second tap asks first.
+      await restockSingleBin(page);
       await openPlan(page);
       const before = await page.locator('#res-upgrades .prod').count();
       await openViewer(page, { sample: false });

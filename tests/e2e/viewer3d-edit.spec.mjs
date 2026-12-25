@@ -1,5 +1,5 @@
 import { test, expect, devices } from './fixtures.mjs';
-import { openViewer, putAnyway } from './helpers.mjs';
+import { openViewer, putAnyway, restockSingleBin } from './helpers.mjs';
 
 /* "What if i want to add or remove something from the list or rename
    something", and "something in the front of the shelf and something in the
@@ -186,6 +186,8 @@ test.describe('changing what is there', () => {
   });
 
   test('where a box fills the shelf front to back, it says there is no room behind and asks', async ({ page }) => {
+    // Its 10 in bin fills the shelf; a shallower one leaves room behind.
+    await restockSingleBin(page);
     await openViewer(page);
     await choose(page, 'Daily snacks');
     const now = () => page.evaluate(() => JSON.stringify(window.__v3dView.placements()));
