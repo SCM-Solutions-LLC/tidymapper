@@ -371,6 +371,19 @@ function showOrganizerDetail(item){
 
 /* The bar of move buttons under a chosen item. A share-link visitor is
    looking at someone else's plan and gets no bar, as they get no Save. */
+/* Which end of a phone's 3D drawing a bar goes at: the one away from what it is
+   about. It keeps its side while that thing is clear of it, so the arrows do
+   not jump from under a thumb. `item` left out, the bar is about a shelf still
+   to be tapped, and the buttons at the top are what it may cover. */
+function barSide(bar, item){
+  const canvas=document.getElementById('v3d-canvas'), r=canvas&&canvas.getBoundingClientRect();
+  if(mode==='wall'||!r||!r.width||r.width>600||!view||!view.camera){ bar.classList.remove('at-top'); return; }
+  if(!item||!item.position){ bar.classList.add('at-top'); return; }
+  const y=r.top+(1-item.position.clone().project(view.camera).y)/2*r.height;
+  const b=bar.getBoundingClientRect();
+  if(y>b.top-24&&y<b.bottom+24) bar.classList.toggle('at-top', y>r.top+r.height/2);
+}
+
 function showMoveBar(item, where){
   const bar=document.getElementById('v3d-move');
   const name=document.getElementById('v3d-move-name');
@@ -406,6 +419,7 @@ function showMoveBar(item, where){
   name.innerHTML=`${escapeHtml(item.userData.name||'Item')}`+(editable
     ?`<button type="button" class="v3d-move-shelf" aria-label="Edit ${escapeHtml(where||'this level')}">${escapeHtml(where||'')}</button>`
     :`<span>${escapeHtml(where||'')}</span>`);
+  barSide(bar, item);
 }
 
 /* A thing someone added is drawn at about the size its name says
@@ -1037,8 +1051,10 @@ function buildView({ geometry, map, resolved, placements }){
   initApart(takeApart, !wall);
   initAround(noHover());
   followView(wall?null:view);
-  // The buttons over the drawing are settled only now, and it fits below them.
-  if(!wall&&view.setSize) view.setSize();
+  // The drawing fits below the buttons, which settle into their rows only once
+  // the screen around this has been put in order.
+  const built=view;
+  if(!wall&&built.setSize){ built.setSize(); requestAnimationFrame(()=>{ if(view===built) built.setSize(); }); }
 }
 
 /* Take the 3D drawing apart (viewer3dApart.js), or go straight to one box of
@@ -1659,6 +1675,7 @@ function showPlaceBar(text){
   const label=document.getElementById('v3d-place-text');
   if(!bar||!label) return;
   bar.classList.toggle('hide',!text);
+  if(text) barSide(bar);
   if(text){ label.textContent=text; undoTo=null; showUndo(); }
 }
 function cancelPlacing(){

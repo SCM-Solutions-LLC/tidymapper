@@ -126,3 +126,24 @@ test('Front turns the space to face you', async ({ page }) => {
   await page.getByRole('button', { name: /front/i }).tap();
   await expect.poll(side).toBeLessThan(0.02);
 });
+
+test('the action panel in 3D does not cover the thing just tapped, high or low', async ({ page }) => {
+  await openViewer(page);
+  const guide = page.locator('#v3d-guide-ok');
+  if (await guide.isVisible()) await guide.tap();
+  await page.locator('#v3d-canvas').scrollIntoViewIfNeeded();
+  for (const name of ['Bulk overflow', 'Spices', 'Canned goods', 'Paper goods']) {
+    const at = await page.evaluate((n) => {
+      const v = window.__v3dView, r = v.renderer.domElement.getBoundingClientRect();
+      const p = v.items.find((i) => i.userData.name === n).position.clone().project(v.camera);
+      return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height };
+    }, name);
+    await page.touchscreen.tap(at.x, at.y);
+    const bar = page.locator('#v3d-move');
+    await expect(bar).toBeVisible();
+    await expect(bar).toContainText(name);
+    const b = await bar.boundingBox();
+    expect(at.y < b.y || at.y > b.y + b.height, `${name} at ${at.y}, bar ${b.y} to ${b.y + b.height}`).toBe(true);
+    await bar.locator('[data-move="done"]').tap();
+  }
+});

@@ -1602,6 +1602,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     controls.update();
   }
   fitLabelsInFrame();
+  const openAt=camera.position.distanceTo(controls.target);
 
   /* A builder that draws past its box (a fridge or a cabinet with a door
      swung open) names the points it reaches out to, and on a narrow
@@ -1691,6 +1692,9 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     /* The opening view, fitted afresh, is what "zoomed in" is measured from.
        Once the reader has moved, a resize leaves them where they are. */
     const near=camera.position.distanceTo(controls.target);
+    /* From the start again on a phone: both fits only ever move out, and the
+       first one runs before the buttons have settled into fewer rows. */
+    if(!turned&&w<=PHONE_PX) camera.position.sub(controls.target).setLength(openAt).add(controls.target);
     if(!turned||!around.zoomed()){ fitWidthInFrame(); fitUnitInFrame(w); }
     if(!turned||camera.position.distanceTo(controls.target)>near) around.settle();
     requestRender();

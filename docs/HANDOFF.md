@@ -35,6 +35,8 @@ chip ticked; `tests/e2e/phone-review.spec.mjs` holds what only a browser shows.
   refuses autoplay froze on the first frame over the drawing.
 - **3D on a phone opens with the whole unit clear of the buttons**, by a camera
   view offset, and has a Front button. Wider screens keep their framing.
+  The action bar goes to whichever end of the drawing the tapped thing is not
+  at (`barSide`): with the whole unit in view, its foot covers the lower half.
 
 Not confirmed on a real iPhone until this is deployed: the zoom, the clips and
 the 3D framing.
