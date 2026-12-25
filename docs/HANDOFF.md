@@ -3,13 +3,32 @@
 What is deployed, what is true of production, what is open, and why the code
 does the things that look arbitrary. Read it before changing anything.
 
-**Last refreshed: 2026-12-25 (the plan's overview drawing).** History (dated
+**Last refreshed: 2026-12-25 (stacking, and the plan drawn as arranged).** History (dated
 sessions, scorecard, closed items, and the full pre-trim text of every
 section condensed here) is in [`docs/handoff-archive.md`](handoff-archive.md).
 
 **Git wins.** This doc is refreshed per session, not per merge, so it can
 trail `main`. When it and `git log --oneline -20` disagree, git is right
 (CLAUDE.md). Re-derive specifics before acting on them (open item 8).
+
+## Stacks, and the plan drawn as arranged (2026-12-25)
+
+Owner: "people even place products on top of each other", risers are "an option
+that some have", and there are "several different products in the back, middle,
+and front". Tests: `tests/arranged-plan.test.mjs`, `tests/e2e/stacking.spec.mjs`.
+
+- **A stack is `spot: 'on:<item id>'` on the upper thing**, beside `under:` and
+  `in:`. The wall view, the 3D view and the plan page all read it. Moving the
+  lower one carries what is on it.
+- **What stacks is decided from words** (`js/stacking.js`), and an unsure answer
+  is no: the thing then stands beside. Nothing goes on eggs, glass, produce or
+  a tall narrow thing.
+- **`arrangedRows` (`js/arrangedPlan.js`) turns a saved arrangement into rows.**
+  The masthead drawing and "Where things go" use it; the steps stay the plan's,
+  because they are how to get there. `redrawShelves` runs on save and on reset.
+- **Risers are saved as `arrangement.risers`** only so the drawing can show one
+  with nothing under it. An older save has no such list, and shows a riser only
+  where something stands under it.
 
 ## One drawing at the top of the plan (2026-12-25)
 

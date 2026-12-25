@@ -32,6 +32,7 @@ import { fridgePlan } from './three/fridgePlan.js';
 import { wallParts, PART_LAYOUTS } from './wallParts.js';
 import { roughSize, SIZE_STEP } from './itemLibrary.js';
 import { isGone, shownName } from './arrangeEdits.js';
+import { MOST_HIGH, sitsOn, stackedOnId } from './stacking.js';
 
 /* The layouts this view draws: one stack of levels on one wall, or a
    walk-in or an L one wall at a time (js/wallParts.js room). */
@@ -649,13 +650,40 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
   (Array.isArray(savedBins)?savedBins:[]).forEach(c=>{ if(c&&c.id&&!bins.some(b=>b.id===String(c.id))) binItem(c); });
   const boxOf=key=>typeof key==='string'&&key.startsWith('in:')?bins.find(b=>b.id===key.slice(3))||null:null;
   const insideOf=b=>items.filter(i=>i.sk===`in:${b.id}`).sort((a,c)=>a.slot-c.slot);
+  /* ---------- one thing on another ----------
+
+     A thing put straight on top of another has the key `s:<id of the one
+     below>` in place of a shelf's: it takes no room along the shelf, stands
+     on the other's top, and goes where that goes. js/stacking.js says what
+     can stand on what. */
+  const baseThing=key=>typeof key==='string'&&key.startsWith('s:')?items.find(i=>i.id===key.slice(2))||null:null;
+  const riderOf=item=>items.find(i=>i.sk===`s:${item.id}`)||null;
+  const above=item=>{ const out=[]; for(let i=riderOf(item);i&&out.length<MOST_HIGH&&!out.includes(i);i=riderOf(i)) out.push(i); return out; };
+  const below=item=>{ const out=[]; for(let i=baseThing(item.sk);i&&out.length<MOST_HIGH&&!out.includes(i);i=baseThing(i.sk)) out.push(i); return out; };
+  const footOf=item=>below(item).pop()||item;
+  const inWords=item=>({ name:item.name, kind:item.kind, flags:item.flags, container:item.container, organizer:item.organizer, riserKind:item.riserKind, w:item.wFix, h:item.hFix });
+  const stackable=sf=>!!sf&&sf.kind!=='rod'&&sf.kind!=='door'&&!sf.lies;
+  /* Whether `item`, with whatever is on it, can be put on `host`. */
+  function canStack(item, host){
+    if(item===host||above(item).includes(host)||(riderOf(host)&&riderOf(host)!==item)) return false;
+    const foot=footOf(host), sf=surfaceByKey(foot.sk);
+    if(!stackable(sf)||!allowed(item, sf)) return false;
+    return below(host).length+2+above(item).length<=MOST_HIGH&&sitsOn(inWords(item), inWords(host));
+  }
+  const stackH=(list, sf)=>list.reduce((a,i)=>a+standH(i,sf),0);
+  /* What a thing stands on, up from the shelf, and how high it reaches with
+     what is on it. */
+  const upOf=(item, sf)=>stackH(below(item),sf);
+  const reachOf=(item, sf)=>upOf(item,sf)+itemBox(item,sf).hIn+stackH(above(item),sf);
   /* The place a thing is on in the end: a bin's shelf for what is in it,
-     the riser's shelf for what is under one. */
+     the riser's shelf for what is under one, the shelf a stack stands on. */
   function baseOf(item, depth=0){
     const sk=item.sk||String(item.shelfIndex);
     const b=boxOf(sk);
     if(b&&depth<3) return baseOf(b, depth+1);
     if(sk.startsWith('u:')){ const u=underOf(sk); return u&&depth<3?baseOf(u.host, depth+1):null; }
+    const below=baseThing(sk);
+    if(below&&depth<=MOST_HIGH) return baseOf(below, depth+1);
     return surfaceByKey(sk)||surfaceOf(item.shelfIndex);
   }
   // On a wall of a room other than the one faced.
@@ -669,8 +697,11 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
   function overOf(item){
     const b=boxOf(item.sk), sf=surfaceByKey(item.sk);
     if(b) return holds(b,item)?null:{ bin:b.name, big:tooBig(b,item) };
-    if(!sf) return null;
-    const wide=pack(sf).by, tall=itemBox(item,sf).hIn-roomOf(sf);
+    if(!sf){
+      const on=baseThing(item.sk)?baseOf(item):null, high=on?reachOf(item,on)-roomOf(on):0;
+      return high>0.25?{ wide:0, tall:high, deep:0 }:null;
+    }
+    const wide=pack(sf).by, tall=reachOf(item,sf)-roomOf(sf);
     return wide>0.25||tall>0.25?{ wide:wide>0.25?wide:0, tall:tall>0.25?tall:0, deep:0 }:null;
   }
   const places=()=>items.map(i=>({ i, full:!!(surfaceByKey(i.sk)||{}).full, at:{ sk:i.sk, shelfIndex:i.shelfIndex, slot:i.slot, lane:i.lane, tight:i.tight } }));
@@ -722,6 +753,11 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
       const b=boxOf(sp);
       if(b){ i.sk=sp; i.shelfIndex=b.shelfIndex; }
     }
+  });
+  /* Stacks last, once everything they stand on has its place. */
+  items.forEach(i=>{
+    const id=!i.container&&stackedOnId(i.spot), on=id&&items.find(o=>o.id===id);
+    if(on&&on!==i&&!on.container&&!riderOf(on)&&!above(i).includes(on)&&below(on).length+2+above(i).length<=MOST_HIGH){ i.sk=`s:${id}`; i.shelfIndex=on.shelfIndex; }
   });
   // At the back with no room there, because its owner said so (the 3D view).
   items.forEach(i=>{ i.tight=!!((i.container?savedBins:placements).find(q=>q&&String(i.container?q.id:q.itemId)===i.id)||{}).tight; });
@@ -1117,7 +1153,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     const here=items.filter(i=>i.sk===sf.key&&i!==except).sort((a,b)=>a.slot-b.slot);
     here.forEach((i,k)=>{ i.slot=k; i.shelfIndex=sf.index; });
     const hold=ghost&&ghost.key===sf.key?ghost:null;
-    const seq=here.map(i=>({ item:i, w:i.wFix, lane:laneOf(i,sf), span:spanOf(i,sf), x:0 }));
+    const seq=here.map(i=>({ item:i, w:Math.max(i.wFix,...above(i).filter(a=>a!==except).map(a=>a.wFix)), lane:laneOf(i,sf), span:spanOf(i,sf), x:0 }));
     if(hold){
       const span=clamp(hold.span|0,1,sf.lanes);
       seq.splice(clamp(hold.slot,0,seq.length),0,{ item:null, w:hold.w||4, lane:clamp(hold.lane|0,0,sf.lanes-span), span, x:0 });
@@ -1178,16 +1214,17 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     const tall=h+item.lift>roomOf(sf)+0.05;
     return { wIn:item.wFix, hIn:h+item.lift, lift:item.lift, tall };
   }
-  function placeItem(item, sf, cx, box=null, inside=null){
+  function placeItem(item, sf, cx, box=null, inside=null, on=null){
     const el=item.el;
-    const under=!!box&&!inside;
+    const under=!!box&&!inside&&!on;
     const { wIn, hIn, lift, tall }=box||itemBox(item, sf);
     item.wIn=wIn;
     item.cell={ cx, w:wIn, lift, sf };
     /* A drawer is looked into through its clear front, so what is in it
        stands on the front plane with no top or side showing. Set back like
        a shelf's things, it rose out over the drawer's rim. */
-    const ln=inside?laneOf(inside, sf):box?0:laneOf(item, sf);
+    const ln=inside?laneOf(inside, sf):on?laneOf(footOf(on), sf):box?0:laneOf(item, sf);
+    const up=on?upOf(item, sf):0;
     const z=ITEM_Z+ln*(sf.depth/sf.lanes);
     /* On a shelf above the eye a thing further back would be drawn below
        the shelf's edge, where the board hides it: it stays on the edge. */
@@ -1197,7 +1234,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     const wPx=Math.round(wIn*s), hPx=Math.round(hIn*s);
     const held=item.container?insideOf(item).length:0;
     item.hung=hung;
-    item.lies=!inside&&!under&&liesOn(item, sf);
+    item.lies=!inside&&!under&&!on&&liesOn(item, sf);
     const sig=item.container?`${wPx}x${hPx}:bin:${item.name}:${held}`:`${wPx}x${hPx}:${item.organizer&&item.organizer.type}:${hung?'hung':''}${item.lies?'lies':''}`;
     if(el.dataset.sig!==sig){
       el.innerHTML=item.container?binSvg(item, wPx, hPx, held):itemSvg(item, wPx, hPx, Math.round(lift*s), item.uid);
@@ -1206,21 +1243,21 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     el.style.width=wPx+'px';
     el.style.height=hPx+'px';
     el.style.left=Math.round(X(cx)-wPx/2)+'px';
-    el.style.top=Math.round(by-hPx)+'px';
-    // A bin's clear front is drawn over what stands in it.
+    el.style.top=Math.round(by-up*s-hPx)+'px';
     // A bin's clear front is drawn over what stands in it; a row is drawn
     // over the rows behind it.
-    el.style.zIndex=String((under?4:sf.kind==='door'?3:2)+(item.container?1:0)+(2-ln)*4);
+    el.style.zIndex=String((under?4:sf.kind==='door'?3:2)+(item.container||on?1:0)+(2-ln)*4);
     el.classList.toggle('wv-behind', ln>0);
     el.classList.toggle('wv-tall', !!tall);
     el.classList.toggle('wv-inside', !!inside);
     if(inside) el.tabIndex=-1; else if(!readOnly) el.removeAttribute('tabindex');
-    item.base=sf.kind==='door'||sf.kind==='drawer'||hung||inside||item.container?null:{ cx, y:sf.y, h:hIn, z };
+    item.base=sf.kind==='door'||sf.kind==='drawer'||hung||inside||item.container?null:{ cx, y:sf.y+up, h:hIn, z };
     paintDepth(item);
     const where=sf.row&&(sf.row.lv||sf.row.level)||'';
     const count=items.filter(i=>i.sk===item.sk).length;
     el.setAttribute('aria-label', under?`${item.name}, ${where}, under the riser`:`${item.name}, ${where}, ${item.slot+1} of ${count}`
       +(item.organizer?`, in a ${String(item.organizer.type).replace('-',' ')}`:'')+(tall?', too tall for this spot':''));
+    if(on) el.setAttribute('aria-label', `${item.name}, ${where}, on top of ${on.name}${tall?', too tall for this spot':''}`);
     if(inside) el.setAttribute('aria-label', `${item.name}, in ${inside.name}, ${where}`);
     else if(item.container) el.setAttribute('aria-label', `${item.name}, a bin holding ${held} thing${held===1?'':'s'}, ${where}, ${item.slot+1} of ${count}`);
   }
@@ -1267,11 +1304,40 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     const wIn=Math.min(occ.wFix,Math.max(2,c.w*0.76)), hIn=Math.max(1.4,Math.min(occ.hFix, c.lift-0.7));
     placeItem(occ, c.sf, c.cx, { wIn, hIn, lift:0, tall:occ.hFix>c.lift-0.7+0.05 });
   }
+  /* What is on a thing, up to the top of the stack. In the hand it is
+     carried by onMove, so here it is left where that put it. */
+  function layoutStack(foot){
+    const c=foot.cell;
+    above(foot).forEach(i=>{
+      const on=baseThing(i.sk);
+      i.shelfIndex=foot.shelfIndex; i.slot=foot.slot;
+      if(!c||foot===dragging||i===dragging||(dragging&&below(i).includes(dragging))) return;
+      const h=standH(i,c.sf);
+      placeItem(i, c.sf, c.cx, { wIn:i.wFix, hIn:h, lift:0, tall:upOf(i,c.sf)+h>roomOf(c.sf)+0.05 }, null, on);
+    });
+  }
+  /* A stack stands on a shelf. Where what is below has gone into a bin, under
+     a riser or onto a rod, or is no longer here, the rest comes down beside. */
+  function settleStacks(){
+    items.forEach(i=>{
+      if(!i.sk||!i.sk.startsWith('s:')||i===dragging) return;
+      const on=baseThing(i.sk), foot=on&&footOf(i);
+      if(foot&&(foot===dragging||stackable(surfaceByKey(foot.sk)))) return;
+      const sf=(foot&&baseOf(foot))||surfaceOf(i.shelfIndex);
+      const to=sf&&allowed(i,sf)?sf:surfaces.find(q=>q.kind!=='rod'&&allowed(i,q))||sf;
+      if(!to) return;
+      i.sk=to.key; i.shelfIndex=to.index; i.slot=to===sf&&foot?foot.slot+0.5:1e3; i.lane=0;
+    });
+  }
+  const feet=()=>items.filter(i=>!(i.sk||'').startsWith('s:')&&riderOf(i));
+
   function relayout(ghost=null){
+    settleStacks();
     bins.forEach(nameBin);
     surfaces.forEach(sf=>layoutSurface(sf, ghost));
     unders.forEach(u=>layoutUnder(u, ghost));
     bins.forEach(layoutInside);
+    feet().forEach(layoutStack);
     if(roomWalls){
       items.forEach(i=>{ if(i.el) i.el.hidden=offOf(i); });
       paintTabs();
@@ -1418,6 +1484,17 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
       if(base&&!allowed(item, base)) break;
       return { index:b.shelfIndex, key:`in:${b.id}`, slot:insideOf(b).filter(i=>i!==item).length, sf:base, into:b };
     }
+    /* On top of a thing, when it is held over the middle of it with its foot
+       about at the other's top. Anywhere else on the shelf it goes beside. */
+    if(press&&!item.container&&!item.organizer){
+      const foot=clientY-press.dy+item.el.offsetHeight, mid=clientX-press.dx+item.el.offsetWidth/2;
+      const host=items.find(i=>{
+        const q=i.top0;
+        return q&&i!==item&&!i.el.hidden&&Math.abs(mid-(q.left+q.right)/2)<=Math.max(10,q.width*0.36)
+          &&foot>=q.top-Math.max(22,q.height*0.5)&&foot<=q.top+Math.max(12,q.height*0.45)&&canStack(item,i);
+      });
+      if(host){ const base=baseOf(host); return { index:host.shelfIndex, key:`s:${host.id}`, slot:host.slot, sf:base, onto:host }; }
+    }
     let bestSf=null, bestD=Infinity;
     surfaces.forEach(sf=>{
       if(!allowed(item, sf)) return;
@@ -1446,6 +1523,8 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     const name=sf&&sf.row&&(sf.row.lv||sf.row.level)||'this level';
     const b=boxOf(item.sk);
     if(b) return `${name}, in ${b.name}`;
+    const on=baseThing(item.sk);
+    if(on) return `${name}, on top of ${on.name}`;
     return item.sk&&item.sk.startsWith('u:')?`${name}, under the riser`:/:r\d+$/.test(item.sk||'')?`${name}, added rack`:name;
   };
 
@@ -1454,6 +1533,12 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     const into=boxOf(key);
     if(into){
       item.sk=key; item.shelfIndex=into.shelfIndex; item.slot=slot; item.lane=0;
+      relayout();
+      return;
+    }
+    const on=baseThing(key);
+    if(on){
+      item.sk=key; item.shelfIndex=on.shelfIndex; item.slot=on.slot; item.lane=0;
       relayout();
       return;
     }
@@ -1496,16 +1581,22 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
       if(Math.hypot(e.clientX-press.x,e.clientY-press.y)<LIFT_PX) return;
       dragging=item;
       press.from={ key:item.sk, slot:item.slot, lane:item.lane|0, all:places() };
+      const box0=item.el.getBoundingClientRect();
       item.el.classList.add('wv-lifted');
       host.classList.add('wv-dragging');
       lastX=e.clientX;
       bins.forEach(b=>{ b.box0=b===item?null:b.el.getBoundingClientRect(); });
+      items.forEach(i=>{ i.top0=i===item||i.container||i.organizer?null:i.el.getBoundingClientRect(); });
+      // What is on it comes along, each as far from it as it stood.
+      const own=box0;
+      press.riders=above(item).map(i=>{ const q=i.el.getBoundingClientRect(); i.el.classList.add('wv-ride'); return { i, dx:q.left-own.left, dy:q.top-own.top }; });
       if(selected&&selected!==item) select(null,false);
     }
     e.preventDefault();
     const r=stage.getBoundingClientRect();
     item.el.style.left=(e.clientX-r.left-press.dx)+'px';
     item.el.style.top=(e.clientY-r.top-press.dy)+'px';
+    press.riders.forEach(q=>{ q.i.el.style.left=(e.clientX-r.left-press.dx+q.dx)+'px'; q.i.el.style.top=(e.clientY-r.top-press.dy+q.dy)+'px'; });
     // It leans into the drag and settles when the hand stops.
     tilt=clamp(tilt*0.6+(e.clientX-lastX)*0.9,-14,14);
     lastX=e.clientX;
@@ -1528,10 +1619,15 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
       paint();
       // Going under a riser, the shelf keeps the gap the item left, so nothing shifts.
       bins.forEach(b=>b.el.classList.toggle('wv-into', next.into===b));
+      items.forEach(i=>i.el.classList.toggle('wv-onto', next.onto===i));
       const span=next.sf?spanOf(item,next.sf):1;
-      relayout(next.under||next.into?{ key:press.from.key, slot:press.from.slot, lane:press.from.lane, w:item.wFix, span }
+      relayout(next.under||next.into||next.onto?{ key:press.from.key, slot:press.from.slot, lane:press.from.lane, w:item.wFix, span }
         :{ key:next.key, slot:next.slot, lane:next.lane|0, w:item.wFix, span });
     }
+  }
+  function endDrag(){
+    bins.forEach(b=>{ b.box0=null; b.el.classList.remove('wv-into'); });
+    items.forEach(i=>{ i.top0=null; i.el.classList.remove('wv-onto','wv-ride'); });
   }
   function onUp(e){
     if(!press||e.pointerId!==press.id) return;
@@ -1545,7 +1641,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     host.classList.remove('wv-dragging');
     item.el.style.transform='';
     highlight=null;
-    bins.forEach(b=>{ b.box0=null; b.el.classList.remove('wv-into'); });
+    endDrag();
     const to=target; target=null;
     if(tabsEl) tabsEl.querySelectorAll('.wv-wall-drop').forEach(el=>el.classList.remove('wv-wall-drop'));
     if(to&&to.tab){
@@ -1563,7 +1659,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     if(!reduce){ item.el.classList.remove('wv-settle'); void item.el.offsetWidth; item.el.classList.add('wv-settle'); }
     const done=()=>{
       if(to&&handlers.onDrop) handlers.onDrop(item, to.sf);
-      if(handlers.announce) handlers.announce(`${item.name} on ${whereOf(item)}, position ${item.slot+1}.`);
+      if(handlers.announce) handlers.announce(to&&to.onto?`${item.name} is on top of ${to.onto.name}.`:`${item.name} on ${whereOf(item)}, position ${item.slot+1}.`);
     };
     if(to) settleDrop(item, press0.all, to.sf, done); else done();
   }
@@ -1574,7 +1670,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     press=null;
     if(!dragging) return;
     dragging=null; target=null; highlight=null;
-    bins.forEach(b=>{ b.box0=null; b.el.classList.remove('wv-into'); });
+    endDrag();
     item.el.classList.remove('wv-lifted'); host.classList.remove('wv-dragging');
     item.el.style.transform='';
     if(from) commit(item, from.key, from.slot, from.lane); else relayout();
@@ -1623,12 +1719,13 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
       el.focus({ preventScroll:true });
     };
     const order=surfaces;
-    const here=surfaceByKey(item.sk)||surfaceOf(item.shelfIndex);
+    const on=baseThing(item.sk), foot=on?footOf(item):null;
+    const here=surfaceByKey(item.sk)||(on&&baseOf(item))||surfaceOf(item.shelfIndex);
     /* Seen from above, up is toward the back of the shelf and down toward
        its front: a row, not another shelf. */
     if(top&&dShelf){
-      const sf=surfaceByKey(item.sk);
-      const mine=sf&&pack(sf).seq.find(e=>e.item===item);
+      const sf=surfaceByKey(item.sk)||(on?here:null);
+      const mine=sf&&!on&&pack(sf).seq.find(e=>e.item===item);
       if(!mine){ say(`${item.name} stays where it is.`); return; }
       const lane=clamp(mine.lane-dShelf,0,sf.lanes-mine.span);
       const from=places();
@@ -1652,6 +1749,8 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     let slot=dShelf?others.length:clamp(item.slot+dSlot,0,others.length), lane=0;
     /* Along the shelf, past the next thing in its own row (a bin counts in
        every row), so a step is always a step that shows. */
+    // Off a stack, it comes down on the side the arrow points to.
+    if(on&&!dShelf){ slot=foot.slot+(dSlot>0?1:0); lane=laneOf(foot,to); }
     const seq=!dShelf&&item.sk===to.key?pack(to).seq:[];
     const me=seq.find(e=>e.item===item);
     if(me){
@@ -1688,6 +1787,34 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     settleDrop(item, from, sf, ()=>{
       if(handlers.onDrop) handlers.onDrop(item, sf);
       if(handlers.announce) handlers.announce(`${item.name} is at the ${back?'back':'front'} of ${whereOf(item)}.`);
+    });
+    return true;
+  }
+
+  /* Onto the thing beside it, or down again: the same as holding it over
+     that thing, for a keyboard and a thumb. `on` is what it stands on now,
+     `onto` the nearest thing on its shelf that can take it with room above. */
+  function stackOf(item){
+    if(!item||item.container||item.organizer) return null;
+    const on=baseThing(item.sk);
+    if(on) return { on:on.name, onto:'' };
+    const sf=surfaceByKey(item.sk);
+    if(!stackable(sf)) return null;
+    const fits=items.filter(i=>canStack(item,i)&&footOf(i).sk===sf.key&&!footOf(i).el.hidden
+      &&upOf(i,sf)+standH(i,sf)+standH(item,sf)+stackH(above(item),sf)<=roomOf(sf)+0.05);
+    const at=i=>footOf(i).slot, near=fits.sort((a,b)=>Math.abs(at(a)-item.slot)-Math.abs(at(b)-item.slot)||at(a)-at(b))[0];
+    return near?{ on:'', onto:near.name, host:near }:null;
+  }
+  function toStack(item){
+    const at=stackOf(item);
+    if(!at) return false;
+    if(at.on){ moveSelected(0,1); return true; }
+    const from=places(), sf=surfaceByKey(item.sk);
+    commit(item, `s:${at.host.id}`, at.host.slot);
+    if(handlers.onSelect) handlers.onSelect(item, whereOf(item));
+    settleDrop(item, from, sf, ()=>{
+      if(handlers.onDrop) handlers.onDrop(item, sf);
+      if(handlers.announce) handlers.announce(`${item.name} is on top of ${at.onto}.`);
     });
     return true;
   }
@@ -1777,7 +1904,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     tEls.set(item,el);
     return el;
   }
-  function topPlace(item, left, topPx, w, h, into=null){
+  function topPlace(item, left, topPx, w, h, into=null, on=null){
     const el=topItemEl(item);
     el.style.left=left.toFixed(1)+'px';
     el.style.top=topPx.toFixed(1)+'px';
@@ -1789,7 +1916,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     el.classList.remove('wv-carried');
     el.firstChild.textContent=item.name;
     const held=item.container?insideOf(item).length:0;
-    el.setAttribute('aria-label', into?`${item.name}, in ${into.name}`
+    el.setAttribute('aria-label', into?`${item.name}, in ${into.name}`:on?`${item.name}, on top of ${on.name}`
       :item.container?`${item.name}, a bin holding ${held} thing${held===1?'':'s'}`
       :`${item.name}, ${top.sf.lanes>1?(laneOf(item,top.sf)?'toward the back':'at the front')+', ':''}${item.slot+1} along`);
   }
@@ -1831,13 +1958,22 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
       }
       seen.add(e.item);
       topPlace(e.item, left, y, e.w*ts, d*ts);
+      /* On another thing, it covers most of it: the one below shows along
+         its front and its left. */
+      above(e.item).forEach((i,k)=>{
+        if(i===dragging||(dragging&&below(i).includes(dragging))) return;
+        seen.add(i);
+        const w=e.w*ts, dp=d*ts, cut=0.2*(k+1);
+        topPlace(i, left+w*cut, y, w*(1-cut), dp*(1-cut), null, baseThing(i.sk));
+        tEls.get(i).style.zIndex=String(4+k);
+      });
       if(e.item.container){
         insideOf(e.item).forEach(i=>seen.add(i));
         topInside(e.item, left, y, e.w*ts, d*ts);
       }
     });
     /* A bin in the hand takes what is in it along, out of sight. */
-    if(dragging&&dragging.container) insideOf(dragging).forEach(i=>{ seen.add(i); const el=tEls.get(i); if(el) el.classList.add('wv-carried'); });
+    if(dragging) (dragging.container?insideOf(dragging):above(dragging)).forEach(i=>{ seen.add(i); const el=tEls.get(i); if(el) el.classList.add('wv-carried'); });
     tEls.forEach((el,item)=>{ if(!seen.has(item)){ el.remove(); tEls.delete(item); } });
   }
   function topOpen(sf){
@@ -1987,6 +2123,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
         const on=surfaceByKey(i.sk);
         if(on&&laneOf(i,on)>0) Object.assign(p, { lane:laneOf(i,on) }, i.tight?{ tight:true }:{});
         if(boxOf(i.sk)) p.spot=i.sk;
+        else if(baseThing(i.sk)) p.spot=`on:${i.sk.slice(2)}`;
         else if(i.sk.startsWith('u:')) p.spot=`under:${i.sk.slice(2)}`;
         else if(m) p.spot=`rack:${m[1]}`;
         return p;
@@ -2030,6 +2167,8 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
         const item=items.find(i=>i.id===id&&i.own);
         if(!item) return false;
         if(selected===item) select(null,false);
+        const rider=riderOf(item);
+        if(rider){ rider.sk=item.sk; rider.shelfIndex=item.shelfIndex; rider.slot=item.slot; rider.lane=item.lane; }
         items.splice(items.indexOf(item),1);
         item.el.remove(); els.delete(item);
         relayout();
@@ -2115,6 +2254,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     },
     _moveSelected:moveSelected,
     _depthOf:depthOf, _toDepth:toDepth,
+    _stackOf:stackOf, _toStack:toStack,
     /* The chosen thing to another wall of a room: the one named, or the
        next one round. */
     _toWall(id){
@@ -2162,6 +2302,8 @@ export function attachWallDrag(view, opts={}){
   detach.choose=item=>view._select(item);
   detach.depthOf=()=>view._depthOf(view._selected());
   detach.toDepth=back=>view._toDepth(view._selected(), back);
+  detach.stackOf=()=>view._stackOf(view._selected());
+  detach.toStack=()=>view._toStack(view._selected());
   detach.pickSurface=fn=>view._pick(fn);
   return detach;
 }

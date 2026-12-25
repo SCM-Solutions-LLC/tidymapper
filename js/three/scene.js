@@ -17,6 +17,7 @@ import { createGlide } from './glide.js';
 import { createTeardown } from './teardown.js';
 import { toolShape, toolParts, TOOL_ASPECT, trueColor, isBag } from './pieces.js';
 import { contentsWith, isGone, lineOf, shownName } from '../arrangeEdits.js';
+import { MOST_HIGH, stackedOnId } from '../stacking.js';
 import { roughSize } from '../itemLibrary.js';
 import { ITEM_NORMAL_OFFSET, depthRankStep, displayJitter, hashString, itemYForSurface, pointOnSurface, surfaceOffsetForPoint, surfaceRotationY } from './surfaceMath.js';
 
@@ -682,7 +683,16 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
   const binned=new Set([...bins.values()].flatMap(b=>b.holds.map(h=>String(h.p.itemId))));
   /* What a line of the plan is drawn as once its own entry is in a bin: one
      of the rest of it still on a shelf, when there is one. */
-  const looseUnit=id=>placements.find(p=>String(p.itemId).replace(/~\d+$/,'')===id&&String(p.itemId)!==id&&!binned.has(String(p.itemId))&&!isGone(edits,p.itemId));
+  const looseUnit=id=>placements.find(p=>String(p.itemId).replace(/~\d+$/,'')===id&&String(p.itemId)!==id&&!binned.has(String(p.itemId))&&!onTop.has(String(p.itemId))&&!isGone(edits,p.itemId));
+  /* Put on top of another thing in the wall view (spot 'on:<item id>',
+     js/stacking.js): what it stands on. One of the several a line stands for
+     is drawn there by itself, and the rest of the line stays on its shelf. */
+  const onTop=new Map();
+  placements.forEach(p=>{
+    const id=String(p.itemId), on=stackedOnId(p.spot);
+    if(on&&!binned.has(id)&&!isGone(edits,id)&&(ownById.has(id)||planNames.has(id.replace(/~\d+$/,'')))) onTop.set(id,on);
+  });
+  const upOnTop=[];        // units drawn by themselves
 
   /* Everything a drawn thing knows about itself. `things` is what it is made
      of (js/contentsExamples.js): itself, or a few typical ones for a line
@@ -730,7 +740,10 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
   map.forEach(row=>{
     (row.items||[]).forEach((it,idx)=>{
       const planId=itemIdFor(row.shelfIndex, idx, it.name);
-      const elsewhere=binned.has(planId)||!!(edits[planId]&&edits[planId].gone==='one');
+      const units=[...onTop.keys()].filter(q=>q!==planId&&lineOf(q)===planId);
+      if(onTop.has(planId)&&looseUnit(planId)) units.push(planId);
+      units.forEach(q=>upOnTop.push({ id:q, line:planId, it, kind:semanticItemKind(it.name,(row&&row.surface)||'shelf') }));
+      const elsewhere=units.includes(planId)||binned.has(planId)||!!(edits[planId]&&edits[planId].gone==='one');
       const rest=elsewhere?looseUnit(planId):null;
       if(elsewhere&&!rest){   // all of it is in a bin
         const kind=semanticItemKind(it.name,(row&&row.surface)||'shelf');
@@ -813,6 +826,11 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
 
   // The things added by name that stand on a shelf of their own.
   const surfaceAt=i=>surfaces.find(sh=>sh.index===i)||surfaces[0];
+  upOnTop.forEach(({ id, it, kind })=>{
+    const placed=placements.find(p=>String(p.itemId)===id), sh=surfaceAt(placed.shelfIndex);
+    addItem({ id, name:it.name, kind, size:it.size, flags:it.flags||[], h:semanticItemHeight(kind,it.size), depth:Math.min(KIND_DEPTH[kind]||5,D*0.55),
+      color:isPotato(it.name)?POTATO_COLOR:ITEM_PALETTE[(colorI++)%ITEM_PALETTE.length], shelfIndex:sh.index, slot:Number(placed.slot)||0 });
+  });
   ownById.forEach((d,id)=>{
     if(binned.has(id)) return;
     const placed=placements.find(p=>String(p.itemId)===id);
@@ -844,6 +862,41 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     scene.add(organizer);
     handBins.push(organizer);
   });
+  items.forEach(m=>{ m.userData.onHost=onTop.get(m.userData.itemId)||null; });
+  /* What a thing stands on: that very thing, or the line it is one of, which
+     is drawn as one. Nothing when that is not on a surface things stand on. */
+  const NONE=new Map();
+  function hosts(){
+    const up=items.filter(m=>m.userData.onHost);
+    if(!up.length) return NONE;
+    const out=new Map(), used=new Set();
+    up.forEach(m=>{
+      const id=m.userData.onHost;
+      const host=items.find(h=>h!==m&&h.userData.itemId===id)||items.find(h=>h!==m&&!h.userData.onHost&&lineOf(h.userData.itemId)===lineOf(id));
+      if(host&&!used.has(host)){ used.add(host); out.set(m,host); }
+    });
+    return out;
+  }
+  const hostOf=m=>hosts().get(m)||null;
+  function ridersOf(item){
+    const map=hosts(), out=[];
+    for(let on=item;map.size&&out.length<MOST_HIGH;){
+      const next=[...map.keys()].find(m=>map.get(m)===on);
+      if(!next||next===item||out.includes(next)) break;
+      out.push(next); on=next;
+    }
+    return out;
+  }
+  const holdsUp=sh=>!!sh&&!['door','rod','pegboard'].includes(sh.kind)&&!sh.lies;
+  /* The stacks on a shelf, the lowest things first: each and what it is on. */
+  function stacksOn(sh, onShelf){
+    if(!holdsUp(sh)) return new Map();
+    const out=new Map();
+    const map=hosts();
+    if(!map.size) return out;
+    onShelf.filter(m=>!map.has(m)&&!m.userData.isUnder).forEach(foot=>ridersOf(foot).forEach(m=>out.set(m,map.get(m))));
+    return out;
+  }
 
   /* ---------- second pass: what the named level could not hold ----------
 
@@ -1309,11 +1362,11 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
      with no back to speak of. */
   function depthOf(item){
     const sh=surfaces.find(s=>s.index===item.userData.shelfIndex);
-    if(!sh||!hasBack(sh)||item.userData.isUnder) return null;
+    if(!sh||!hasBack(sh)||item.userData.isUnder||hostOf(item)) return null;
     if(item.userData.atBack) return { back:true, can:true, inches:surfaceDepth(sh) };
     const { lane:was, tight }=item.userData;
     item.userData.lane=1; item.userData.tight=false;
-    const onShelf=items.filter(m=>m.userData.shelfIndex===sh.index), underOf=tuckedUnder(onShelf), tucked=new Set(underOf.values());
+    const onShelf=items.filter(m=>m.userData.shelfIndex===sh.index), underOf=tuckedUnder(onShelf), tucked=new Set([...underOf.values(),...stacksOn(sh,onShelf).keys()]);
     const plan=planShelf(sh,onShelf.filter(m=>!tucked.has(m)).sort((a,b)=>a.userData.slot-b.userData.slot),underOf);
     const can=plan.behind.has(item)&&!plan.over;
     item.userData.lane=was; item.userData.tight=tight;
@@ -1331,7 +1384,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
   /* The place in a shelf's row that a thing let go at `offset` takes. */
   function slotFor(sh, offset, item){
     const onShelf=items.filter(m=>m!==item&&m.userData.shelfIndex===sh.index);
-    const underOf=tuckedUnder(onShelf), tucked=new Set(underOf.values());
+    const underOf=tuckedUnder(onShelf), tucked=new Set([...underOf.values(),...stacksOn(sh,onShelf).keys(),...ridersOf(item)]);
     const here=onShelf.filter(m=>!tucked.has(m)).sort((a,b)=>a.userData.slot-b.userData.slot);
     if(!here.length) return 0;
     const plan=planShelf(sh,here,underOf), at=new Map(plan.rows.map((r,i)=>[r.m,plan.columns[i].center]));
@@ -1454,11 +1507,15 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
   }
 
   function reflow(){
+    // What is on a thing goes where that goes.
+    items.filter(m=>!m.userData.onHost).forEach(foot=>ridersOf(foot).forEach(m=>Object.assign(m.userData,{ shelfIndex:foot.userData.shelfIndex, slot:foot.userData.slot+0.5, lane:0, topY:0 })));
     surfaces.forEach(sh=>{
       const onShelf=items.filter(m=>m.userData.shelfIndex===sh.index);
       const underOf=tuckedUnder(onShelf);
       const tucked=new Set(underOf.values());
       onShelf.forEach(m=>{ m.userData.isUnder=tucked.has(m); });
+      const stacks=stacksOn(sh,onShelf);
+      stacks.forEach((_,m)=>tucked.add(m));
       const here=onShelf.filter(m=>!tucked.has(m))
         .sort((a,b)=>a.userData.slot-b.userData.slot);
       here.forEach((m,i)=>{ m.userData.slot=i; });
@@ -1471,6 +1528,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
         const col=plan.columns[i];
         const { labelY, front }=row.organizer?drawOrganized(sh,row,col,plan):drawLoose(sh,row,col,plan);
         row.m.userData.topY=labelY;
+        row.m.userData.stoodAt={ along:row.organizer?col.top?col.top.center:col.center:col.center, out:col.out };
         const lift=n>3?(i%2)*2.2:0;
         const center=col.top?col.top.center:col.center;
         const at=pointOnSurface(sh,center,ITEM_NORMAL_OFFSET+col.out+front+0.5);
@@ -1478,6 +1536,16 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
         const m=row.m;
         m.userData.label.position.set(at.x,
           sh.kind==='rod'||sh.kind==='pegboard'?m.position.y+m.scale.y/2+0.5+lift:sh.y+labelY+0.5+lift, at.z);
+      });
+      stacks.forEach((host,m)=>{
+        const { stoodAt, topY:up }=host.userData, { fix, kind }=m.userData;
+        const h=kind==='garment'?Math.max(1.2,Math.min(fix.h,6)):fix.h;
+        ensureDisplayCopies(m,1);
+        if(kind==='bottle'||kind==='can') m.rotation.x=0;
+        stand(m,sh,{ along:stoodAt.along, out:stoodAt.out, up, w:fix.w, h, d:Math.min(fix.d,Math.max(3,host.userData.fix.d)) });
+        Object.assign(m.userData,{ stoodAt, topY:up+h, visualUnitCount:1 });
+        const at=pointOnSurface(sh,stoodAt.along,ITEM_NORMAL_OFFSET+stoodAt.out+fix.d/2+0.5);
+        m.userData.label.position.set(at.x, sh.y+up+h+0.5, at.z);
       });
     });
     requestRender();
@@ -1491,7 +1559,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     if(!sh||u.isUnder||!u.fix) return null;
     const flat=sh.kind==='rod'||sh.kind==='pegboard', lies=liesOn(sh,u.kind)&&!u.organizer;
     const more=v=>(v>0.25?v:0);
-    const over={ wide:more(sh.overBy||0), tall:flat?0:more(u.topY-surfaceClearance(sh)), deep:flat?0:more((lies?u.fix.h:u.fix.d)-surfaceDepth(sh)) };
+    const over={ wide:more(sh.overBy||0), tall:flat?0:more(Math.max(u.topY,...ridersOf(item).map(m=>m.userData.topY||0))-surfaceClearance(sh)), deep:flat?0:more((lies?u.fix.h:u.fix.d)-surfaceDepth(sh)) };
     return over.wide||over.tall||over.deep?over:null;
   }
 
@@ -1503,8 +1571,10 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
      was dropped. */
   const shownCopies=o=>(o.userData.displayCopies||[]).filter(c=>c.visible);
   function groupOf(item){
-    const org=item.userData.organizer;
-    return [item,...shownCopies(item),...(org&&org.visible?[org,...shownCopies(org)]:[])];
+    return [item,...ridersOf(item)].flatMap(m=>{
+      const org=m.userData.organizer;
+      return [m,...shownCopies(m),...(org&&org.visible?[org,...shownCopies(org)]:[])];
+    });
   }
   /* Take what reflow just put on its shelf to `offset` along `to`, `lift`
      inches up. Relative to where it stands, so its parts keep their places. */
@@ -1549,6 +1619,10 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
   }
 
   settleSizes();
+  upOnTop.forEach(({ line })=>{
+    const m=items.find(q=>!q.userData.onHost&&lineOf(q.userData.itemId)===line&&q.userData.fix);
+    if(m&&!m.userData.organizer) m.userData.fix.n=Math.max(1,m.userData.fix.n-1);
+  });
   reflow();
   /* Everything still owed, not just what some row got partway through. A need
      no row ever matched used to be excluded here, which is how the warning
@@ -1976,7 +2050,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
   }
 
   return { scene, renderer, camera, controls, items, organizers, shelves, surfaces, reflow, setSize, dispose,
-    requestRender, slotFor, depthOf, setDepth, overOf, carry, setCarried, cameraPose, setCameraPose,
+    requestRender, slotFor, depthOf, setDepth, overOf, ridersOf, carry, setCarried, cameraPose, setCameraPose,
     unplacedOrganizerQty, mountedElsewhere, setZoneLabels, zoneLabelsOn(){ return zoneLabelsOn; },
     /* The space taken apart, box by box (teardown.js). */
     apart,
@@ -1993,9 +2067,9 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     placements(){
       const out=[];
       items.forEach(m=>{
-        const { itemId, shelfIndex, slot, lane, tight, bin, isUnder, underHost }=m.userData;
+        const { itemId, shelfIndex, slot, lane, tight, bin, isUnder, underHost, onHost }=m.userData;
         if(bin) bin.holds.forEach(h=>out.push({ itemId:h.p.itemId, shelfIndex, slot:h.p.slot, spot:`in:${bin.id}` }));
-        else out.push({ itemId, shelfIndex, slot, ...(lane?{ lane }:{}), ...(lane&&tight?{ tight }:{}), ...(isUnder?{ spot:`under:${underHost}` }:{}) });
+        else out.push({ itemId, shelfIndex, slot, ...(lane?{ lane }:{}), ...(lane&&tight?{ tight }:{}), ...(isUnder?{ spot:`under:${underHost}` }:onHost?{ spot:`on:${onHost}` }:{}) });
       });
       return out;
     } };
