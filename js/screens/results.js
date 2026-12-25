@@ -22,6 +22,7 @@ import { classifyAction, motifForSpace, glyphForStep, mediaKeyFor, hydrateStepMe
 import { track } from '../telemetry.js';
 import { applyCategoryEdits, includeSpotted } from '../personalize.js';
 import { overviewHtml } from '../planOverview.js';
+import { arrangedRows } from '../arrangedPlan.js';
 import { placementFor, levelLabel, whereFor, headingGroups } from '../placement.js';
 import { resolveLayout, eyeMarkFor } from '../layout.js';
 import { go } from '../router.js';
@@ -52,6 +53,31 @@ export function syncPlanViewLabels(){
     if(!el.dataset.planView3d) el.dataset.planView3d=el.textContent;
     el.textContent=wall?worded(el.dataset.planViewWall):el.dataset.planView3d;
   });
+}
+
+/* What is on each shelf now: the drawing at the top and "Where things go".
+   Once its owner has arranged the space both show that. The steps stay the
+   plan's, which is how to get there. */
+function drawShelves(mapData, placement){
+  const A=state.ai, area=areaFor(state.space || state.sharedSpaceId);
+  const own=arrangedRows(mapData, state.arrangement), shown=own||mapData;
+  const note=document.getElementById('plan-own');
+  if(note) note.hidden=!own;
+  const hero=document.getElementById('plan-overview');
+  if(hero){
+    hero.innerHTML=overviewHtml(shown, placement, {
+      space:area.id, setup:state.setup, layout:A&&A.layout, archetype:currentArchetypeOf(mapData),
+    });
+    hero.setAttribute('aria-label', `The ${midSentence(A ? A.spaceType : area.label)} at a glance`);
+    hero.dataset.space=area.id;
+    hero.onclick=(e)=>{ const spot=e.target.closest('.ov-spot'); if(spot) showShelf(spot.dataset.row); };
+  }
+  renderMap(shown, placement);
+}
+/* After a space is arranged, or put back as the plan had it (viewer3d.js). */
+export function redrawShelves(){
+  const map=(state.ai&&state.ai.map.length)?state.ai.map:MAP;
+  drawShelves(map, currentPlacement(map));
 }
 
 export function buildResults(){
@@ -94,15 +120,7 @@ export function buildResults(){
      the map, the steps and the after drawing below, so the four agree. */
   const mapData=(A&&A.map.length)?A.map:MAP;
   const placement=currentPlacement(mapData);
-  const hero=document.getElementById('plan-overview');
-  if(hero){
-    hero.innerHTML=overviewHtml(mapData, placement, {
-      space:resultArea.id, setup:state.setup, layout:A&&A.layout, archetype:currentArchetypeOf(mapData),
-    });
-    hero.setAttribute('aria-label', `The ${midSentence(spaceLabel)} at a glance`);
-    hero.dataset.space=resultArea.id;
-    hero.onclick=(e)=>{ const spot=e.target.closest('.ov-spot'); if(spot) showShelf(spot.dataset.row); };
-  }
+  drawShelves(mapData, placement);
   const mastDate=document.getElementById('mast-date');
   if(mastDate) mastDate.textContent = new Date().toLocaleString('en-US',{month:'long',year:'numeric'});
   const byline=document.getElementById('res-byline');
@@ -313,8 +331,6 @@ export function buildResults(){
       :'';
   }
 
-  // map: v2 rows carry per-shelf safety flags; a room's rows sit under wall tabs
-  renderMap(mapData, placement);
   // what the photo showed and the list left out, each one tap from the plan
   renderSpotted(A);
 
@@ -857,11 +873,11 @@ function tipFor(s){
 const ITEM_FLAG_LABEL={heavy:'heavy',chemical:'chemical',sharp:'sharp'};
 function rowThings(m){
   const items=(m.items||[]).filter(it=>it&&it.name);
-  return items.length?items:parseZone(m.zone).map(name=>({ name }));
+  return items.length||m.stands?items:parseZone(m.zone).map(name=>({ name }));
 }
 function itemsRow(m){
   const items=rowThings(m);
-  if(!items.length) return '';
+  if(!items.length) return m.stands?'<p class="map-none">Nothing here now.</p>':'';
   const figs=items.map(it=>{
     // Medicine carries the chemical flag for the safety rules, but the word on it is its own.
     const flags=(it.flags||[]).filter(f=>ITEM_FLAG_LABEL[f]).map(f=>`<span class="mi-flag">${f==='chemical'&&isMedicine(it.name)?'medicine':ITEM_FLAG_LABEL[f]}</span>`).join('');

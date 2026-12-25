@@ -697,6 +697,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     </div>
     <figure class="plan-hero-photo">
       <div class="ov" id="plan-overview" role="group" aria-label="Your space at a glance"></div>
+      <p class="ov-note" id="plan-own" hidden>Shown the way you arranged it.</p>
       <p class="ov-hint">Tap a spot to see what goes there.</p>
       <button class="plan-3d-badge" onclick="openPlanView()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 9l10 6 10-6-10-6Z"/><path d="m2 15 10 6 10-6"/><path d="m2 9 10 6 10-6"/></svg> <span data-plan-view-wall="Arrange it shelf by shelf">Walk through it in 3D</span></button>
     </figure>
@@ -1100,6 +1101,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
             <button type="button" class="v3d-move-btn v3d-shelf-word v3d-look hide" data-move="look">Look inside</button>
             <button type="button" class="v3d-move-btn v3d-shelf-word hide" data-move="rename">Rename</button>
             <button type="button" class="v3d-move-btn v3d-shelf-word hide" data-move="depth">To back</button>
+            <button type="button" class="v3d-move-btn v3d-shelf-word hide" data-move="stack">Stack</button>
             <button type="button" class="v3d-move-btn v3d-shelf-word hide" data-move="remove" aria-label="Remove this item">Remove</button>
             <button type="button" class="v3d-move-btn v3d-shelf-word hide" data-move="size" aria-label="Change its size">Size M</button>
             <button type="button" class="v3d-move-btn v3d-shelf-word hide" data-move="wall" aria-label="To the next wall">Next wall</button>

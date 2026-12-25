@@ -547,6 +547,10 @@
 .wv-item.wv-inside .wv-tag,.wv-item.wv-inside .wv-name{display:none}
 .wv-item.wv-carried{visibility:hidden}
 .wv-item-svg .wv-box-count text{fill:#fff;font-weight:700}
+/* The thing a held one would stand on, and what comes along on top of it. */
+.wv-item.wv-onto{outline:3px solid var(--spot,#3a7350);outline-offset:3px}
+.wv-item.wv-onto::before{content:'Put on top';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:2px 7px;border-radius:999px;background:var(--spot,#3a7350);color:#fff;font-family:var(--sans);font-size:var(--fs-2xs);font-weight:700;line-height:1.4;white-space:nowrap;pointer-events:none}
+.wv-item.wv-ride{z-index:20!important;pointer-events:none;transition:none}
 .wv-item.wv-box.wv-into{outline:3px solid var(--spot,#3a7350);outline-offset:3px;filter:drop-shadow(0 0 8px rgba(58,115,80,.75))}
 /* The panel for a chosen bin: its label, what is in it, what could go in. */
 .v3d-bin{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding:10px 12px;border:var(--rule);border-radius:var(--radius-lg);background:var(--stock);box-shadow:var(--shadow-sm)}

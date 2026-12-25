@@ -237,6 +237,24 @@
       "available": true
     },
     {
+      "id": "brightroom-3-tier-can-rack-white",
+      "type": "can-riser",
+      "library_spaces": ["pantry", "cabinet"],
+      "name": "Brightroom 3 Tier Can Pantry Organizer, White, 14.5\" x 11\" x 13.5\"",
+      "brand": "Brightroom",
+      "dims_in": { "w": 14.5, "h": 13.5, "d": 11.0 },
+      "price_usd": 16.00,
+      "retailer": "Target",
+      "url": "https://www.target.com/p/3-tier-can-pantry-organizer-brightroom-8482/-/A-94253442",
+      "tags": ["3-tier", "stackable", "metal", "pantry"],
+      "dimsVerified": "retailer-listing",
+      "img": "assets/products/brightroom-3-tier-can-rack-white.webp", "img_kind": "illustrative",
+      "checked": "2026-12-25",
+      "spaces": ["pantry", "cabinet"],
+      "available": true,
+      "note": "Added 2026-12-25 with the Target page open: $16.00, in stock for pickup and shipping, sizes from its Details."
+    },
+    {
       "id": "simple-trending-can-rack-36-white",
       "type": "can-riser",
       "library_spaces": ["pantry", "cabinet"],
@@ -308,16 +326,16 @@
       "library_spaces": ["pantry"],
       "name": "Smart Design Over the Door Pantry Organizer Rack with 6 Baskets, White, 18.5\" x 63.2\"",
       "brand": "Smart Design",
-      "dims_in": { "w": 18.5, "h": 63.2, "d": 6.7 },
-      "price_usd": 39.99,
-      "retailer": "Walmart",
-      "url": "https://www.walmart.com/ip/Smart-Design-Over-the-Door-Pantry-Organizer-Rack-w-6-Baskets-18-5-x-63-2-inch-White/229160202",
+      "dims_in": { "w": 18.5, "h": 63.2, "d": 7.25 },
+      "price_usd": 14.99,
+      "retailer": "Target",
+      "url": "https://www.target.com/p/smart-design-steel-6-tier-over-the-door-pantry-organizer-white/-/A-89313863",
       "tags": ["over-door", "6-baskets", "steel", "adjustable", "pantry", "spice"],
-      "dimsVerified": "cross-referenced",
+      "dimsVerified": "retailer-listing",
       "img": "assets/products/smart-design-over-door-pantry-organizer-6-basket.webp", "img_kind": "illustrative",
       "checked": "2026-12-25",
-      "available": false,
-      "note": "Walmart said Out of stock in both colors on 2026-12-25 (opened by hand)."
+      "available": true,
+      "note": "Walmart sold out of it on 2026-12-25, so it links to the same rack at Target: page opened by hand that day, $14.99, ships, sizes from its Details."
     },
     {
       "id": "simplehouseware-over-cabinet-door-organizer",

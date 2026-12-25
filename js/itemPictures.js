@@ -170,7 +170,64 @@ export function pictureFor(name, surface){
   const hit=RULES.find(([re])=>re.test(text));
   return hit?hit[1]:BY_KIND[semanticItemKind(text, surface)]||'box';
 }
+const svg=(view, body, more='')=>`<svg class="ip" viewBox="${view}"${more} aria-hidden="true" focusable="false" stroke="${INK}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="none">${body}</svg>`;
 export function itemPicture(name, surface){
-  return `<svg class="ip" viewBox="0 0 64 64" aria-hidden="true" focusable="false" stroke="${INK}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="none">${ART[pictureFor(name, surface)]()}</svg>`;
+  return svg('0 0 64 64', ART[pictureFor(name, surface)]());
+}
+
+/* Where each drawing's top edge is, down from the top of its box, so that one
+   can be stood on another without a gap. Measured from the drawings. */
+const TOPS={
+  3:'shirt jacket kidclothes dress cord appliance',
+  4:'onion',
+  5:'milk hotsauce creamer sauce oil beer water wine juice shake carrot coffee utensils garden art tent',
+  6:'takeout fruit paint',
+  7:'soda beercan seltzer suitcase bucket teddy petfood makeup hairtool',
+  8:'cereal crackers flour handbag socks battery',
+  9:'greens knife paper spray papers',
+  10:'frozenveg snack kidsnack detergent pants ball puzzle blocks',
+  11:'can basket',
+  12:'pot hammer books photos medicine firstaid skincare',
+  13:'ketchup mustard salsa pickles jam mustardjar nutbutter jar ice pasta gift',
+  14:'box toolbox drill tape screws lights',
+  15:'tubs',
+  16:'towels blanket sheets clothes helmet',
+  17:'cheese meat',
+  18:'bread game iron',
+  20:'icecream pillow totes',
+  22:'yogurt frozenmeal glasses bin belt',
+  23:'potato',
+  24:'eggs leftovers',
+  25:'wrap',
+  26:'spice',
+  28:'tray',
+  30:'plates shoes',
+  32:'saucecup',
+  34:'butter bowl sponge',
+};
+const TOP=Object.fromEntries(Object.entries(TOPS).flatMap(([y,keys])=>keys.split(' ').map(k=>[k,Number(y)])));
+export const topOf=key=>TOP[key];
+const tall=key=>62-(TOP[key]??12);
+
+/* Several things that stand as one: a stack from the bottom up, on a riser
+   with its own thing under it, or what is in a bin. One drawing, as wide as a
+   single thing (a bin half as wide again) and as tall as it needs to be.
+   @param {{ names: string[], riser?: boolean, under?: string, bin?: boolean }} group */
+export function groupPicture({ names, riser=false, under='', bin=false }, surface){
+  if(bin){
+    const inside=names.slice(0,4), step=inside.length>1?50/(inside.length-1):0;
+    return svg('0 0 96 64', inside.map((n,i)=>at(inside.length>1?5+i*step*0.92:29,14,0.62,ART[pictureFor(n,surface)]())).join('')
+      +`<path d="M4 32h88l-5 30H9z" fill="${C.sky}" fill-opacity=".72"/>`+R(2,26,92,8,3,C.sky)+R(36,43,24,10,2,C.white),' data-group="bin" style="aspect-ratio:96/64"');
+  }
+  let y=0, body='';
+  if(riser){
+    const low=under?pictureFor(under,surface):'', scale=low?Math.min(0.62,30/tall(low)):0;
+    if(low) body+=at(32-32*scale,62-62*scale,scale,ART[low]());
+    y=low?35:20;
+    body+=P(`M5 ${62-y+5}V62M59 ${62-y+5}V62`)+R(2,62-y,60,5,2,C.tan);
+  }
+  names.forEach(n=>{ const key=pictureFor(n,surface); body+=at(0,-y,1,ART[key]()); y+=tall(key); });
+  const more=Math.max(0,y+2-62);
+  return svg(`0 ${-more} 64 ${64+more}`, body, ` data-group="${riser?'riser':'stack'}" style="aspect-ratio:64/${64+more}"`);
 }
 export const PICTURES=Object.keys(ART);

@@ -3,7 +3,7 @@
 What is deployed, what is true of production, what is open, and why the code
 does the things that look arbitrary. Read it before changing anything.
 
-**Last refreshed: 2026-12-25 (the plan's overview drawing).** History (dated
+**Last refreshed: 2026-12-25 (stacking, and the plan drawn as arranged).** History (dated
 sessions, scorecard, closed items, and the full pre-trim text of every
 section condensed here) is in [`docs/handoff-archive.md`](handoff-archive.md).
 
@@ -26,6 +26,25 @@ One daily and one monthly amount cover every AI call, signed in or not.
   to call a model, on purpose, and every plan is a fallback plan.
 - **At the ceiling** the visitor gets a plan from their answers, a banner that
   says when photo plans are back, and no Retry link. The canary fails that day.
+
+## Stacks, and the plan drawn as arranged (2026-12-25)
+
+Owner: "people even place products on top of each other", risers are "an option
+that some have", and there are "several different products in the back, middle,
+and front". Tests: `tests/arranged-plan.test.mjs`, `tests/e2e/stacking.spec.mjs`.
+
+- **A stack is `spot: 'on:<item id>'` on the upper thing**, beside `under:` and
+  `in:`. The wall view, the 3D view and the plan page all read it. Moving the
+  lower one carries what is on it.
+- **What stacks is decided from words** (`js/stacking.js`), and an unsure answer
+  is no: the thing then stands beside. Nothing goes on eggs, glass, produce or
+  a tall narrow thing.
+- **`arrangedRows` (`js/arrangedPlan.js`) turns a saved arrangement into rows.**
+  The masthead drawing and "Where things go" use it; the steps stay the plan's,
+  because they are how to get there. `redrawShelves` runs on save and on reset.
+- **Risers are saved as `arrangement.risers`** only so the drawing can show one
+  with nothing under it. An older save has no such list, and shows a riser only
+  where something stands under it.
 
 ## One drawing at the top of the plan (2026-12-25)
 
@@ -684,12 +703,12 @@ The live work list; numbers are stable, full 10-13 text in the archive.
 23. **Availability check:** fails only when two runs in a row flag a
     product (Amazon flickered, 11-24). Flipped 11-24: KUBBIS (two runs), the
     Home Edit XL bin and pantry labels (Walmart 404). Flipped 12-25, opened by
-    hand: Home Edit large bin, Smart Design door rack (Walmart, shipping too)
-    and the Simple Trending can rack (Amazon). Walmart stock is per-location
-    and the checker is bot-blocked on every Walmart and Amazon page (12-22
-    run), so open those by hand. With the can rack gone no can riser is
-    narrower than 17 in: narrower needs get a search link. Still to confirm:
-    OXO POP medium, SimpleHouseware door organizer.
+    hand: Home Edit large bin (Walmart) and the Simple Trending can rack
+    (Amazon). The Smart Design door rack sold out at Walmart and now links to
+    Target; the Brightroom can rack (14.5 in) fills the under-17-in gap.
+    Walmart stock is per-location and the checker is bot-blocked on every
+    Walmart and Amazon page (12-22 run), so open those by hand. Still to
+    confirm: OXO POP medium, SimpleHouseware door organizer.
 
 25. **Redesign follow-ups** (stages 1-3 landed 11-24). Unmade: the
     Dymo-label wordmark from the mock. `DESIGN.md` Layout, Elevation, Shapes
