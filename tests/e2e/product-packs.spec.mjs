@@ -6,11 +6,21 @@ import { test, expect } from './fixtures.mjs';
    "2 × mDesign … 2 Pack", which is 4 bins. */
 
 const SET = 'mdesign-open-front-bin-xl-2pk'; // "pack": 2 in data/catalog.json
+const SINGLE = 'home-edit-large-bin-10x10'; // sold one at a time
 
 test('a 2 pack for 2 bins costs one pack on the card, the list and the total', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  /* The comparison needs a single bin that fits as the default pick. This one
+     went out of stock on 2026-12-25, so the test puts it back on sale rather
+     than depend on what a store has today. */
+  await page.route('**/data/catalog.json*', async (route) => {
+    const response = await route.fetch();
+    const catalog = await response.json();
+    catalog.products.find((p) => p.id === SINGLE).available = true;
+    await route.fulfill({ response, json: catalog });
+  });
   await page.goto('/index.html');
   await page.getByRole('button', { name: 'View a sample plan' }).click();
   await expect(page.locator('#screen-results')).toHaveClass(/active/);

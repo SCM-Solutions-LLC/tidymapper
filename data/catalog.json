@@ -31,8 +31,9 @@
       "tags": ["clear", "stackable", "modular", "pantry", "closet"],
       "dimsVerified": "cross-referenced",
       "img": "assets/products/home-edit-large-bin-10x10.webp", "img_kind": "illustrative",
-      "checked": "2026-07",
-      "available": true
+      "checked": "2026-12-25",
+      "available": false,
+      "note": "Walmart said Not Available, for shipping, pickup and delivery alike, on 2026-12-25 (opened by hand)."
     },
     {
       "id": "home-edit-xl-bin-10x20",
@@ -248,8 +249,9 @@
       "tags": ["3-tier", "stackable", "adjustable-dividers", "metal", "pantry"],
       "dimsVerified": "cross-referenced",
       "img": "assets/products/simple-trending-can-rack-36-white.webp", "img_kind": "illustrative",
-      "checked": "2026-12-06",
-      "available": true
+      "checked": "2026-12-25",
+      "available": false,
+      "note": "Amazon listed it as currently unavailable on 2026-12-10 and again on 2026-12-25 (owner report)."
     },
     {
       "id": "ikea-variera-shelf-insert-11in",
@@ -313,8 +315,9 @@
       "tags": ["over-door", "6-baskets", "steel", "adjustable", "pantry", "spice"],
       "dimsVerified": "cross-referenced",
       "img": "assets/products/smart-design-over-door-pantry-organizer-6-basket.webp", "img_kind": "illustrative",
-      "checked": "2026-07",
-      "available": true
+      "checked": "2026-12-25",
+      "available": false,
+      "note": "Walmart said Out of stock in both colors on 2026-12-25 (opened by hand)."
     },
     {
       "id": "simplehouseware-over-cabinet-door-organizer",

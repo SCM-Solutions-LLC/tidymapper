@@ -647,11 +647,12 @@ The live work list; numbers are stable, full 10-13 text in the archive.
 
 23. **Availability check:** fails only when two runs in a row flag a
     product (Amazon flickered, 11-24). Flipped 11-24: KUBBIS (two runs), the
-    Home Edit XL bin and pantry labels (Walmart 404). Held, first flag only:
-    five Walmart "out of stock" (Home Edit large bin, OXO 16" turntable, Smart
-    Design door rack, both safety latches). Walmart stock is per-location and
-    the checker has no zip, so read the 12-01 run or open them by hand before
-    flipping; flipping both latches empties that category. Still to confirm:
+    Home Edit XL bin and pantry labels (Walmart 404). Flipped 12-25, opened by
+    hand: Home Edit large bin, Smart Design door rack (Walmart, shipping too)
+    and the Simple Trending can rack (Amazon). Walmart stock is per-location
+    and the checker is bot-blocked on every Walmart and Amazon page (12-22
+    run), so open those by hand. With the can rack gone no can riser is
+    narrower than 17 in: narrower needs get a search link. Still to confirm:
     OXO POP medium, SimpleHouseware door organizer.
 
 25. **Redesign follow-ups** (stages 1-3 landed 11-24). Unmade: the
