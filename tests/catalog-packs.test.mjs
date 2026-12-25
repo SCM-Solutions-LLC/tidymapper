@@ -55,7 +55,8 @@ test('a selection takes its pack from the catalog, and drops it with the product
   const saved = { needIdx: 0, checked: true, qty: 3, type: 'clear-bin', productId: FRIDGE_SET, name: 'old', price_usd: 26.99 };
   const fresh = reconcileSelection(saved, need, catalog.products);
   assert.equal(fresh.pack, 2);
-  assert.equal(lineCost(fresh), 26.99 * 2);
+  const listed = catalog.products.find((p) => p.id === FRIDGE_SET).price_usd;
+  assert.equal(lineCost(fresh), listed * 2, 'today\'s catalog price, not the saved one');
 
   const gone = reconcileSelection(saved, need, catalog.products.map((p) => p.id === FRIDGE_SET ? { ...p, available: false } : p));
   assert.equal(gone.pack, 1);
@@ -86,8 +87,10 @@ test('the exported list buys the sample fridge\'s freezer bins as 2 sets', async
     ? reconcileSelection({ needIdx: k, checked: true, qty: n.qty, productId: FRIDGE_SET }, n, catalog.products)
     : { needIdx: k, checked: false, qty: n.qty, type: n.type, productId: null });
   const txt = shoppingListText();
-  assert.match(txt, /^2 x iDesign Plastic Refrigerator and Freezer Storage Bin, Set of 2, [^\n]*\(\$26\.99 each\)\n {4}2 packs of 2, 1 spare$/m);
-  assert.match(txt, /Estimated total: \$53\.98/);
+  assert.match(txt, /^2 x iDesign Plastic Refrigerator and Freezer Storage Bin, Set of 2, [^\n]*\(\$[\d.]+ each\)\n {4}2 packs of 2, 1 spare$/m);
+  const listed = catalog.products.find((p) => p.id === FRIDGE_SET).price_usd;
+  assert.ok(txt.includes(`($${listed.toFixed(2)} each)`), txt);
+  assert.ok(txt.includes(`Estimated total: $${(listed * 2).toFixed(2)}`), txt);
   state.shopping = null;
   state.ai = null;
   state.space = 'pantry';
