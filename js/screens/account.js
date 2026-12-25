@@ -38,8 +38,19 @@ function handleModalKey(e){
   trapTab(e, document.querySelector('#auth-modal .modal'));
 }
 
+/* What the box was opened for. It said "Save your spaces" to someone who had
+   pressed Share, with nothing about why sharing needs a sign-in. */
+const AUTH_COPY={
+  share:['Sign in to share this plan','The link opens the plan saved in your account, so it needs one. Enter your email and we’ll send you a one-time code.'],
+  reminder:['Sign in to get reminders','Reminders go to your email. Enter it and we’ll send you a one-time code first.'],
+};
+const AUTH_DEFAULT=['Save your spaces','Enter your email and we’ll send you a one-time code. Nothing to remember.'];
+
 export function openAuth(intent){
   pendingIntent=intent||null;
+  const [title,sub]=AUTH_COPY[intent]||AUTH_DEFAULT;
+  document.getElementById('auth-title').textContent=title;
+  document.querySelector('#auth-modal .auth-sub').textContent=sub;
   authTrigger=document.activeElement;
   document.getElementById('auth-step-email').classList.remove('hide');
   document.getElementById('auth-step-code').classList.add('hide');

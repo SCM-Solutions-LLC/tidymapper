@@ -41,6 +41,28 @@ chip ticked; `tests/e2e/phone-review.spec.mjs` holds what only a browser shows.
 Not confirmed on a real iPhone until this is deployed: the zoom, the clips and
 the 3D framing.
 
+## The rest of the phone review (2026-12-24)
+
+Owner: "Continue the fixes". Tests: `tests/ticked-picks.test.mjs`,
+`tests/plain-things.test.mjs`, `tests/e2e/phone-review-rest.spec.mjs`.
+
+- **The shopping list opens with only the recommended things ticked.** A `nice`
+  need starts unticked, so the list, its total and the 3D view show fewer.
+- **Plan advice:** the final photo is always last (`finishPlan`), clothes go by
+  how they are kept (`clothesRowFor`), appliances stand on the counter
+  (`settleCounter`), a fridge uses its door, a top freezer is listed first.
+- **`.progwrap` sticks under the chapter tabs** through `--toc-h`, which
+  results.js measures, and the marked tab scrolls into view.
+- **The wall view moves up when the action bar would cover the tapped thing**
+  (`clearOfMoveBar`).
+- **Sharing** opens a phone's own share sheet, falling back to copying. The
+  sign-in box is worded by intent (`AUTH_COPY`).
+- **3D:** a hair dryer and a trowel have shapes; clothes in a drawer are folded.
+
+Known and left: 3D cabinets are one open unit, drawer fronts read as floating
+handles, the wall view draws one door rack where 3D draws three, and Start over
+still asks in a browser pop-up.
+
 ## The plan page in pictures (2026-12-24)
 
 Owner: "we have to make it more visual rather than so text heavy", and why did

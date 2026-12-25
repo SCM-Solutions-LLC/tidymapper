@@ -51,7 +51,7 @@ async function readScene(page) {
 test('needs that share a target zone are not shadowed by the first one', async ({ page }) => {
   /* The sample plan targets three different products at "Middle shelf". Under
      winner-take-all only one of them could ever appear, whatever the geometry. */
-  await openSettled(page);
+  await openSettled(page, { extras: true });
   const chips = await page.$$eval('#v3d-organizer-list .v3d-organizer-chip',
     els => els.map(e => e.getAttribute('data-type')));
   const distinct = new Set(chips);

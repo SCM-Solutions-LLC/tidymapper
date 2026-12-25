@@ -951,6 +951,7 @@ function placementStep(plan, m, cite) {
 
 /* Pass B — one depth rule per row, each gated on a fact of that row. `applies`
    has to prove the sentence before the sentence may be written. */
+const aOrAn = (word) => `${/^[aeiou]/i.test(word) ? 'an' : 'a'} ${word.toLowerCase()}`;
 const DEPTH_RULES = [
   {
     id: 'boundary',
@@ -966,7 +967,7 @@ const DEPTH_RULES = [
          is the duplicate-behaviour failure the goal advice was designed around.
          It also avoids agreeing a verb with a category that may be plural. */
       return {
-        task: `Split ${levelPhrase(m)} into a ${a.toLowerCase()} section and a ${b.toLowerCase()} section`,
+        task: `Split ${levelPhrase(m)} into ${aOrAn(a)} section and ${aOrAn(b)} section`,
         why: 'Two categories sharing one level creep into each other until each has a side of its own.',
         time: '5–10 min',
       };
@@ -1260,6 +1261,13 @@ const coveredBy = (chip) => CHIP_COVERS.filter(([re]) => re.test(chip)).map(([, 
 /* Words too general to say a chip is on the map: "Cooking tools" is not where
    the "Batteries & tools" went, and they were left out of the plan. */
 const VAGUE_PART = /^(?:tools|supplies|gear|things|accessories|bits|refills|extras)$/i;
+/* A chip the plan already answers in other words: sprays and refills beside a
+   second bottle marked "Cleaning supplies" read as a mistake. */
+const SAME_THING = [
+  [/^cleaning supplies$/i, /^cleaning (?:spray|product)/i],
+  [/^food storage containers$/i, /^food storage$/i],
+  [/^baking gear$/i, /^baking (?:sheet|tray)/i],
+];
 const DRY_COFFEE_TEA = /^\s*(?:coffee|tea)(?:\s*(?:&|and)\s*(?:coffee|tea))?\s*$/i;
 
 /* The step includeSpotted writes, by name. applyCategoryEdits keeps it for an
@@ -1457,12 +1465,13 @@ export function applyCategoryEdits(normalized, cats, { offered, archetype } = {}
   // level. A chip the map already holds by one of its parts ("Dry goods" for
   // "Dry goods & grains") is present, not missing, so it gets no second item.
   const present = (cat) => allZoneNames.has(catStem(cat))
+    || SAME_THING.some(([chip, thing]) => chip.test(cat) && [...allZoneNames].some(n => thing.test(n)))
     /* La Croix and beer are the drinks: no "Drinks" beside them. Coffee and
        tea in a pantry are the dry kind, and counted as the drinks they left a
        ticked "Drinks" with no place at all. */
     || categoryHeldBy(normalized.map.flatMap(m => (m.items || []).map(it => it && it.name))
       .filter(n => !DRY_COFFEE_TEA.test(String(n || ''))), cat)
-    || catParts(cat).some(part => [...allZoneNames].some(n => VAGUE_PART.test(part) ? n === catStem(part) : catPhraseRe(part).test(n)));
+    || catParts(cat).some((part, _i, parts) => [...allZoneNames].some(n => parts.length > 1 && VAGUE_PART.test(part) ? n === catStem(part) : catPhraseRe(part).test(n)));
   /* A shape that cannot safely hold a category (solvents on a ceiling rack)
      gets no item for it. The plan says where it goes instead, with the same
      note the projection writes when it removes one, so the tick is answered
@@ -1495,9 +1504,9 @@ export function applyCategoryEdits(normalized, cats, { offered, archetype } = {}
     const flags = hazardFlagsFor(cat);
     const medicine = isMedicine(cat);
     let fit = flags.length ? hazardRowFor(normalized.map, cat) : null;
-    if (fit && isCleaner(cat)) clearFoodThings(normalized.map, fit);
+    if (fit && isCleaner(cat)) dropStaleSteps(normalized, fit, clearFoodThings(normalized.map, fit));
     if (!fit) {
-      fit = freezer || keywordFit(normalized.map, cat)
+      fit = freezer || clothesRowFor(normalized.map, cat) || keywordFit(normalized.map, cat)
         || (isHeavyChip(cat) ? lowestRow(normalized.map) : null)
         || normalized.map.find(m => m.eye) || normalized.map[0];
     }
@@ -1522,6 +1531,8 @@ export function applyCategoryEdits(normalized, cats, { offered, archetype } = {}
       }
     }
   }
+
+  settleCounter(normalized.map);
 
   normalized.cats = want;
   return normalized;
@@ -1591,24 +1602,71 @@ const isHeavyChip = (name) => heavyByName(name) || /\b(?:pots?|pans?|skillets?|c
    high one to themselves: what was there goes to the shelf that already holds
    its kind, else to another high shelf, else one shelf down. */
 function clearFoodThings(rows, row) {
-  if (!holds(row, isFoodThing)) return;
+  if (!holds(row, isFoodThing)) return [];
   const others = rows.filter(m => m !== row && !['door', 'floor', 'worktop'].includes(m.surface));
   const below = others.filter(m => rowIndex(rows, m) > rowIndex(rows, row));
   const next = others.find(m => /\b(?:top|upper)\b/i.test(m.lv || m.level || '') && !m.eye && m.surface === row.surface
     && !/\b(?:eye|lower)\b/i.test(m.lv || m.level || '')) || below[0];
-  if (!next) return;
-  const staying = [];
+  if (!next) return [];
+  const staying = [], moved = [];
   for (const it of row.items || []) {
     if (!it || hazardFlagsFor(it.name).length || (it.flags || []).some(f => f === 'chemical' || f === 'sharp')) { staying.push(it); continue; }
     const to = keywordFit(below, it.name) || next;
     to.items = to.items || [];
     to.items.push(it);
+    moved.push(it.name);
     if (!catPhraseRe(it.name).test(String(to.zone || ''))) to.zone = [to.zone, it.name].filter(Boolean).join(' · ');
   }
   row.items = staying;
   row.zone = staying.map(it => it.name).join(' · ');
   row.why = 'Cleaners get this shelf to themselves, in a lidded bin, so nothing you eat from sits beside them.';
   if (row.safety && row.safety.flag) row.safety = { ...row.safety, why: 'Cleaners stay up here, out of reach.' };
+  return moved;
+}
+
+/* Clothes go by how they are kept, not by the words they share with a row:
+   "Hanging clothes" went to a top shelf titled "Out-of-rotation clothes" and
+   the spare bedding onto the rod. */
+function clothesRowFor(rows, name) {
+  const lowest = [...rows].reverse().find(m => m.surface === 'drawer');
+  if (/\boff[- ]season\b|\boverflow\b/i.test(name)) return rows.some(m => m.surface === 'worktop') && lowest || null;
+  if (!rows.some(m => m.surface === 'rod')) return null;
+  if (/\bhanging\b/i.test(name)) return rows.find(m => m.surface === 'rod' && /casual|weekend|long/i.test(rowText(m))) || rows.find(m => m.surface === 'rod');
+  const shelves = rows.filter(m => m.surface === 'shelf');
+  const high = (m) => (m.safety && m.safety.flag === 'keep-high') || /\b(?:top|high)\b/i.test(m.lv || '');
+  if (/\bfolded\b/i.test(name)) return shelves.find(m => !high(m) && (m.eye || /open|lower/i.test(m.lv || ''))) || shelves.find(high) || null;
+  if (/\b(?:bedding|blankets?|linens?)\b/i.test(name)) return shelves.find(high) || shelves[0] || null;
+  return null;
+}
+
+/* The counter is where an appliance stands, and the glasses that were filed
+   there for want of a better row go up beside the plates. */
+function settleCounter(rows) {
+  const counter = rows.find(m => m.surface === 'worktop' && holds(m, (n) => /\bglasses\b/i.test(n)));
+  const eye = rows.find(m => m.eye && m !== counter);
+  const from = rows.find(m => m !== counter && holds(m, (n) => /\bappliances?\b/i.test(n)));
+  if (!counter || !eye || !from) return;
+  const isGlass = (it) => /\bglasses\b/i.test(it.name), isAppliance = (it) => /\bappliances?\b/i.test(it.name);
+  const glasses = counter.items.filter(isGlass), appliances = from.items.filter(isAppliance);
+  counter.items = [...counter.items.filter(it => !isGlass(it)), ...appliances];
+  from.items = from.items.filter(it => !isAppliance(it));
+  eye.items.push(...glasses);
+  const drop = (zone, re) => String(zone || '').split(/\s*·\s*/).filter(p => p && !re.test(p));
+  counter.zone = [...drop(counter.zone, /\bglasses\b/i), ...appliances.map(it => it.name)].join(' · ');
+  counter.why = 'The appliances you use most weeks stay out, so nobody lifts them from a low shelf. Keep the rest of the counter clear.';
+  from.zone = drop(from.zone, /\bappliances?\b/i).join(' · ');
+  if (!/\bglasses\b/i.test(eye.zone)) eye.zone = [eye.zone, ...glasses.map(it => it.name)].filter(Boolean).join(' · ');
+}
+
+/* A step that sends something to the shelf the cleaners have just been given
+   is answered by the map, and would now be wrong. */
+function dropStaleSteps(normalized, row, moved) {
+  const at = String(row.lv || row.level || '').replace(/:\s*/g, ' ').toLowerCase();
+  if (!at || !moved.length || !Array.isArray(normalized.steps)) return;
+  normalized.steps = normalized.steps.filter(st => {
+    const t = stepTask(st).toLowerCase();
+    return !(t.includes(at) && (/^split\b/.test(t) || moved.some(n => catPhraseRe(n).test(t))));
+  });
 }
 
 const MEDICINE_STEP = 'Put medicines in their own latched box, away from the cleaners';

@@ -13,13 +13,15 @@ const TOOLS=[
   ['coil',/\bcords?\b|\bcables?\b|hose|\bbelts?\b/i],
   ['jar',/screws?(?!driver)|nails\b|fastener|hardware|anchors?/i],
   ['cells',/batter(?:y|ies)/i],
-  ['power',/power tool|drill|sander|\bsaw\b|hair dryer/i],
+  ['dryer',/hair ?dryer|blow ?dryer/i],
+  ['trowel',/trowel|hand fork|spade|shovel/i],
+  ['power',/power tool|drill|sander|\bsaw\b/i],
   ['shears',/scissor|shears|pruner|pliers|tongs/i],
   ['blade',/knife|knives|sharp/i],
   ['driver',/screwdriver|curling/i],
   ['wrench',/wrench/i],
   ['box',/tool ?box|tool chest/i],
-  ['spoon',/utensil|spatula|ladle|whisk|spoon|fork|peeler|measuring|cooking|brush|trowel|rake|shovel/i],
+  ['spoon',/utensil|spatula|ladle|whisk|spoon|fork|peeler|measuring|cooking|brush|rake/i],
 ];
 /** Which tool a name is: one of the shapes above, or a hammer. */
 export function toolShape(name){
@@ -56,6 +58,15 @@ export function toolParts(shape){
       [cyl(0.05,0.09,0.24,12),STEEL,[0.36,0.28,0],[0,0,-Math.PI/2]],
       [box(0.2,0.56,0.3),DARK,[-0.16,-0.08,0]],
       [box(0.42,0.18,0.5),null,[-0.12,-0.41,0]]];
+    case 'dryer': return [
+      [new THREE.SphereGeometry(0.25,18,14),null,[-0.18,0.24,0]],
+      [cyl(0.2,0.14,0.44,18),null,[0.1,0.24,0],[0,0,Math.PI/2]],
+      [cyl(0.19,0.19,0.07,18),DARK,[0.35,0.24,0],[0,0,Math.PI/2]],
+      [cyl(0.09,0.08,0.6,12),null,[-0.16,-0.2,0],[0,0,-0.14]]];
+    case 'trowel': return [
+      [cyl(0.08,0.07,0.36,12),HANDLE,[0,0.32,0]],
+      [cyl(0.03,0.03,0.16,8),STEEL,[0,0.1,0]],
+      [new THREE.ConeGeometry(0.19,0.52,4).scale(1,-1,0.28),STEEL,[0,-0.23,0]]];
     case 'shears': return [
       [box(0.09,0.62,0.12),STEEL,[-0.06,0.19,0.04],[0,0,0.16]],
       [box(0.09,0.62,0.12),STEEL,[0.06,0.19,-0.04],[0,0,-0.16]],
@@ -84,7 +95,7 @@ export function toolParts(shape){
 
 /* How tall each may be drawn for its width: a roll of tape stretched to the
    height of a hammer is not a roll of tape. A hammer takes any height. */
-export const TOOL_ASPECT={ roll:1, coil:1.05, jar:1.25, cells:1, power:1.1, shears:2.4, box:0.75 };
+export const TOOL_ASPECT={ roll:1, coil:1.05, jar:1.25, cells:1, power:1.1, dryer:1.1, shears:2.4, box:0.75 };
 
 /* The colour a thing is, where its name settles it. Everything else keeps the
    palette's. */

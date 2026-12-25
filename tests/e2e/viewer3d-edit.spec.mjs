@@ -148,7 +148,7 @@ test.describe('changing what is there', () => {
   });
 
   test('one thing goes behind another, clear of it and on the shelf, and stays there', async ({ page }) => {
-    await openViewer(page);
+    await openViewer(page, { extras: true });
     const shelf = () => page.evaluate(() => {
       const v = window.__v3dView, me = v.items.find((i) => i.userData.name === 'Coffee & tea'), sh = v.surfaces.find((s) => s.index === me.userData.shelfIndex);
       const box = (o) => ({ x0: o.position.x - o.scale.x / 2, x1: o.position.x + o.scale.x / 2, z0: o.position.z - o.scale.z / 2, z1: o.position.z + o.scale.z / 2 });

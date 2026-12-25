@@ -453,13 +453,22 @@ function initTocSpy(){
   if(typeof IntersectionObserver!=='function') return;
   const mark=(id)=>links.forEach(a=>{
     const on=a.getAttribute('href')==='#'+id;
+    const was=a.classList.contains('here');
     a.classList.toggle('here', on);
     if(on) a.setAttribute('aria-current','true'); else a.removeAttribute('aria-current');
+    // On a phone the marked tab can be past the edge; the row brings it in.
+    if(on&&!was&&ol&&ol.scrollWidth>ol.clientWidth){
+      const r=a.getBoundingClientRect(), o=ol.getBoundingClientRect();
+      ol.scrollLeft+=r.left-o.left-(o.width-r.width)/2;
+    }
   });
+  // A new plan opens at its top, whatever chapter the last one was left on.
+  mark(links[0].getAttribute('href').slice(1));
   const seen=new Map();
   tocSpy=new IntersectionObserver((entries)=>{
-    // the screen may not have been visible when syncMore first ran
+    // the screen may not have been visible when these first ran
     syncMore();
+    document.documentElement.style.setProperty('--toc-h', nav.offsetHeight+'px');
     entries.forEach(en=>seen.set(en.target.id, en));
     // the topmost chapter currently on screen wins
     const visible=[...seen.values()].filter(en=>en.isIntersecting)

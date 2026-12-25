@@ -215,15 +215,23 @@ export async function driveWizardToReview(page, { photo = null, cats = null, set
    `sample` opens the landing page's sample plan first; a spec that seeds its
    own state passes false, with the page already loaded. `adjust` lands on
    the Adjust panel. */
-export async function openViewer(page, { adjust = false, sample = true } = {}) {
+export async function openViewer(page, { adjust = false, sample = true, extras = false } = {}) {
   if (sample) {
     await page.goto('/index.html');
     await page.getByRole('button', { name: 'View a sample plan' }).click();
     await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 40_000 });
   }
+  if (extras) await tickExtras(page);
   await page.evaluate(() => window.openViewer3d());
   await page.locator('#v3d-canvas[data-layout]').waitFor({ state: 'attached', timeout: 20_000 });
   if (adjust) await openAdjust(page);
+}
+
+/* The optional extras start unticked, and only what is ticked is drawn. */
+export async function tickExtras(page) {
+  const boxes = page.locator('#res-upgrades input[type="checkbox"]');
+  await expect(boxes.first()).toBeAttached();
+  for (let i = 0; i < await boxes.count(); i += 1) if (!await boxes.nth(i).isChecked()) await boxes.nth(i).evaluate((b) => b.click());
 }
 
 /* "This shelf is full": put it here anyway, as its owner can. The dialog passes

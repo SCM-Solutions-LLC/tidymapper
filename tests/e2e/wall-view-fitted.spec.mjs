@@ -90,7 +90,7 @@ for (const [space, setup, layout] of FITTED) {
     expect((await page.locator('#v3d-wall .wv-zone').allTextContents()).filter((t) => /full/.test(t))).toEqual([]);
     // A rod, a worktop and drawers together are neither shelves nor drawers.
     await expect(page.locator('#v3d-title')).toContainText('spot by spot');
-    await expect(page.locator('#v3d-intro')).toContainText("a spot's name to see that spot from above");
+    await expect(page.locator('#v3d-intro')).toContainText('from spot to spot');
     await expect(page.locator('#v3d-intro')).not.toContainText('shelf');
     expect(errors).toEqual([]);
   });

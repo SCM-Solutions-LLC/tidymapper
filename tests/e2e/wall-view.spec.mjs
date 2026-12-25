@@ -1,5 +1,5 @@
 import { test, expect, devices } from 'playwright/test';
-import { putAnyway } from './helpers.mjs';
+import { putAnyway, tickExtras } from './helpers.mjs';
 
 /* The wall view (js/wallView.js). Saawan, 12-17: the 3D viewer is "clunky
    and hard to move around, rotate, and move the objects within it". For a
@@ -7,11 +7,12 @@ import { putAnyway } from './helpers.mjs';
    are dragged from shelf to shelf and snap into place; the 3D view is a
    preview one tap away, and shows the same arrangement. */
 
-async function openWall(page) {
+async function openWall(page, { tickAll = false } = {}) {
   await page.goto('/index.html');
   await page.getByRole('button', { name: 'View a sample plan' }).click();
   await expect(page.locator('#screen-results')).toHaveClass(/active/, { timeout: 40_000 });
   await expect(page.locator('#res-actions .btn-primary').first()).toHaveText('Arrange your shelves');
+  if (tickAll) await tickExtras(page);
   await page.locator('#res-actions .btn-primary').first().click();
   await page.locator('#v3d-wall[data-layout]').waitFor({ state: 'attached', timeout: 20_000 });
 }
@@ -139,7 +140,8 @@ async function dragTo(page, item, x, y) {
 }
 
 test('a shelf riser holds one thing on top and one underneath, and the spot under it is kept', async ({ page }) => {
-  await openWall(page);
+  // The shelf riser is an optional extra, so the reader ticks it first.
+  await openWall(page, { tickAll: true });
   const kinds = await page.evaluate(() => Object.fromEntries(window.__v3dView.items.filter((i) => i.riserKind).map((i) => [i.name, i.riserKind])));
   expect(kinds).toEqual({ Breakfast: 'shelf', 'Canned goods': 'can' });
   const riser = page.locator('.wv-item[data-item-id^="1-1-"]');   // Breakfast, on a shelf riser

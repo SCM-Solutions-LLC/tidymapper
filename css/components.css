@@ -328,6 +328,8 @@ textarea{resize:vertical;min-height:84px}
 
 /* sticks just below the appbar; --appbar-h is measured by ui.js on load/resize */
 .progwrap{position:sticky;top:var(--appbar-h,57px);z-index:5;background:var(--bg);padding:12px 0 14px;margin-bottom:4px}
+/* On a phone the chapter tabs stick in the same place; the bar sits under them. */
+@media(max-width:959px){.progwrap{top:calc(var(--appbar-h,57px) + var(--toc-h,48px))}}
 .progwrap .lab{display:flex;justify-content:space-between;font-size:var(--fs-sm);font-weight:600;margin-bottom:7px}
 .progbar{height:10px;background:var(--stock);border:var(--rule);border-radius:var(--radius-pill);overflow:hidden}
 .progbar > i{display:block;height:100%;width:0;border-radius:var(--radius-pill);background:var(--primary);transition:width .35s cubic-bezier(.2,.7,.3,1)}
@@ -371,7 +373,10 @@ textarea{resize:vertical;min-height:84px}
 .prod > div{min-width:0}
 .prod select{max-width:100%;min-height:44px}
 .prod a{overflow-wrap:anywhere}
-.prod.excluded{opacity:.5}
+/* Not on the list: the card goes flat and its picture fades. The words stay at
+   full strength, since most of a new list opens this way and is still read. */
+.prod.excluded{background:transparent;border-style:dashed}
+.prod.excluded .pic{opacity:.55}
 /* The 19px box is drawn by the browser and cannot be padded, so the label
    around it is the target: 44px square, pulled back with negative margins so
    the card's first column stays the 20px it was and the box sits where it
@@ -487,7 +492,9 @@ body[data-flow="1"] .site-footer{display:none}
 .footer-logo svg{width:20px;height:20px}
 .footer-links{font-size:var(--fs-sm);color:var(--ink-3);line-height:1.7}
 .footer-links > span{display:block}
-.footer-nav{display:flex;flex-wrap:wrap;gap:4px 14px}
+/* Named through the footer: `.footer-legal > span` made it a plain block, so
+   the links ran together with only a space between them. */
+.site-footer .footer-nav{display:flex;flex-wrap:wrap;gap:0 24px}
 /* Six 14px links in a row were the smallest targets on the site. Real
    padding here, not the negative-margin kind used elsewhere: the footer is
    the last thing on the page, and a row that wraps on a narrow phone must
