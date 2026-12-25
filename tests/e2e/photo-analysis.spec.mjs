@@ -256,6 +256,20 @@ test('a rate limit says how long to wait, and is not called a failure', async ({
   expect(await page.locator('#res-steps .task').count()).toBeGreaterThan(0);
 });
 
+test('a used-up AI budget still gives a plan, says why, and offers no pointless retry', async ({ page }) => {
+  const spent = { status: 429, contentType: 'application/json', body: JSON.stringify({ error: 'ai_budget', scope: 'day', retryAfterSeconds: 7200 }) };
+  await page.route('**/functions/v1/scan-space', (route) => route.fulfill(spent));
+  const banner = await analysisFails(page, 429, JSON.parse(spent.body));
+  await expect(banner).toContainText('Photo plans are paused for now.');
+  await expect(banner).toContainText(/Try again in about 2 hours/);
+  await expect(banner).toContainText('based on your selections, not your photos');
+  await expect(banner).not.toContainText(/Retry analysis/);
+  await expect(banner).toContainText(/Start over/);
+  expect(await page.locator('#res-steps .task').count()).toBeGreaterThan(0);
+  await banner.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath('budget.png') });
+});
+
 test('an outage still reads as one', async ({ page }) => {
   const banner = await analysisFails(page, 500, { error: 'internal' });
   await expect(banner).toBeVisible();

@@ -231,8 +231,8 @@ export function buildResults(){
     if(copy) fb.innerHTML=`
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
       <div><strong>${escapeHtml(copy.heading)}</strong> ${escapeHtml(copy.detail)}
-      <a href="#" onclick="retryAnalysis();return false" style="text-decoration:underline;font-weight:600">Retry analysis</a>
-      · <a href="#" onclick="restart();return false" style="text-decoration:underline">Start over</a></div>`;
+      ${copy.noRetry ? '' : `<a href="#" onclick="retryAnalysis();return false" style="text-decoration:underline;font-weight:600">Retry analysis</a>
+      · `}<a href="#" onclick="restart();return false" style="text-decoration:underline">Start over</a></div>`;
   }
 
   // summary: first sentence as the lede, the rest as scannable bullets
