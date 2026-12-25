@@ -5,7 +5,7 @@ import { MAP, DEMO_GEOMETRY, DEMO_SAFETY_NOTES, DEMO_PRODUCT_NEEDS } from './dat
 import { normalizeLayout, surfaceFromIcon, SURFACES, SETUP_ARCHETYPE } from './layout.js';
 import { kidAgeYears, optionsForHousehold, SPACE_CFG, dimsMeasured } from './wizard-data.js';
 import { WALLS } from './placement.js';
-import { categoryHeldBy } from '../supabase/functions/_shared/scanSchema.js';
+import { categoryHeldBy, groupKey, nameWords, repeatedCopies } from '../supabase/functions/_shared/scanSchema.js';
 
 // The cap on spotted items, the same number the server states to the model
 // (supabase/functions/_shared/planSchema.js SPOTTED_MAX; a test holds them equal).
@@ -215,6 +215,29 @@ function seatFloorRow(rawMap, geometry){
    passes a string through, because a share payload is built from a row its
    owner can write by hand, and the report's innerHTML is where it lands. */
 const pick = (raw, norm) => (raw !== undefined && raw !== null ? raw : norm);
+
+/* One home for each thing, in a plan saved before the analysis made sure of
+   it. Saawan's fridge was planned on 12-18, less than an hour before that
+   rule went live, and a saved plan is never analyzed again: on 12-25 it still
+   listed "Beer bottles" on the bottle rack and in the left door. The copies
+   leave their rows, and so do the words about them in the row's title and
+   reason. Takes a normalized plan and changes it in place. */
+export function mergeRepeats(plan){
+  if(!plan || !Array.isArray(plan.map)) return plan;
+  const fridge = !!(plan.layout && plan.layout.type==='fridge');
+  const about = (text, name) => { const w = nameWords(text); return nameWords(name).some(x => x.length>3 && w.includes(x)); };
+  for(const { row, item } of repeatedCopies(plan.map, fridge)){
+    // The only thing on a shelf stays: an empty shelf says less than a repeat.
+    if(row.items.length<2) continue;
+    row.items = row.items.filter(it => it!==item);
+    const names = row.items.map(it => it.name);
+    const parts = String(row.zone||'').split(/\s*·\s*/).filter(p => p && groupKey(p)!==groupKey(item.name));
+    row.zone = (parts.length ? parts : names.slice(0,3)).join(' · ');
+    if(about(row.why, item.name) && !names.some(n => about(row.why, n)))
+      row.why = `Holds ${names.slice(0,3).join(', ').toLowerCase()}.`;
+  }
+  return plan;
+}
 
 // Convert raw AI JSON into the exact shapes the UI render code expects
 export function normalizeAi(j){

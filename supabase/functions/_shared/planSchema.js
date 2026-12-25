@@ -4,7 +4,7 @@
 // test suite (via the "zod" npm package in package.json) so the exact same
 // rules run in both places.
 import { z } from 'zod';
-import { categoryHeldBy, DOOR_SPOTS, FROZEN_DESSERT } from './scanSchema.js';
+import { categoryHeldBy, DOOR_SPOTS, FROZEN_DESSERT, JOINING, nameWords, repeatedCopies } from './scanSchema.js';
 import { hazardFlagFor, overheadKind, dogToxicFood, householdRisk, YOUNG_KID_MAX_AGE as HOUSEHOLD_YOUNG_KID_MAX_AGE } from './hazards.js';
 
 export { hazardFlagFor, overheadKind } from './hazards.js';
@@ -1514,16 +1514,6 @@ export function dropDuplicatePlacements(plan, context = {}) {
   }
 }
 
-const rowWords = (row) => new Set(String(`${row.level} ${row.zone}`).toLowerCase().replace(/[^a-z0-9]+/g, ' ')
-  .split(' ').filter(Boolean).map((w) => (w.length > 3 && !w.endsWith('ss') ? w.replace(/s$/, '') : w)));
-const nameWords = (name) => String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ')
-  .split(' ').filter(Boolean).map((w) => (w.length > 3 && !w.endsWith('ss') ? w.replace(/s$/, '') : w));
-/* Words that join a name and say nothing about the thing: "Glass jars of dry
-   goods" and "Dry goods in glass jars" are one group. */
-const JOINING = new Set(['of', 'in', 'with', 'and', 'the', 'a', 'for']);
-const groupKey = (name) => [...new Set(nameWords(name).filter((w) => !JOINING.has(w)))].sort().join(' ');
-const wallOf = (row) => (row.wall == null ? '' : row.wall);
-
 /* The same thing listed on two rows. In a fridge, any two rows: the 12-18
    re-run put "Beer bottles" on the bottle rack and in a door bin, and the
    prompt says a fridge keeps several of a thing together. In a room with
@@ -1535,31 +1525,14 @@ const wallOf = (row) => (row.wall == null ? '' : row.wall);
 
    The copy kept is the one on the row whose own words share most with the
    item's (the bottle rack, for bottles), then the eye-level row, else the
-   first. In a room, only copies on the kept row's wall stay. */
+   first. In a room, only copies on the kept row's wall stay.
+
+   The choice itself is repeatedCopies in scanSchema.js, which the browser
+   reads too: a plan saved before this rule existed is put right when it is
+   opened (js/plan.js mergeRepeats). */
 export function dropSameNameTwice(plan) {
   const fridge = !!(plan.layout && plan.layout.type === 'fridge');
-  const walls = new Set((plan.map || []).map(wallOf));
-  if (!fridge && walls.size < 2) return;
-  const groups = new Map();
-  for (const row of plan.map) {
-    for (const item of row.items || []) {
-      const key = groupKey(item && item.name);
-      if (!key) continue;
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push({ row, item });
-    }
-  }
-  for (const list of groups.values()) {
-    const differ = fridge ? new Set(list.map((x) => x.row)).size > 1 : new Set(list.map((x) => wallOf(x.row))).size > 1;
-    if (!differ) continue;
-    const words = nameWords(list[0].item.name);
-    const score = (x) => { const rw = rowWords(x.row); return words.filter((w) => rw.has(w)).length * 2 + (x.row.eye === true ? 1 : 0); };
-    const keep = list.reduce((best, x) => (score(x) > score(best) ? x : best), list[0]);
-    for (const x of list) {
-      const stays = fridge ? x.row === keep.row : wallOf(x.row) === wallOf(keep.row);
-      if (!stays) dropItem(x.item, x.row);
-    }
-  }
+  for (const { row, item } of repeatedCopies(plan.map, fridge)) dropItem(item, row);
 }
 
 const RAW_MEAT_NOTE = /\braw (?:meat|fish|chicken|poultry)\b|\bmeat (?:or|and) fish\b/i;

@@ -88,3 +88,37 @@ test('on paper a step uses the room its pictures leave', async ({ page }) => {
   await expect(page.locator('#task-0 .step-things')).toBeHidden();
   await expect(page.locator('#task-0 .step-top')).toHaveCSS('padding-right', '0px');
 });
+
+/* Saawan, 12-25: "why are there two different visuals of the fridge?" The one
+   at the top repeated the list below it with names cut short. It is a map of
+   the unit now: a spot names its shelf, and a press goes there. */
+test('the drawing at the top is the fridge, and a spot leads to its shelf', async ({ page }) => {
+  for (const [width, height] of [[1440, 900], [390, 844], [320, 640]]) {
+    await page.setViewportSize({ width, height });
+    await openFridge(page);
+    const spots = page.locator('#plan-overview .ov-spot');
+    await expect(spots).toHaveCount(3);
+    const [l, b, r] = await Promise.all(['.ov-left', '.ov-case', '.ov-right'].map((sel) => page.locator(`#plan-overview ${sel}`).boundingBox()));
+    expect(l.x + l.width).toBeLessThanOrEqual(b.x);
+    expect(b.x + b.width).toBeLessThanOrEqual(r.x);
+    // Whole names, big enough to press, and nothing past the edge.
+    for (const el of await spots.evaluateAll((els) => els.map((e) => ({ h: e.getBoundingClientRect().height, cut: e.scrollWidth - e.clientWidth, text: e.textContent })))) {
+      expect(el.h).toBeGreaterThanOrEqual(44);
+      expect(el.cut, `${el.text} at ${width}`).toBeLessThanOrEqual(0);
+      expect(el.text).not.toContain('…');
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+
+    await page.evaluate(() => document.getElementById('ch-map').classList.add('collapsed'));
+    await page.locator('.ov-right .ov-spot').press('Enter');
+    const shelf = page.locator('#res-map .shelf[data-row="2"]');
+    await expect(shelf.locator('.shelf-head')).toBeFocused();
+    // In sight, under the bars that stick to the top.
+    await expect(async () => {
+      const box = await shelf.boundingBox();
+      const bars = await page.evaluate(() => Math.max(...['.appbar', '.report-toc'].map((q) => document.querySelector(q)).filter((e) => e.offsetWidth > innerWidth / 2).map((e) => e.getBoundingClientRect().bottom)));
+      expect(box.y).toBeGreaterThanOrEqual(bars - 1);
+      expect(box.y).toBeLessThan(height * 0.8);
+    }).toPass();
+  }
+});

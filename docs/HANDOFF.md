@@ -3,13 +3,33 @@
 What is deployed, what is true of production, what is open, and why the code
 does the things that look arbitrary. Read it before changing anything.
 
-**Last refreshed: 2026-12-24 (3D viewer models, movement and editing).** History (dated
+**Last refreshed: 2026-12-25 (the plan's overview drawing).** History (dated
 sessions, scorecard, closed items, and the full pre-trim text of every
 section condensed here) is in [`docs/handoff-archive.md`](handoff-archive.md).
 
 **Git wins.** This doc is refreshed per session, not per merge, so it can
 trail `main`. When it and `git log --oneline -20` disagree, git is right
 (CLAUDE.md). Re-derive specifics before acting on them (open item 8).
+
+## One drawing at the top of the plan (2026-12-25)
+
+Owner, on a shared fridge plan: "why are there two different visuals of the
+fridge?" Tests: `tests/plan-overview.test.mjs`, `tests/e2e/plan-pictures.spec.mjs`.
+
+- **The masthead is a map of the unit** (`js/planOverview.js`): doors, shelves,
+  drawers and freezer where they are, a word or two each, and every thing the plan
+  puts there. Things that come in numbers repeat to fill the shelf (`stock`): with
+  one picture a shelf, the owner read it as an empty fridge. A press goes to that
+  shelf in "Where things go" (`showShelf`). The old SVG plate, which
+  printed every zone until it was cut off, is gone.
+- **A saved plan is never analyzed again**, so a server repair never reaches it.
+  `mergeRepeats` (`js/plan.js`) applies the one-home rule when a plan opens, and
+  shares it with `dropSameNameTwice` through `repeatedCopies`. It skips a plan
+  with a saved `arrangement`, which finds things by their place in the row. The
+  stored row is not rewritten by it.
+- **The compass on the iPhone share sheet cannot be set by a page.** WebKit hands
+  the sheet a title and a URL only (`WKShareSheet.mm`). What the recipient sees
+  comes from the `og:` tags in index.html.
 
 ## What the phone review fixed (2026-12-24)
 

@@ -132,18 +132,13 @@ test('a walk-in is read wall by wall, and the eye row is named rather than colou
   await expect(why).toBeVisible();
   await expect(why).toContainText(/\S/);
 
-  // The hero still ships as the same 760-wide plate the 3D entry expects.
-  await expect(page.locator('#plan-hero-img')).toHaveJSProperty('naturalWidth', 760);
-  /* Its zone text wraps between words, never on a separator: a line that
-     opened with "· Spare" or closed with "bedding," read as a typo. */
-  const heroText = await page.locator('#plan-hero-img').evaluate((img) => {
-    const svg = decodeURIComponent(img.getAttribute('src').replace(/^data:image\/svg\+xml;charset=utf-8,/, ''));
-    return [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
-  });
-  expect(heroText.length).toBeGreaterThan(0);
-  for (const line of heroText) expect(line, `hero line "${line}" starts or ends on a separator`).not.toMatch(/^[·,;:]|[·,;:]$/);
-  // A zone that needs more than two lines of a side case ends in an ellipsis rather than losing words in silence.
-  expect(heroText.some((line) => line.endsWith('…')), `no hero line is marked as cut:\n${heroText.join('\n')}`).toBe(true);
+  // The drawing at the top has a box per wall, and the floor under them.
+  await expect(page.locator('#plan-overview .ov-cap')).toHaveText(['Left wall', 'Back wall', 'Right wall']);
+  await expect(page.locator('#plan-overview .ov-floor .ov-spot')).toHaveCount(1);
+  // A spot on a wall whose tab is not the open one opens that tab.
+  await page.locator('#plan-overview .ov-col', { hasText: 'Right wall' }).locator('.ov-spot').first().click();
+  await expect(right).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#map-wall-right .shelf-head').first()).toBeFocused();
 
   /* The after-drawing tells the same story as the map: rows under a wall
      heading, each level without the wall it already sits under, and no dot
@@ -305,9 +300,7 @@ test('the hero names every zone, past six, in a unit and on a wall', async ({ pa
     });
     state.planMeta = { model: 'demo', source: 'demo', analyzedAt: 0 };
     buildResults();
-    const svg = decodeURIComponent(document.getElementById('plan-hero-img').getAttribute('src')
-      .replace(/^data:image\/svg\+xml;charset=utf-8,/, ''));
-    return { zones, text: [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1].replace(/&#39;|&apos;/g, "'")) };
+    return { zones, text: [...document.querySelectorAll('#plan-overview .ov-name')].map((el) => el.textContent) };
   }, { setup, walls });
   for (const [setup, walls] of [['reachin', false], ['walkin', true]]) {
     const { zones, text } = await heroZones(setup, walls);

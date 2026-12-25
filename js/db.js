@@ -7,6 +7,7 @@ import { toast } from './ui.js';
 import { areaFor, roomFor } from './wizard-data.js';
 import { track } from './telemetry.js';
 import { planIsSample } from './planProvenance.js';
+import { mergeRepeats } from './plan.js';
 
 /* Saved spaces: one row per organized area, media in the private
    space-media bucket under {user_id}/{space_id}/. */
@@ -437,7 +438,8 @@ export function applyLoadedSpace({ data, beforePhotoUrl, afterRenderUrl }){
   state.dimsFt = data.dims && data.dims.w_in
     ? { w: data.dims.w_in/12, h: data.dims.h_in/12, d: data.dims.d_in/12 } : null;
   if(data.household) state.household = data.household;
-  state.ai = data.plan;
+  // Not under a saved arrangement, which finds things by their place in the row.
+  state.ai = data.arrangement ? data.plan : mergeRepeats(data.plan);
   state.planMeta = data.plan_meta;
   state.shopping = data.shopping;
   state.stepDone = (data.progress && data.progress.stepsDone) || [];

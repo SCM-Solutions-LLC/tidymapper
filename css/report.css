@@ -36,20 +36,70 @@
 }
 
 .plan-hero-photo{position:relative;margin:0;min-width:0}
-.plan-hero-photo img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;border:var(--rule);border-radius:var(--radius-lg)}
-.plan-hero-photo.illustrated img{
-  object-fit:contain;padding:0;aspect-ratio:auto;
-  background:var(--stock);
-  border:none;
-}
+/* The plan at a glance (js/planOverview.js). Drawn from the same boards and
+   glass as "Where things go" (--board, --inside: css/components.css). */
+.ov{padding:14px;background:var(--stock);border-radius:var(--radius-lg)}
+.ov-unit{display:grid;gap:0 8px;align-items:stretch;grid-template-columns:minmax(0,1fr)}
+.ov-unit.has-left{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr)}
+.ov-unit.has-right{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
+.ov-unit.has-left.has-right{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr)}
+.has-left > .ov-case,.has-left > .ov-cols,.has-left > .ov-freezer{grid-column:2}
+.ov-left,.ov-right,.ov-unit > .ov-case,.ov-unit > .ov-cols{grid-row:2}
+.ov-left{grid-column:1}
+.ov-unit.has-right > .ov-right{grid-column:-2}
+.ov-box{display:flex;flex-direction:column;overflow:hidden;border:2.5px solid var(--ink-deep);border-radius:12px;background:var(--inside)}
+/* The freezer is the same box as the shelves, split off by one thick edge. */
+.freezer-below > .ov-case{border-bottom:none;border-radius:12px 12px 0 0}
+.freezer-below > .ov-freezer{grid-row:3;border-radius:0 0 12px 12px}
+.freezer-above > .ov-case{border-top:none;border-radius:0 0 12px 12px}
+.freezer-above > .ov-freezer{grid-row:1;border-radius:12px 12px 0 0}
+.ov-unit.freezer-beside{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
+.ov-unit.freezer-beside.has-left{grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.4fr)}
+.ov-unit.freezer-beside.has-right{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr)}
+.ov-unit.freezer-beside.has-left.has-right{grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.3fr) minmax(0,1fr)}
+.freezer-beside > .ov-freezer{grid-row:2;border-radius:12px 0 0 12px;border-right:none;margin-right:-8px}
+.freezer-beside > .ov-case{border-radius:0 12px 12px 0;grid-column:2}
+.freezer-beside.has-left > .ov-case{grid-column:3}
+.ov-cols{display:grid;gap:8px;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+.ov-col{display:flex;flex-direction:column;min-width:0}
+.ov-col > .ov-box{flex:1}
+.ov-cap{padding-top:5px;text-align:center;font-family:var(--sans);font-size:var(--fs-xs);font-weight:600;color:var(--ink)}
+.ov-floor{margin-top:8px}
+.ov-spot{flex:1 0 auto;min-height:58px;display:flex;flex-direction:column;justify-content:space-between;gap:3px;padding:6px 6px 0;border:none;border-radius:0;
+  background:transparent;border-bottom:6px solid var(--board);box-shadow:inset 0 -1px 0 var(--board-edge);font-family:var(--sans);color:var(--ink-deep);cursor:pointer}
+.ov-spot:hover{background:color-mix(in oklch,var(--board) 26%,transparent)}
+.ov-spot:focus-visible{outline:3px solid var(--spot);outline-offset:-4px}
+.ov-name{min-width:0;padding-left:4px;font-size:var(--fs-sm);font-weight:700;line-height:1.2;text-align:left;overflow-wrap:anywhere}
+/* The things stand on the board, shoulder to shoulder. A second row stands
+   behind the first and shows over it. */
+.ov-rank{display:flex;justify-content:space-evenly;align-items:flex-end}
+.ov-rank .ip{flex:0 1 52px;min-width:0;width:0;height:auto;aspect-ratio:1}
+.ov-name + .ov-rank{margin-top:auto}
+.ov-rank + .ov-rank{margin-top:-9%;position:relative}
+/* Bottles and jars in a door stand behind one another; they do not stack. */
+.ov-door .ov-rank{justify-content:center;gap:2%}
+.ov-door .ov-rank .ip{flex:0 0 31%}
+.ov-door .ov-rank + .ov-rank{margin-top:-17%}
+.ov-rack{align-self:end}
+:is(.ov-door,.ov-col,.freezer-beside) .ov-spot{padding:6px 2px 0}
+:is(.ov-door,.ov-col,.freezer-beside) .ov-name{padding:0 2px;font-size:var(--fs-xs);text-align:center}
+/* A drawer is a front with a pull; a rod runs over what hangs from it. */
+:is(.ov,.ov-col) .ov-spot[data-surface="drawer"]{padding-bottom:13px;box-shadow:none;position:relative;background:color-mix(in oklch,var(--board) 55%,var(--inside));border-bottom:none;border-top:2px solid var(--ink-deep)}
+:is(.ov,.ov-col) .ov-spot[data-surface="drawer"]:first-child{border-top:none}
+.ov-spot[data-surface="drawer"]::after{content:"";position:absolute;left:50%;bottom:5px;width:44px;height:4px;margin-left:-22px;border-radius:2px;background:var(--ink-deep)}
+.ov-spot[data-surface="rod"]{flex-direction:column-reverse;justify-content:flex-end;padding-top:0;padding-bottom:6px;border-bottom:none;box-shadow:none;border-top:5px solid var(--ink-3)}
+.ov-spot[data-surface="rod"] .ov-rank.ov-rank{margin-top:0}
+.ov-spot[data-surface="floor"]{border-bottom:none;box-shadow:none}
+.ov-hint{margin:10px 0 0;font-family:var(--sans);font-size:var(--fs-sm);font-weight:600;color:var(--ink)}
+.shelf{scroll-margin-top:calc(var(--appbar-h,57px) + var(--toc-h,44px) + 12px)}
+.shelf.found{animation:shelf-found 2.4s ease-out}
+@keyframes shelf-found{0%,55%{background:var(--sun)}100%{background:transparent}}
 .plan-3d-badge{
-  position:absolute;bottom:16px;right:16px;
-  display:inline-flex;align-items:center;gap:7px;
+  display:inline-flex;align-items:center;gap:7px;margin-top:12px;
   font-family:var(--sans);font-size:var(--fs-md);font-weight:700;letter-spacing:.01em;text-transform:none;color:var(--ink);
   background:var(--stock);border:var(--rule-2);border-radius:var(--radius-btn);padding:10px 16px;cursor:pointer;
   transition:.15s;
 }
-.plan-hero-photo.illustrated .plan-3d-badge{position:static;display:inline-flex;margin-top:12px}
 .plan-3d-badge:hover{background:var(--tint)}
 .plan-3d-badge svg{color:var(--spot-ink)}
 
@@ -313,7 +363,7 @@
   html, body { background: #fff !important }
 
   .appbar, .site-footer, .skip-link, .toast, .modal-backdrop,
-  .report-toc, .plan-3d-badge, .shelf-chev, .ch-flag,
+  .report-toc, .plan-3d-badge, .ov-hint, .shelf-chev, .ch-flag,
   .progwrap, .steps-bar, #focus-pos, .focus-nav, #res-steps .acts,
   #after-gen-row, #ba-slider input[type="range"], .spot-rebuild,
   .keep-tidy, .v3d-cta, .shop-actions, #res-rate, #res-actions, .after-tabs { display: none !important }
@@ -328,7 +378,9 @@
      drawing under it: the sheet is narrower than the 880px breakpoint. */
   .plan-hero { grid-template-columns: 38fr 62fr; gap: 22px; align-items: start }
   .plan-hero h1 { font-size: var(--fs-section); margin-top: 0 }
-  .plan-hero-photo, .plan-hero-photo img { break-inside: avoid }
+  .plan-hero-photo { break-inside: avoid }
+  .ov { padding: 0 }
+  .ov-box { border-width: 1.5px; print-color-adjust: exact; -webkit-print-color-adjust: exact }
 
   .report-body { display: block; margin-top: 0 }
   .chapter { padding-top: 14px; margin-top: 14px }

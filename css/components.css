@@ -198,8 +198,8 @@ textarea{resize:vertical;min-height:84px}
    between its boards, the things standing on them (js/itemPictures.js). What
    a level is made of comes from data-surface. --board is the shelf itself:
    wood, except a fridge's glass; --inside is the back of the unit. */
-#res-map{--board:oklch(0.76 0.075 72);--board-edge:oklch(0.60 0.08 65);--inside:color-mix(in oklch,var(--room-c,var(--sun)) 16%,var(--stock))}
-#res-map[data-space="fridge"]{--board:oklch(0.84 0.045 225);--board-edge:oklch(0.62 0.06 230);--inside:oklch(0.965 0.014 225)}
+#res-map,.ov{--board:oklch(0.76 0.075 72);--board-edge:oklch(0.60 0.08 65);--inside:color-mix(in oklch,var(--room-c,var(--sun)) 16%,var(--stock))}
+:is(#res-map,.ov)[data-space="fridge"]{--board:oklch(0.84 0.045 225);--board-edge:oklch(0.62 0.06 230);--inside:oklch(0.965 0.014 225)}
 .unit{border:3px solid var(--ink-deep);border-radius:14px;background:var(--inside);overflow:hidden}
 .unit-part + .unit-part{margin-top:18px}
 .open-unit{display:grid;gap:18px;align-items:start}
