@@ -361,3 +361,25 @@ test('a ?plan= link never replaces a draft with answers in it', async()=>{
   assert.deepEqual(await initializeRoute(h.deps), { status:'restored-answers' });
   assert.deepEqual(started, []);
 });
+
+/* "Plan my pantry" opened last month's closet and said nothing (Saawan's phone
+   review, 12-24). What the visitor has still wins, once they have been asked. */
+for(const [choice, draft, status, startedSpaces] of [
+  ['start', { planReady:true }, 'started-plan', ['pantry']],
+  ['keep', { planReady:true }, 'restored-draft', []],
+  ['start', { restored:true }, 'started-plan', ['pantry']],
+  ['same', { restored:true }, 'resumed-step', []],
+]){
+  test(`a ?plan= link over ${draft.planReady?'a plan':'answers'}: ${choice}`, async()=>{
+    const started=[], asked=[];
+    const h=harness({
+      search:'?plan=pantry&ref=guide-pantry',
+      restoreGuestDraft:()=>draft,
+      planLinkChoice:(space, res)=>{ asked.push([space, res]); return choice; },
+      startPlan:(id)=>{ started.push(id); return true; },
+    });
+    assert.deepEqual(await initializeRoute(h.deps), { status });
+    assert.deepEqual(asked, [['pantry', draft]]);
+    assert.deepEqual(started, startedSpaces);
+  });
+}

@@ -24,6 +24,13 @@ button,a,summary,label,input,select{touch-action:manipulation}
 img{max-width:100%;display:block}
 button{font-family:var(--sans);font-size:inherit;cursor:pointer}
 input,select,textarea{font-family:var(--sans)}
+/* An iPhone zooms the page into any field set under 16px and leaves it
+   zoomed, so on a touch screen every field is reading size. The sign-in code is
+   larger already, and naming its id is also what lets this outrank a field's
+   own class. */
+@media (pointer:coarse){
+  :is(input,select,textarea):not(#auth-code){font-size:var(--fs-body)}
+}
 a{color:inherit;text-decoration:none}
 p a, .small a, .lede a, footer a{text-decoration:underline;text-decoration-color:var(--spot);text-decoration-thickness:1px;text-underline-offset:3px}
 p a:hover, .small a:hover, .lede a:hover, footer a:hover{color:var(--spot-ink)}

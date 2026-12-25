@@ -9,6 +9,7 @@ import { PART_LAYOUTS } from '../wallParts.js';
 import { itemPicture } from '../itemPictures.js';
 import { areaFor, fmtFt, fmtIn, optionsForHousehold, SPACE_CFG, midSentence } from '../wizard-data.js';
 import { planFromPhotos, planIsSample } from '../planProvenance.js';
+import { isMedicine } from '../../supabase/functions/_shared/hazards.js';
 import { currentArchetype, loadCatalog, catalogFailed, catalogProducts, matchProducts, selectionFor, reconcileSelection, fitBadge, searchLinks, priceAsOf, fmtChecked, TYPE_LABEL, packsFor, lineCost, packNote, ILLUSTRATION_NOTE, isIllustration } from '../catalog.js';
 import { productArt } from '../product-art.js';
 import { withAffiliate, affiliateRel, affiliateDisclosure } from '../affiliates.js';
@@ -859,7 +860,8 @@ function itemsRow(m){
   const items=rowThings(m);
   if(!items.length) return '';
   const figs=items.map(it=>{
-    const flags=(it.flags||[]).filter(f=>ITEM_FLAG_LABEL[f]).map(f=>`<span class="mi-flag">${ITEM_FLAG_LABEL[f]}</span>`).join('');
+    // Medicine carries the chemical flag for the safety rules, but the word on it is its own.
+    const flags=(it.flags||[]).filter(f=>ITEM_FLAG_LABEL[f]).map(f=>`<span class="mi-flag">${f==='chemical'&&isMedicine(it.name)?'medicine':ITEM_FLAG_LABEL[f]}</span>`).join('');
     return `<span class="mi" role="listitem"><span class="mi-pic">${itemPicture(it.name, m.surface)}</span><span class="mi-name">${escapeHtml(it.name)}${flags}</span></span>`;
   }).join('');
   /* "Items in this zone", not "identified here": applyCategoryEdits pushes the

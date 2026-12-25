@@ -890,7 +890,7 @@ function bathroomScenario(setupId) {
 function linenScenario() {
   return {
     spaceType: 'Linen closet',
-    summary: 'A five-shelf linen closet where sheet sets have separated from their pillowcases, towels lean in unstable stacks, and spare blankets compress everything below them. The top shelf is nearly empty while the middle shelves overflow.',
+    summary: 'A five-shelf linen closet where sheet sets have separated from their pillowcases, towels lean in unstable stacks, and spare blankets compress everything below them.',
     categories: ['Bath towels', 'Hand towels & washcloths', 'Sheet sets', 'Blankets & duvets', 'Guest bedding', 'Toiletry backstock', 'Beach towels', 'Heating pads & extras'],
     problems: [
       'Sheet sets split apart. Matching a set means unfolding stacks',
@@ -945,7 +945,7 @@ function linenScenario() {
     existingLede: 'Pillowcases are the free organizing product here. Every sheet set can be bundled inside one of its own.',
     existing: [
       {icon: 'basket', title: 'Reuse: laundry basket', detail: 'Becomes the beach-towel bin on the floor.'},
-      {icon: 'up', title: 'Empty top shelf', detail: 'Ready-made home for every blanket in the house.'},
+      {icon: 'up', title: 'Top shelf', detail: 'A good home for every blanket in the house.'},
       {icon: 'shelf', title: 'Deep shelves', detail: 'Two short stacks front-to-back beat one tall stack.'}
     ],
     dontBuy: 'Skip matching wicker sets until the zones have survived a month. Pillowcase bundling is free and does most of the work.',
@@ -1977,19 +1977,20 @@ export function getDemoScenario(spaceType, goal, household, answers, setupId) {
   const scenarioArchetype = SCENARIO_ARCHETYPE[spaceType];
   // No answers at all is the landing page's sample, which describes no one's space.
   const sample = !answers;
+  const sized = answers && answers.dimsMeasured === false ? (answers.dimsFromScan ? 'photos' : 'typical') : 'measured';
   if (archetype && archetype !== scenarioArchetype) {
     projectOntoArchetype(plan, archetype, setupId, {
       dims: answers && answers.dims,
       metric: !!(answers && answers.metric),
       sourceArchetype: scenarioArchetype,
-      sample,
+      sample, sized,
     });
   } else if (archetype) {
     // Shape already agrees; still replace the hardcoded opening claim about
     // the furniture's size with what the user actually measured.
     plan.summary = rewriteOpening(plan.summary, describeSetup({
       archetype, setupId, dims: answers && answers.dims, levelCount: plan.map.length,
-      metric: !!(answers && answers.metric), sample,
+      metric: !!(answers && answers.metric), sample, sized,
     }));
     // And size the products to it: the drawer scenario's 22-inch tray was
     // written for its own 24-inch bank, and an 18-inch tower was told to

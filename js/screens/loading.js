@@ -295,7 +295,7 @@ export function runLoading({ setupConfirmed=false, fallback=null }={}){
     // several seconds to reach finishLoading, which waits on this promise.
     aiPromise = demoScenarios().then(({ getDemoScenario })=>{
       if(!isCurrent()) return;
-      const scenario = getDemoScenario(scenarioKeyFor(state.space, state.setup), state.goal, state.household, buildAnalysisContext(), state.setup);
+      const scenario = getDemoScenario(scenarioKeyFor(state.space, state.setup), state.goal, state.household, { ...buildAnalysisContext(), dimsFromScan: state.dimsFromScan }, state.setup);
       run.result = { ai: normalizeAi(scenario), meta:{ model:'demo', source:'demo', analyzedAt: Date.now() } };
     }).catch(e=>{
       if(isCurrent()) run.result = { error: readableError(e) };
@@ -400,7 +400,7 @@ export function finishLoading(aiPromise, isCurrent=()=>true, run={ result:null }
         // personalization. The engine is loaded on demand; if even that fails
         // the report renders its built-in sample rather than spinning forever.
         demoScenarios().then(({ getDemoScenario })=>{
-          const scenario = getDemoScenario(scenarioKeyFor(state.space, state.setup), state.goal, state.household, buildAnalysisContext(), state.setup);
+          const scenario = getDemoScenario(scenarioKeyFor(state.space, state.setup), state.goal, state.household, { ...buildAnalysisContext(), dimsFromScan: state.dimsFromScan }, state.setup);
           return normalizeAi(scenario);
         }).catch(()=>null).then(ai=>{
           if(!isCurrent() || getCurrentScreen()!=='loading') return;

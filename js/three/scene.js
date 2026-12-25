@@ -456,7 +456,7 @@ export function createRenderer(canvas){
    build many throwaway scenes to read geometry out of them — one canvas each,
    so the per-canvas cache above never hits — where paying for a cubemap
    nothing will look at is the whole cost. The viewer itself never sets it. */
-export function buildScene({ geometry, map, placements, canvas, layout, organizerPlan={}, containers=[], extras=[], edits={}, representativeItems=true, environment=true }){
+export function buildScene({ geometry, map, placements, canvas, layout, organizerPlan={}, containers=[], extras=[], edits={}, representativeItems=true, environment=true, insets=null }){
   /* A cabinet's door rows hang on its door, and so do a reach-in's
      (roomBoards.hangsDoorRows), so its boards are its other rows
      (roomBoards.cabinetShelfGeometry). The viewer converts before it builds;
@@ -1538,7 +1538,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
   }
   const apart=createTeardown({ scene, camera, controls, canvas, items, surfaces, background:COLORS.bg, glide,
     visualsOf, organizersOf, thingVisual, requestRender:()=>requestRender() });
-  const around=createMoveAbout({ moved:()=>onTurn(), camera, controls, surfaces, items, apart, requestRender:()=>requestRender(),
+  const around=createMoveAbout({ moved:()=>onTurn(), fitFor:dir=>fitDistance(dir), camera, controls, surfaces, items, apart, requestRender:()=>requestRender(),
     box:new THREE.Box3(new THREE.Vector3(-W/2,0,-D/2),new THREE.Vector3(W/2,H,D/2)) });
   function setCarried(item){ glide.quick(item?groupOf(item).concat(item.userData.label||[]):[]); }
   function gliding(){
@@ -1602,6 +1602,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     controls.update();
   }
   fitLabelsInFrame();
+  const openAt=camera.position.distanceTo(controls.target);
 
   /* A builder that draws past its box (a fridge or a cabinet with a door
      swung open) names the points it reaches out to, and on a narrow
@@ -1631,17 +1632,70 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     controls.update();
   }
 
+  /* A phone's drawing has buttons over its top and down its right side, and
+     the opening view was sized for a wide canvas: six of the ten spaces opened
+     with their sides cut off, and three with the top shelf under the buttons
+     (Saawan's phone review, 12-24). There the whole unit is fitted into what
+     the buttons leave free, and the picture is slid to the middle of that.
+     `insets` says what they cover, in px; a wide canvas has room for both. */
+  const PHONE_PX=600, FIT=0.95;
+  let covered={ top:0, right:0, bottom:0, left:0 }, slidView=false;
+  const slidBy=new THREE.Vector2();   // the same slide, as a share of half the frame, for the labels
+  function readInsets(w){
+    const r=w<=PHONE_PX&&insets?insets():null;
+    covered={ top:0, right:0, bottom:0, left:0, ...(r||{}) };
+  }
+  function placeView(){
+    const { width:w, height:h }=renderer.getSize(viewSize);
+    const x=(covered.right-covered.left)/2, y=(covered.bottom-covered.top)/2;
+    const on=!apart.active()&&!!(x||y);
+    if(on) camera.setViewOffset(w,h,x,y,w,h); else if(slidView) camera.clearViewOffset();
+    slidView=on;
+    slidBy.set(on?2*x/w:0, on?-2*y/h:0);
+  }
+  const viewSize=new THREE.Vector2();
+  /* How far back, along `dir`, the whole unit fits in the free part. */
+  function fitDistance(dir){
+    const { width:w, height:h }=renderer.getSize(viewSize);
+    const back=dir.clone().normalize(), right=new THREE.Vector3(0,1,0).cross(back).normalize(), up=back.clone().cross(right);
+    const tan=Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*FIT;
+    const tanV=tan*Math.max(0.4,(h-covered.top-covered.bottom)/h), tanH=tan*camera.aspect*Math.max(0.4,(w-covered.left-covered.right)/w);
+    const points=(scene.userData.framePoints||[]).slice();
+    for(const x of [-W/2,W/2]) for(const y of [0,H]) for(const z of [-D/2,D/2]) points.push([x,y,z]);
+    const rel=new THREE.Vector3();
+    let dist=0;
+    for(const p of points){
+      rel.fromArray(p).sub(target);
+      const front=rel.dot(back);
+      dist=Math.max(dist, Math.abs(rel.dot(right))/tanH+front, Math.abs(rel.dot(up))/tanV+front);
+    }
+    return dist;
+  }
+  function fitUnitInFrame(w){
+    if(w>PHONE_PX) return;
+    const dir=camera.position.clone().sub(controls.target), dist=fitDistance(dir);
+    if(dist<=dir.length()) return;
+    controls.maxDistance=Math.max(controls.maxDistance, dist*1.05);
+    camera.position.copy(dir.setLength(dist)).add(controls.target);
+    controls.update();
+  }
+
   function setSize(){
     const w=canvas.clientWidth||canvas.parentElement.clientWidth||640;
     const h=canvas.clientHeight||Math.min(innerHeight*0.68, 560)||420;
     renderer.setSize(w, h, false);
     camera.aspect=w/h;
+    readInsets(w);
+    placeView();
     camera.updateProjectionMatrix();
     if(apart.active()){ apart.resize(); requestRender(); return; }
     /* The opening view, fitted afresh, is what "zoomed in" is measured from.
        Once the reader has moved, a resize leaves them where they are. */
     const near=camera.position.distanceTo(controls.target);
-    if(!turned||!around.zoomed()) fitWidthInFrame();
+    /* From the start again on a phone: both fits only ever move out, and the
+       first one runs before the buttons have settled into fewer rows. */
+    if(!turned&&w<=PHONE_PX) camera.position.sub(controls.target).setLength(openAt).add(controls.target);
+    if(!turned||!around.zoomed()){ fitWidthInFrame(); fitUnitInFrame(w); }
     if(!turned||camera.position.distanceTo(controls.target)>near) around.settle();
     requestRender();
   }
@@ -1744,7 +1798,9 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
         label.scale.set(label.scale.x*fit, label.scale.y*fit, 1);
       }
       const room=half-label.scale.x/2;
-      const x=Math.min(room, Math.max(-room, inView.x));
+      // The frame's middle, when the picture is slid clear of the buttons.
+      const mid=slidBy.x*depth*halfTanH;
+      const x=Math.min(mid+room, Math.max(mid-room, inView.x));
       label.position.copy(anchor).addScaledVector(camRight, x-inView.x);
       /* The label's box in normalised device coordinates, for the pass
          below: labels sit at different depths, so the screen is the only
@@ -1798,7 +1854,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
       }
       for(let i=list.length-1;i>=0;i--){
         const e=list[i];
-        let floor=LABEL_BOTTOM_LIMIT;
+        let floor=LABEL_BOTTOM_LIMIT+slidBy.y;
         for(let j=i+1;j<list.length;j++){
           const p=list[j];
           if(overlapsX(e,p) && p.y1+gap>floor && p.y0<e.y1+gap) floor=p.y1+gap;
@@ -1830,6 +1886,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
     const flying=apart.fly();
     controls.update();
     const going=around.tick(flying);
+    if(slidView===apart.active()) placeView();
     if(!apart.active()) updateZoneLabels();
     /* Drawn on the way to where things are, then put back where they are:
        nothing outside this function ever reads a place in between. */

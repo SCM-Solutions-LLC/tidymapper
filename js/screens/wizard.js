@@ -27,7 +27,7 @@ import {
 /* The constant moved to wizard-data.js so the pure merge can read it; the
    screen stays the import path everything else learned. */
 export { HOME_CONSTRAINTS };
-import { state, resetPlanRecord, clearGuestMedia, isMetric, setUnits, UNITS, householdAnswered } from '../state.js';
+import { state, resetPlanRecord, clearGuestMedia, isMetric, setUnits, UNITS, householdAnswered, dropNobodysHousehold } from '../state.js';
 import { escapeHtml } from '../ui.js';
 import { updateGate } from '../router.js';
 import { renderPhotoTiles } from './capture.js';
@@ -77,6 +77,7 @@ export function setArea(roomId, spaceId, { chosen = true } = {}){
   state.owned = [];
   state.ownedTouched = false;
   state.dimsFromScan = false;
+  dropNobodysHousehold(state);
   recomputePrefs();
 }
 
@@ -1248,7 +1249,7 @@ const RENDERERS = {
 
 export function renderWizardScreen(id){
   const fn = RENDERERS[id];
-  if(fn) fn();
+  if(fn){ dropNobodysHousehold(state); fn(); }
 }
 
 export function buildWizard(){

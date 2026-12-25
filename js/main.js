@@ -10,7 +10,8 @@ import { setRail, go, goNext, goBack, restart, getCurrentScreen, initHistory } f
 import { getSession } from './auth.js';
 import { fetchSpace, applyLoadedSpace, saveAfterSignIn } from './db.js';
 import { WIZARD_STEPS, setArea } from './screens/wizard.js';
-import { ROOMS, AREAS } from './wizard-data.js';
+import { ROOMS, AREAS, areaFor } from './wizard-data.js';
+import { answeredAnything } from './planProvenance.js';
 import { buildAll } from './screens/index.js';
 import { runDemo, requestInvite, initLanding, navHome } from './screens/landing.js';
 import { handleFiles } from './screens/capture.js';
@@ -113,6 +114,14 @@ if(typeof releaseClicks === 'function') releaseClicks();
 // person who has already opened the wizard, results, or 3D viewer. The report
 // loads on first use (js/planScreens.js); startup waits for it before it
 // applies anything, so a restore is still all or nothing.
+/* A guide's link is spent once it is followed. Left in the address, a reload
+   after moving on to another space would ask about it all over again. */
+function dropPlanParam(){
+  const url=new URL(location.href);
+  if(!url.searchParams.has('plan')) return;
+  url.searchParams.delete('plan');
+  history.replaceState(history.state,'',url.pathname+url.search+url.hash);
+}
 /** @type {any} */
 let resultsScreen=null;
 initializeRoute({
@@ -140,10 +149,24 @@ initializeRoute({
   },
   dropRestoredPlan:()=>{ resetPlanRecord(state); persistGuestDraft(); },
   saveRestoredPlan:()=>{ saveAfterSignIn(); },
+  planLinkChoice:(spaceId, restored)=>{
+    const area=Object.values(AREAS).flat().find(a=>a.id===spaceId);
+    if(!area) return 'keep';
+    dropPlanParam();
+    /* Nothing of theirs to lose: the sample, a wizard nobody answered in, or
+       another space that is safe in My spaces. */
+    if(!answeredAnything()) return 'start';
+    if(state.space===spaceId) return 'same';
+    if(restored.spaceId) return 'start';
+    const old=areaFor(state.space).short;
+    return confirm(`You already have ${restored.planReady?'a plan':'answers'} for your ${old} on this device.\n\nStart your ${area.short} plan instead? That clears the ${old} one.\n\nOK starts the ${area.short}. Cancel keeps the ${old}.`)
+      ? 'start' : 'keep';
+  },
   // A guide's "Plan my pantry" link: pick the space, open the next step.
   startPlan:(spaceId)=>{
     const room=ROOMS.find(r=>(AREAS[r.id]||[]).some(a=>a.id===spaceId));
     if(!room) return false;
+    dropPlanParam();
     setArea(room.id, spaceId);
     go('capture');
     return true;

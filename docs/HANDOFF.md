@@ -11,6 +11,36 @@ section condensed here) is in [`docs/handoff-archive.md`](handoff-archive.md).
 trail `main`. When it and `git log --oneline -20` disagree, git is right
 (CLAUDE.md). Re-derive specifics before acting on them (open item 8).
 
+## What the phone review fixed (2026-12-24)
+
+The whole site was walked on the owner's iPhone, all ten spaces, no photos.
+Owner: "fix the ten". `tests/ticked-picks.test.mjs` runs every setup with every
+chip ticked; `tests/e2e/phone-review.spec.mjs` holds what only a browser shows.
+
+- **Medicine is not a cleaner.** It keeps the `chemical` flag (the safety rules
+  read it), so `isMedicine` in `_shared/hazards.js` tells them apart. It gets a
+  latched row without cleaners, and a step of its own.
+- **Cleaners get a cabinet's high shelf to themselves** (`clearFoodThings`), and
+  heavy cookware goes to the lowest row.
+- **A chip is placed unless the plan really names it.** "Tools" in "Cooking
+  tools" or dry coffee as "Drinks" no longer counts (`VAGUE_PART`).
+- **Sizes nobody measured are "at a typical size of"**, from `sized` in
+  `describeSetup`.
+- **A guide's `?plan=` link asks** before it replaces a plan or answers for
+  another space, unless that plan is saved in My spaces (`planLinkChoice`).
+- **The sample's empty household is dropped** when a real plan begins
+  (`dropNobodysHousehold`); it used to carry over as "0 adults".
+- **Fields are 16px on a touch screen** (`css/base.css`), or iOS zooms and stays.
+- **A step clip shows only while it plays.** Shown on `canplay`, an iPhone that
+  refuses autoplay froze on the first frame over the drawing.
+- **3D on a phone opens with the whole unit clear of the buttons**, by a camera
+  view offset, and has a Front button. Wider screens keep their framing.
+  The action bar goes to whichever end of the drawing the tapped thing is not
+  at (`barSide`): with the whole unit in view, its foot covers the lower half.
+
+Not confirmed on a real iPhone until this is deployed: the zoom, the clips and
+the 3D framing.
+
 ## The plan page in pictures (2026-12-24)
 
 Owner: "we have to make it more visual rather than so text heavy", and why did

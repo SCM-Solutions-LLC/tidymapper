@@ -156,6 +156,10 @@
   background:var(--stock);box-shadow:var(--shadow-sm);
 }
 .v3d-move.hide{display:none}
+/* On a phone the whole unit is in view and its lower half is under the foot of
+   the drawing, so a bar about something there goes over the buttons instead
+   (viewer3d.js barSide). Wall-view bars stay at the foot of the window. */
+.v3d-move.at-top{top:8px;bottom:auto;z-index:3}
 .v3d-move-name{margin:0;font-family:var(--sans);font-weight:700;font-size:var(--fs-sm);line-height:1.25;min-width:0;flex:1 1 0}
 .v3d-move-name,.v3d-move-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .v3d-move-name span{display:block;font-weight:400;color:var(--ink-2)}
@@ -293,6 +297,7 @@
 .v3d-pad-btn[aria-disabled="true"]{color:#a59f94;background:var(--tint)}
 .v3d-pad-btn[data-around="up"],.v3d-pad-btn[data-around="down"]{font-size:var(--fs-sm)}
 .v3d-pad-word{font-size:var(--fs-sm)}
+.v3d-pad-front{font-size:var(--fs-xs);padding:0}
 .v3d-pad-name{position:absolute;top:122px;right:52px;margin:0;padding:6px 10px;max-width:180px;width:max-content;
   border-radius:var(--radius-pill);background:var(--primary);color:#fff;font-family:var(--sans);font-size:var(--fs-sm);font-weight:700;line-height:1.25;pointer-events:none}
 .v3d-tags{position:absolute;inset:0;overflow:hidden;pointer-events:none}

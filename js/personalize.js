@@ -34,7 +34,7 @@ import { goalIdFor, prefsForStyles, fmtIn } from './wizard-data.js';
 import { mentionsMissingSurface, contentRuleFor } from './setupStructure.js';
 import { resetWizardAnswers } from './state.js';
 import { SPOTTED_MAX } from './plan.js';
-import { hazardFlagsFor } from '../supabase/functions/_shared/hazards.js';
+import { hazardFlagsFor, heavyByName, isMedicine } from '../supabase/functions/_shared/hazards.js';
 import { lowerRowFor } from './keepLow.js';
 import { categoryHeldBy } from '../supabase/functions/_shared/scanSchema.js';
 
@@ -1245,6 +1245,23 @@ const catParts = (c) => {
   return parts.length ? parts : [String(c || '')];
 };
 
+/* A chip names a kind of thing and the plan names the things. "Dishes &
+   glasses" ticked used to keep the glasses and lose the plates, the bowls and
+   the mugs, because none of them says "dishes". What each chip covers counts
+   as ticked with it. */
+const CHIP_COVERS = [
+  [/\bdishes\b/i, /\b(?:plates?|bowls?|mugs?|cups?|platters?|serving dish(?:es)?)\b/i],
+  [/\bpots\b.*\bpans\b/i, /\bcookware\b/i],
+  [/\bbaking (?:gear|supplies)\b/i, /\bbaking sheets?\b/i],
+  [/\bfood storage containers\b/i, /\b(?:lids?|food containers?)\b/i],
+];
+const coveredBy = (chip) => CHIP_COVERS.filter(([re]) => re.test(chip)).map(([, covers]) => covers);
+
+/* Words too general to say a chip is on the map: "Cooking tools" is not where
+   the "Batteries & tools" went, and they were left out of the plan. */
+const VAGUE_PART = /^(?:tools|supplies|gear|things|accessories|bits|refills|extras)$/i;
+const DRY_COFFEE_TEA = /^\s*(?:coffee|tea)(?:\s*(?:&|and)\s*(?:coffee|tea))?\s*$/i;
+
 /* The step includeSpotted writes, by name. applyCategoryEdits keeps it for an
    included entry and includeSpotted refuses to write it twice, so both have to
    spell it the same way. */
@@ -1357,7 +1374,7 @@ export function applyCategoryEdits(normalized, cats, { offered, archetype } = {}
     removed.push(c);
   }
   const removedRes = removed.map(catPhraseRe);
-  const wantRes = want.flatMap(c => catParts(c).map(catPhraseRe));
+  const wantRes = want.flatMap(c => [...catParts(c).map(catPhraseRe), ...coveredBy(c)]);
 
   const spotted = Array.isArray(normalized.spotted) ? normalized.spotted : [];
   const spotIndex = (name) => spotted.findIndex(sp => sp && catStem(sp.name) === catStem(name));
@@ -1440,9 +1457,12 @@ export function applyCategoryEdits(normalized, cats, { offered, archetype } = {}
   // level. A chip the map already holds by one of its parts ("Dry goods" for
   // "Dry goods & grains") is present, not missing, so it gets no second item.
   const present = (cat) => allZoneNames.has(catStem(cat))
-    // La Croix and beer are the drinks: no "Drinks" beside them.
-    || categoryHeldBy(normalized.map.flatMap(m => (m.items || []).map(it => it && it.name)), cat)
-    || catParts(cat).some(part => [...allZoneNames].some(n => catPhraseRe(part).test(n)));
+    /* La Croix and beer are the drinks: no "Drinks" beside them. Coffee and
+       tea in a pantry are the dry kind, and counted as the drinks they left a
+       ticked "Drinks" with no place at all. */
+    || categoryHeldBy(normalized.map.flatMap(m => (m.items || []).map(it => it && it.name))
+      .filter(n => !DRY_COFFEE_TEA.test(String(n || ''))), cat)
+    || catParts(cat).some(part => [...allZoneNames].some(n => VAGUE_PART.test(part) ? n === catStem(part) : catPhraseRe(part).test(n)));
   /* A shape that cannot safely hold a category (solvents on a ceiling rack)
      gets no item for it. The plan says where it goes instead, with the same
      note the projection writes when it removes one, so the tick is answered
@@ -1473,15 +1493,24 @@ export function applyCategoryEdits(normalized, cats, { offered, archetype } = {}
        keeps such things (safeRowFor) and carries its flag; a heavy or
        breakable chip never goes above the eye-level row. */
     const flags = hazardFlagsFor(cat);
-    let fit = flags.length ? safeRowFor(normalized.map) : null;
-    if (!fit) fit = freezer || keywordFit(normalized.map, cat) || normalized.map.find(m => m.eye) || normalized.map[0];
+    const medicine = isMedicine(cat);
+    let fit = flags.length ? hazardRowFor(normalized.map, cat) : null;
+    if (fit && isCleaner(cat)) clearFoodThings(normalized.map, fit);
+    if (!fit) {
+      fit = freezer || keywordFit(normalized.map, cat)
+        || (isHeavyChip(cat) ? lowestRow(normalized.map) : null)
+        || normalized.map.find(m => m.eye) || normalized.map[0];
+    }
     if (fit && !flags.length) fit = lowerRowFor({ name: cat }, normalized.map, fit, normalized.geometry) || fit;
     if (fit) {
       fit.items = fit.items || [];
       fit.items.push({ name: cat, size: 'm', flags });
       if (flags.length && !(fit.safety && fit.safety.flag) && householdNeedsBadge(normalized)) {
-        fit.safety = { flag: 'keep-high', why: 'Cleaners, medicine and sharp things stay up here, out of reach.' };
+        fit.safety = medicine
+          ? { flag: 'lock-or-latch', why: 'Medicines stay in their own latched box, apart from the cleaners.' }
+          : { flag: 'keep-high', why: 'Cleaners and sharp things stay up here, out of reach.' };
       }
+      if (medicine) addMedicineStep(normalized, fit);
       if (flags.length) correctSoftTopNote(normalized, fit);
       allZoneNames.add(catStem(cat));
       /* The title says what the shelf holds, so it says this too. A chip for
@@ -1505,15 +1534,92 @@ export function applyCategoryEdits(normalized, cats, { offered, archetype } = {}
 
 /* Where a hazard goes: the highest row the plan keeps high, else the highest
    latched row that is not the floor, else the top row that is not the floor
-   or a door. Rows are compared by shelfIndex, 0 being the top. */
-function safeRowFor(rows) {
-  const top = (list) => list.slice().sort((a, b) => rowIndex(rows, a) - rowIndex(rows, b))[0] || null;
+   or a door. Rows are compared by shelfIndex, 0 being the top. `ok` narrows
+   the choice to rows that may hold this particular thing. */
+function safeRowFor(rows, ok = (_m) => true) {
+  const top = (list) => list.filter(ok).sort((a, b) => rowIndex(rows, a) - rowIndex(rows, b))[0] || null;
   const low = (m) => m.surface === 'floor' || m.surface === 'door';
   const flag = (m) => m && m.safety && m.safety.flag;
   return top(rows.filter(m => flag(m) === 'keep-high'))
     || top(rows.filter(m => flag(m) === 'lock-or-latch' && !low(m)))
     || top(rows.filter(m => !low(m) && flag(m) !== 'kid-safe'))
     || null;
+}
+
+/* Three kinds of thing that must not share a shelf: cleaners, medicine, and
+   what people eat and eat from. The report used to put a ticked "Medicines"
+   in the caddy with the sprays, and "Cleaning supplies" beside the food
+   containers (Saawan's phone review, 12-24). Batteries carry the chemical flag
+   for the sake of small children, but nobody mistakes one for a tablet. */
+const isCleaner = (name) => hazardFlagsFor(name).includes('chemical') && !isMedicine(name) && !/\bbatter(?:y|ies)\b/i.test(name);
+const FOOD_THING = /\b(?:dishes|plates?|bowls?|glasses|mugs?|cups?|picnic|food|snacks?|containers?|lids?|platters?|cookware|pots?|pans?|utensils?|cutlery|baking|spices?|cereals?|pasta|grains?|canned|drinks?|produce|leftovers?)\b/i;
+const holds = (m, test) => itemNames(m).some(test);
+const isFoodThing = (n) => FOOD_THING.test(n) && !hazardFlagsFor(n).length;
+
+function hazardRowFor(rows, name) {
+  if (isMedicine(name)) {
+    /* Up, latched and away from the cleaners; with the first aid when no row
+       is high or latched already. Never the lowest row, which is the one a
+       small child reaches. */
+    const lowest = lowestRow(rows);
+    const apart = (m) => !holds(m, isCleaner);
+    const flagged = (m) => apart(m) && m.safety && /^(?:keep-high|lock-or-latch)$/.test(m.safety.flag || '');
+    return safeRowFor(rows, flagged)
+      || safeRowFor(rows, (m) => apart(m) && m !== lowest && holds(m, (n) => /\bfirst[- ]aid\b/i.test(n)))
+      || safeRowFor(rows, (m) => apart(m) && m !== lowest)
+      || safeRowFor(rows);
+  }
+  if (isCleaner(name)) {
+    const kept = (m) => m.safety && /^(?:keep-high|lock-or-latch)$/.test(m.safety.flag || '');
+    return safeRowFor(rows, (m) => kept(m) && !holds(m, isMedicine) && !holds(m, isFoodThing))
+      || safeRowFor(rows, (m) => !holds(m, isMedicine))
+      || safeRowFor(rows);
+  }
+  return safeRowFor(rows);
+}
+
+/* The lowest place that takes a heavy thing: a shelf, a cabinet or the floor,
+   not a door, a drawer or a worktop, and not the row kept for the kids. */
+function lowestRow(rows) {
+  const low = rows.filter(m => !['door', 'drawer', 'worktop', 'rod', 'pegboard'].includes(m.surface))
+    .sort((a, b) => rowIndex(rows, b) - rowIndex(rows, a));
+  return low.find(m => !(m.safety && m.safety.flag === 'kid-safe')) || low[0] || null;
+}
+const isHeavyChip = (name) => heavyByName(name) || /\b(?:pots?|pans?|skillets?|cookware)\b/i.test(name);
+
+/* A kitchen cabinet has no shelf without dishes on it, so the cleaners get the
+   high one to themselves: what was there goes to the shelf that already holds
+   its kind, else to another high shelf, else one shelf down. */
+function clearFoodThings(rows, row) {
+  if (!holds(row, isFoodThing)) return;
+  const others = rows.filter(m => m !== row && !['door', 'floor', 'worktop'].includes(m.surface));
+  const below = others.filter(m => rowIndex(rows, m) > rowIndex(rows, row));
+  const next = others.find(m => /\b(?:top|upper)\b/i.test(m.lv || m.level || '') && !m.eye && m.surface === row.surface
+    && !/\b(?:eye|lower)\b/i.test(m.lv || m.level || '')) || below[0];
+  if (!next) return;
+  const staying = [];
+  for (const it of row.items || []) {
+    if (!it || hazardFlagsFor(it.name).length || (it.flags || []).some(f => f === 'chemical' || f === 'sharp')) { staying.push(it); continue; }
+    const to = keywordFit(below, it.name) || next;
+    to.items = to.items || [];
+    to.items.push(it);
+    if (!catPhraseRe(it.name).test(String(to.zone || ''))) to.zone = [to.zone, it.name].filter(Boolean).join(' · ');
+  }
+  row.items = staying;
+  row.zone = staying.map(it => it.name).join(' · ');
+  row.why = 'Cleaners get this shelf to themselves, in a lidded bin, so nothing you eat from sits beside them.';
+  if (row.safety && row.safety.flag) row.safety = { ...row.safety, why: 'Cleaners stay up here, out of reach.' };
+}
+
+const MEDICINE_STEP = 'Put medicines in their own latched box, away from the cleaners';
+function addMedicineStep(normalized, row) {
+  if (!Array.isArray(normalized.steps) || normalized.steps.some(st => stepTask(st) === MEDICINE_STEP)) return;
+  const last = normalized.steps.findIndex(st => /\bfinal photo\b/i.test(stepTask(st)));
+  const at = rowIndex(normalized.map, row);
+  normalized.steps.splice(last < 0 ? normalized.steps.length : last, 0, {
+    t: MEDICINE_STEP, m: '5 min', w: 'A bottle picked up by mistake is the risk. Heat and damp spoil medicine too, so a cool, dry cabinet up high is better still.',
+    ...(at >= 0 ? { rows: [at] } : {}), _p: true,
+  });
 }
 
 /* The linen plan says only soft things are kept overhead. Once a cleaner or a
@@ -1576,7 +1682,7 @@ export function includeSpotted(normalized, index, offered = null, { archetype } 
     ? (rows.find(m => m.shelfIndex === entry.row) || rows[entry.row] || null)
     : null;
   let fit = holder
-    || (flags.length ? safeRowFor(rows) : null)
+    || (flags.length ? hazardRowFor(rows, name) : null)
     || recorded || keywordFit(rows, name) || rows.find(m => m.eye) || rows[0] || null;
   /* Heavy or breakable things the user adds back never go overhead. The
      validator moves a slow cooker or a glass jar off a high shelf
