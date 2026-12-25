@@ -16,6 +16,15 @@ const CHEMICAL_NAME = /\b(?:bleach|clean(?:ing|ers?|ser)|detergents?|disinfect\w
 const NOT_CHEMICAL = /\bcooking spray\b|\boil spray\b|\bprotein supplements?\b/i;
 const SHARP_NAME = /\b(?:knife|knives|blades?|razors?|scissors|syringes?|needles?|box cutters?)\b/i;
 
+/* The medicines among them. They carry the same flag, because they need the
+   same distance from children, but they are never kept with the cleaners: a
+   bottle picked up by mistake is how people are poisoned. */
+const MEDICINE_NAME = /\b(?:medicines?|medications?|meds|pills?|vitamins?|supplements?)\b/i;
+export function isMedicine(name) {
+  const n = String(name == null ? '' : name);
+  return MEDICINE_NAME.test(n) && !NOT_CHEMICAL.test(n);
+}
+
 /** 'chemical', 'sharp' or null. */
 export function hazardFlagFor(name) {
   const n = String(name == null ? '' : name);

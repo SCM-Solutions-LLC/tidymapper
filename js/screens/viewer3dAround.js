@@ -59,6 +59,16 @@ export function showGuide(on){
   placeTags();
 }
 
+/* What the buttons cover of the drawing, in px, for the opening view. */
+export function coveredByButtons(){
+  const frame=$('v3d-canvas')?.getBoundingClientRect(), tools=document.querySelector('.v3d-tools')?.getBoundingClientRect(), pad=$('v3d-pad')?.getBoundingClientRect();
+  if(!frame) return null;
+  return {
+    top:tools&&tools.height?Math.max(0,Math.min(frame.height*0.35,tools.bottom-frame.top+6)):0,
+    right:pad&&pad.width?Math.max(0,Math.min(frame.width*0.2,frame.right-pad.left)):0,
+  };
+}
+
 function paint(s){
   const pad=$('v3d-pad');
   if(!pad) return;
@@ -67,6 +77,7 @@ function paint(s){
     const end=s.zoomed&&s.at===(b.dataset.around==='up'?0:s.count-1);
     b.setAttribute('aria-disabled',String(end));
   });
+  pad.querySelector('[data-around="front"]').classList.toggle('hide',s.apart);
   pad.querySelector('[data-around="whole"]').classList.toggle('hide',!s.zoomed&&!s.apart);
   const name=$('v3d-pad-name');
   name.textContent=s.name;
@@ -151,6 +162,7 @@ export function initAround(coarse){
     const a=view.around, what=b.dataset.around;
     if(what==='in'||what==='out') a.zoom(what==='in'?1:-1);
     else if(what==='whole') a.whole();
+    else if(what==='front') a.front();
     else a.step(what==='up'?-1:1);
     const s=a.state(), live=$('v3d-live');
     if(live&&(what==='up'||what==='down')) live.textContent=s.name;

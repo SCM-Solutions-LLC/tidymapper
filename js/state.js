@@ -415,6 +415,19 @@ export function prepareDemoPlanState(target=state){
   return target;
 }
 
+/* The sample and a shared plan are opened with nobody at home (above), which
+   hides a chip on their report. It is not an answer, so it must not outlive
+   them: the next real plan started at "0 adults, our default" (Saawan's phone
+   review, 12-24). Called where a real plan begins or asks its questions. */
+export function dropNobodysHousehold(target=state){
+  const h=target.household;
+  if(h && !(h.kids && h.kids.present===null && h.pets && h.pets.present===null)) return target;
+  if(householdAnswered(target)) return target;
+  target.household=freshHousehold();
+  if(target.effort===null && !target.effortTouched) target.effort=ANSWER_DEFAULTS.effort;
+  return target;
+}
+
 /* Has anyone answered the household step? The flag is the answer for anything
    saved since it existed; the rest reads the content for rows and drafts from
    before it, and for the chip pickers, which do not go through the counters.

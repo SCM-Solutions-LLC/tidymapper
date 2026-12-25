@@ -263,6 +263,10 @@ const SURFACE_PHRASES = [
     [/\bthe bench surface\b/gi, 'the {n}'],
     [/\bbench surface\b/gi, '{n}'],
     [/\bon the bench\b/gi, 'on the {n}'],
+    /* Emptying things out needs somewhere to put them, and that is the room's
+       surface, not the unit's: "Empty all four drawers onto the drawer". */
+    [/\bonto the counter\b/gi, 'onto a clear surface'],
+    [/\bon the counter\b/gi, 'on a clear surface'],
     [/\bthe counter\b/gi, 'the {n}'],
   ]],
   ['door', [
@@ -571,7 +575,14 @@ export const SETUP_NOUN = {
   wallcabW: ['workshop wall cabinets', true],
 };
 
-export function describeSetup({ archetype, setupId, dims, levelCount, metric, sample = false }) {
+/* `sized` says where the numbers came from: 'measured' by the user, 'photos'
+   when the photo read estimated them, 'typical' when they are the setup card's
+   own defaults. "Measured at" over a default told people we had measured a
+   cabinet nobody had touched. */
+const SIZED_AT = {
+  measured: 'measured at', photos: 'estimated from your photos at', typical: 'at a typical size of',
+};
+export function describeSetup({ archetype, setupId, dims, levelCount, metric, sample = false, sized = 'measured' }) {
   const entry = SETUP_NOUN[setupId];
   if (!entry) return '';
   const [name, plural] = entry;
@@ -592,7 +603,7 @@ export function describeSetup({ archetype, setupId, dims, levelCount, metric, sa
   const size = ROOMY_ARCHETYPES.has(archetype) && dims.d_in
     ? `${ft(dims.w_in, metric)} × ${ft(dims.d_in, metric)} and ${ft(dims.h_in, metric)} tall`
     : `${ft(dims.w_in, metric)} wide and ${ft(dims.h_in, metric)} tall`;
-  return `Your ${name}, measured at ${size}, ${plural ? 'have' : 'has'} ${count} ${noun} to work with.`;
+  return `Your ${name}, ${SIZED_AT[sized] || SIZED_AT.measured} ${size}, ${plural ? 'have' : 'has'} ${count} ${noun} to work with.`;
 }
 
 /* Swap the scenario's leading furniture claim for the measured one, keeping
@@ -1004,7 +1015,7 @@ export function projectOntoArchetype(plan, archetype, setupId, opts = {}) {
 
   // Prose and product needs that name a surface this setup does not have.
   plan.summary = rewriteForSurfaces(rewriteOpening(plan.summary, describeSetup({
-    archetype, setupId, dims: opts.dims, levelCount: plan.map.length, metric: opts.metric, sample: opts.sample,
+    archetype, setupId, dims: opts.dims, levelCount: plan.map.length, metric: opts.metric, sample: opts.sample, sized: opts.sized,
   })), archetype, setupId);
   scrubSurfaceProse(plan, archetype, setupId);
 

@@ -19,12 +19,13 @@ const FLY_MS=450;
 const CLOSE=1.15;      // this much nearer than the opening view counts as zoomed in
 const FREE=1.6;        // and by here every corner of the unit can be reached
 const LEVEL=0.2;       // how far down it looks into a shelf, as a sine
+const FRONT_LIFT=0.12; // square on, but from a little above, so a shelf has a top
 const STEP=1.45;       // one press of a zoom button
 
 const reduced=()=>typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n));
 
-export function createMoveAbout({ camera, controls, surfaces, items, box, apart, requestRender, moved }){
+export function createMoveAbout({ camera, controls, surfaces, items, box, apart, requestRender, moved, fitFor }){
   const centre=controls.target.clone();
   let rest=camera.position.distanceTo(controls.target);
   let flight=null, listener=null, told='', onFrame=null;
@@ -71,9 +72,9 @@ export function createMoveAbout({ camera, controls, surfaces, items, box, apart,
     return to;
   }
 
-  function flyTo(target,d,low=Infinity){
+  function flyTo(target,d,low=Infinity,from=null){
     moved();      // by button is still by hand: a rebuild keeps this view
-    const dir=camera.position.clone().sub(controls.target).normalize();
+    const dir=from?from.clone().normalize():camera.position.clone().sub(controls.target).normalize();
     /* Into a shelf the look is nearly level: from the opening view's height
        the board above hides the back half of it. */
     if(dir.y>low){ const flat=Math.hypot(dir.x,dir.z)||1, k=Math.sqrt(1-low*low)/flat; dir.set(dir.x*k,low,dir.z*k); }
@@ -148,10 +149,20 @@ export function createMoveAbout({ camera, controls, surfaces, items, box, apart,
     if(apart.active()) apart.fit(); else flyTo(centre,rest);
   }
 
+  /* Square on, seen whole: the way a cabinet is looked at in the kitchen. Never
+     so near that it counts as zoomed in. */
+  function front(){
+    if(apart.active()) return;
+    on=-1;
+    const dir=new THREE.Vector3(0,FRONT_LIFT,1), d=Math.max(fitFor?fitFor(dir):rest,rest/CLOSE*1.02);
+    controls.maxDistance=Math.max(controls.maxDistance,d*1.05);
+    flyTo(centre,d,Infinity,dir);
+  }
+
   const onStart=()=>{ flight=null; on=-1; };
   controls.addEventListener('start',onStart);
 
-  return { tick, zoom, step, whole, state, zoomed, goTo,
+  return { tick, zoom, step, whole, front, state, zoomed, goTo,
     stops:()=>stops.map(s=>s.name),
     /* The opening view, set again when the frame changes shape. */
     settle(){ if(!apart.active()) rest=Math.max(camera.position.distanceTo(controls.target),1); },

@@ -199,8 +199,8 @@ export function playableClip(man, key){
 }
 
 /* Upgrade [data-step-media] slots to real clips as they scroll into view.
-   The inline SVG stays in the DOM until the clip actually plays, and comes
-   back if playback errors — the fallback is never a blank box. */
+   The inline SVG stays on show until the clip actually plays, and comes
+   back if it stops or errors — the fallback is never a blank box. */
 export async function hydrateStepMedia(root=document){
   // The SVG scenes hold still under prefers-reduced-motion (CSS strips their
   // animations); an autoplaying clip would bring that motion right back, so
@@ -217,13 +217,22 @@ export async function hydrateStepMedia(root=document){
     if(!clip||el.querySelector('video')) return;
     const v=document.createElement('video');
     v.muted=true; v.loop=true; v.autoplay=true; v.playsInline=true;
+    // iPhone reads these two off the markup, not off the properties.
+    v.defaultMuted=true; v.setAttribute('playsinline','');
     v.preload='none'; v.setAttribute('aria-hidden','true');
-    v.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:contain';
-    v.onerror=()=>v.remove();                    // SVG underneath takes over again
-    v.oncanplay=()=>el.classList.add('has-clip'); // CSS hides the SVG only now
+    v.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0';
+    v.onerror=()=>{ v.remove(); el.classList.remove('has-clip'); };  // the SVG takes over again
+    /* Only while it is moving. A clip that loads but may not play (an iPhone
+       saving power) stood on its first frame over the drawing, and the first
+       frame of "put it on the shelf" shows the shelf empty. */
+    const show=(on)=>{ v.style.opacity=on?'1':'0'; el.classList.toggle('has-clip',on); };
+    v.onplaying=()=>show(true);
+    v.onpause=()=>show(false);
     v.src=clip.file;
     el.style.position='relative';
     el.appendChild(v);
+    const started=v.play();
+    if(started&&started.catch) started.catch(()=>{});   // not allowed to: the drawing stays
   };
   if(typeof IntersectionObserver==='undefined'){ pending.forEach(attach); return; }
   const io=new IntersectionObserver((entries)=>{

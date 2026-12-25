@@ -27,7 +27,7 @@ import { buildWallView, attachWallDrag, wallViewFits, itemIdFor } from '../wallV
 import { PART_LAYOUTS } from '../wallParts.js';
 import { libraryFor, cleanItemName, SIZE_ORDER, SIZE_WORD } from '../itemLibrary.js';
 import { initApart, openApart, closeApart, isApart, apartAt, resizeApart, canLookInside } from './viewer3dApart.js';
-import { initAround, followView, showGuide, guideOpen } from './viewer3dAround.js';
+import { initAround, followView, showGuide, guideOpen, coveredByButtons } from './viewer3dAround.js';
 import { insideLine } from '../contentsExamples.js';
 import { cleanEdits, lineOf, moveEdits, addThing, addBin, removeThing, renameThing, addInside, removeInside, renameInside, clearInside } from '../arrangeEdits.js';
 import { lowerRowFor, aboveEye, keepLowKind, keepLowWord } from '../keepLow.js';
@@ -1029,7 +1029,7 @@ function buildView({ geometry, map, resolved, placements }){
   }else{
     wallTop=null; moveBarWords(false);
     if(wallHost) delete wallHost.dataset.layout;
-    view=_buildScene({ geometry, map, placements, containers:binsCarried(), extras:ownCarried(), edits:editsCarried(), canvas, layout:resolved, organizerPlan:organizerPlan() });
+    view=_buildScene({ geometry, map, placements, containers:binsCarried(), extras:ownCarried(), edits:editsCarried(), canvas, layout:resolved, organizerPlan:organizerPlan(), insets:coveredByButtons });
     canvas.dataset.layout=resolved.type;
     detach=_attachDrag(view, dragOptions(kids));
   }
@@ -1037,6 +1037,8 @@ function buildView({ geometry, map, resolved, placements }){
   initApart(takeApart, !wall);
   initAround(noHover());
   followView(wall?null:view);
+  // The buttons over the drawing are settled only now, and it fits below them.
+  if(!wall&&view.setSize) view.setSize();
 }
 
 /* Take the 3D drawing apart (viewer3dApart.js), or go straight to one box of
