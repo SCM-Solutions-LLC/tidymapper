@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { overviewOf, shortLabels } from '../js/planOverview.js';
+import { overviewOf, overviewHtml, shortLabels, stock } from '../js/planOverview.js';
 import { placementFor } from '../js/placement.js';
 import { mergeRepeats, normalizeAi } from '../js/plan.js';
 
@@ -100,4 +100,23 @@ test('a saved space loses the repeat when it opens, unless its owner arranged it
   assert.equal(open(null), 1);
   // An arrangement finds a thing by its place in the row, so nothing moves up.
   assert.equal(open({ version: 3 }), 2);
+});
+
+/* Saawan, 12-25, on the first version: "it makes it seem like there is sooo
+   much space available and you're only having one object per shelf". */
+test('a shelf shows everything the plan puts there, and more of what comes in numbers', () => {
+  assert.deepEqual(stock(['Potatoes', 'Carrots', 'Fresh produce'], 5), ['Potatoes', 'Potatoes', 'Carrots', 'Carrots', 'Fresh produce']);
+  assert.deepEqual(stock(['Ketchup', 'Mustard jar'], 5), ['Ketchup', 'Mustard jar'], 'one jar became several');
+  assert.deepEqual(stock(['Hot sauce bottles', 'Swiss'], 4), ['Hot sauce bottles', 'Hot sauce bottles', 'Hot sauce bottles', 'Swiss']);
+  // More things than room are all still there.
+  assert.equal(stock(['Butter', 'Bread', 'Ketchup', 'Mustard'], 3).length, 4);
+  const plan = mergeRepeats(saved());
+  const html = overviewHtml(plan.map, placementFor(plan.map, { layout: plan.layout, archetype: 'fridge' }), { layout: plan.layout, archetype: 'fridge', setup: 'frenchdoor', space: 'fridge' });
+  const spots = html.split('<button').slice(1);
+  assert.equal(spots.length, plan.map.length);
+  for (const spot of spots) {
+    const row = plan.map[Number(/data-row="(\d+)"/.exec(spot)[1])];
+    const shown = (spot.match(/<svg/g) || []).length;
+    assert.ok(shown >= Math.max(row.items.length, 3), `${row.lv} shows ${shown}`);
+  }
 });

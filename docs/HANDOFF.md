@@ -17,8 +17,10 @@ Owner, on a shared fridge plan: "why are there two different visuals of the
 fridge?" Tests: `tests/plan-overview.test.mjs`, `tests/e2e/plan-pictures.spec.mjs`.
 
 - **The masthead is a map of the unit** (`js/planOverview.js`): doors, shelves,
-  drawers and freezer where they are, one picture and a word or two each. A press
-  goes to that shelf in "Where things go" (`showShelf`). The old SVG plate, which
+  drawers and freezer where they are, a word or two each, and every thing the plan
+  puts there. Things that come in numbers repeat to fill the shelf (`stock`): with
+  one picture a shelf, the owner read it as an empty fridge. A press goes to that
+  shelf in "Where things go" (`showShelf`). The old SVG plate, which
   printed every zone until it was cut off, is gone.
 - **A saved plan is never analyzed again**, so a server repair never reaches it.
   `mergeRepeats` (`js/plan.js`) applies the one-home rule when a plan opens, and
