@@ -14,7 +14,7 @@ trail `main`. When it and `git log --oneline -20` disagree, git is right
 ## A ceiling on AI spending (2026-12-25)
 
 One daily and one monthly amount cover every AI call, signed in or not.
-`_shared/aiSpend.js`, migration `20261225193000`, `tests/ai-spend.test.mjs`.
+`_shared/aiSpend.js`, migration `20261225193035`, `tests/ai-spend.test.mjs`.
 
 - **Changing the amounts needs no deploy:** `update public.ai_spend_limits set
   daily_usd = 5, monthly_usd = 30;`. Zero turns the AI off. What was spent, and on
