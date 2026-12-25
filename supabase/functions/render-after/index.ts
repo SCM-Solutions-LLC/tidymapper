@@ -4,6 +4,7 @@ import { adminClient, getCaller } from '../_shared/auth.ts';
 import { checkAndLog, RateLimitError } from '../_shared/ratelimit.ts';
 import { buildRenderBrief } from '../_shared/renderBrief.js';
 import { refundUsage } from '../_shared/usageRefund.js';
+import { GEMINI_RENDER_USD, reserveSpend, SpendCapError, spendCapBody } from '../_shared/aiSpend.js';
 
 const GEMINI_MODEL = 'gemini-2.5-flash-image';
 /* Two limits, because they are two different questions.
@@ -138,6 +139,20 @@ Deno.serve(async (req) => {
     hasSavedPhoto = !!media;
   }
 
+  /* What everyone together may spend, signed in or not (_shared/aiSpend.js). */
+  let spend: Awaited<ReturnType<typeof reserveSpend>>;
+  try {
+    spend = await reserveSpend(admin, 'render-after');
+  } catch (e) {
+    if (e instanceof SpendCapError) {
+      console.error('render-after: AI budget reached', e.scope);
+      return await spent(429, spendCapBody(e));
+    }
+    console.error('ai spend check failed', e);
+    return await spent(500, { error: 'internal' });
+  }
+
+  let answered = false;
   try {
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
@@ -192,6 +207,9 @@ Deno.serve(async (req) => {
       }
       return await spent(502, { error: 'upstream', status: res.status });
     }
+    // Billed from here on, whether or not the answer turns out usable.
+    answered = true;
+    spend.add(GEMINI_RENDER_USD);
     const data = await res.json();
     const parts = data?.candidates?.[0]?.content?.parts ?? [];
     const imagePart = parts.find((p: Record<string, unknown>) => p.inline_data || p.inlineData);
@@ -284,9 +302,12 @@ Deno.serve(async (req) => {
        preview took too long rather than that the service is unreachable. */
     if (e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError')) {
       console.error('render-after timed out after', RENDER_BUDGET_MS, 'ms');
+      if (!answered) spend.add(GEMINI_RENDER_USD);
       return await spent(504, { error: 'upstream_timeout' });
     }
     console.error('render-after failed', e);
     return await spent(502, { error: 'upstream_unreachable' });
+  } finally {
+    await spend.settle();
   }
 });

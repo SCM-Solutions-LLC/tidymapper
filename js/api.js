@@ -53,6 +53,15 @@ export function waitText(seconds){
   return 'tomorrow';
 }
 
+/* When the site-wide AI budget (supabase _shared/aiSpend.js) is back. It
+   renews on a UTC day or month, so a wait of days is given as the date where
+   the reader is; waitText would call three weeks "tomorrow". */
+export function budgetBackText(seconds, now = Date.now()){
+  const s = Number(seconds);
+  if(!(s >= 86400)) return waitText(seconds);
+  return `on ${new Date(now + s*1000).toLocaleDateString('en-US', { month:'long', day:'numeric' })}`;
+}
+
 /**
  * @param {string} name
  * @param {unknown} body
@@ -89,6 +98,11 @@ async function callFn(name, body, { signal }={}){
       /* The wait goes into the message, because that is the one thing the
          person can act on and the one thing this used to leave out. */
       const retryAfterSeconds = (data && Number(data.retryAfterSeconds) > 0) ? Number(data.retryAfterSeconds) : null;
+      if(data && data.error === 'ai_budget'){
+        throw new ApiError(`${LIMIT_SUBJECT[name] || 'This'} is paused for now. TidyMapper is free, and its AI budget is used up. Try again ${budgetBackText(retryAfterSeconds)}.`, {
+          code:'ai_budget', retryAfterSeconds,
+        });
+      }
       throw new ApiError(`${LIMIT_SUBJECT[name] || 'Request'} limit reached for now. Try again ${waitText(retryAfterSeconds)}.`, {
         code:'rate_limited', retryAfterSeconds,
       });
@@ -183,6 +197,15 @@ export function analysisFailureCopy(message, failure){
       detail: `Your photos were not looked at. Try again ${waitText(failure.retryAfterSeconds)}. ${basis}`,
     };
   }
+  /* Everyone's budget, not this person's limit: they did nothing to use it up,
+     and trying again before it renews cannot work, so no Retry is offered. */
+  if(failure && failure.code==='ai_budget'){
+    return {
+      heading: 'Photo plans are paused for now.',
+      detail: `TidyMapper is free, and its AI budget is used up, so your photos were not looked at. Try again ${budgetBackText(failure.retryAfterSeconds)}. ${basis}`,
+      noRetry: true,
+    };
+  }
   return {
     heading: 'We couldn\u2019t analyze your photos this time.',
     detail: `${message || ''} ${basis}`.trim(),
@@ -190,7 +213,7 @@ export function analysisFailureCopy(message, failure){
 }
 
 export function renderAfterErrorMessage(error){
-  if(error && error.code==='rate_limited') return error.message;
+  if(error && (error.code==='rate_limited' || error.code==='ai_budget')) return error.message;
   if(error && error.code==='preview_misconfigured'){
     return 'Photo preview is temporarily offline while its AI connection is repaired.';
   }

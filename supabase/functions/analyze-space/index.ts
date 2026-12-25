@@ -3,6 +3,7 @@ import { readJsonObject } from '../_shared/body.js';
 import { adminClient, getCaller } from '../_shared/auth.ts';
 import { checkAndLog, RateLimitError } from '../_shared/ratelimit.ts';
 import { refundUsage, analyzeFailureRefundable } from '../_shared/usageRefund.js';
+import { ANALYZE_ATTEMPT_USD, claudeCostUsd, reserveSpend, SpendCapError, spendCapBody } from '../_shared/aiSpend.js';
 import { readModelReply, retryTurns } from '../_shared/modelReply.js';
 import { validatePlan, stepRangeFor, effortUntouched, listConfirmed as hasConfirmedList, planQuality, SPOTTED_MAX, STEP_ROWS_MAX, WALLS, usableShelfDepth, ARCHETYPES, FRIDGE_SETUPS,
          KID_REACH_IN, YOUNG_KID_MAX_AGE, STEP_TASK_MAX_WORDS, STEP_WHY_MAX_WORDS,
@@ -229,6 +230,21 @@ Deno.serve(async (req) => {
     return json(req, 500, { error: 'internal' });
   }
 
+  /* What everyone together may spend, signed in or not (_shared/aiSpend.js).
+     After the caller's own limit, whose allowance goes back when this says no. */
+  let spend: Awaited<ReturnType<typeof reserveSpend>>;
+  try {
+    spend = await reserveSpend(admin, 'analyze-space');
+  } catch (e) {
+    await refundUsage(admin, 'analyze-space', caller);
+    if (e instanceof SpendCapError) {
+      console.error('analyze-space: AI budget reached', e.scope);
+      return json(req, 429, spendCapBody(e));
+    }
+    console.error('ai spend check failed', e);
+    return json(req, 500, { error: 'internal' });
+  }
+
   /* Every rule validatePlan enforces per-request, restated to the model in its
      own terms. The prompt used to describe these approximately — "6-9 steps",
      safety rules that "apply when kids are present" — while the validator
@@ -425,7 +441,9 @@ Deno.serve(async (req) => {
 
   async function callModelOnce(messages: unknown[], timeoutMs: number): Promise<ModelResult> {
     let res: Response;
-    let data: { content?: { type: string; text?: string }[]; stop_reason?: string };
+    let data: { content?: { type: string; text?: string }[]; stop_reason?: string; usage?: unknown };
+    // True while an answer is on its way and its cost is not yet known.
+    let owed = false;
     try {
       res = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
@@ -457,10 +475,15 @@ Deno.serve(async (req) => {
         return { ok: false, retryable: false, status: 502, error: 'upstream', detail: detail.slice(0, 300) };
       }
       // The abort also cuts the body stream, so reading it belongs in here.
+      owed = true;
       data = await res.json();
+      owed = false;
+      spend.add(claudeCostUsd(data.usage) ?? ANALYZE_ATTEMPT_USD);
     } catch (e) {
       const name = (e as { name?: string })?.name;
-      if (name === 'TimeoutError' || name === 'AbortError') {
+      const gaveUp = name === 'TimeoutError' || name === 'AbortError';
+      if (gaveUp || owed) spend.add(ANALYZE_ATTEMPT_USD);
+      if (gaveUp) {
         return {
           ok: false, retryable: false, status: 504, error: 'upstream_timeout',
           detail: `no complete response within ${Math.round(timeoutMs / 1000)}s`,
@@ -544,5 +567,7 @@ Deno.serve(async (req) => {
   } catch (e) {
     console.error('analyze-space failed', requestId, e);
     return json(req, 502, { error: 'upstream_unreachable' });
+  } finally {
+    await spend.settle();
   }
 });

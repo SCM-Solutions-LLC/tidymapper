@@ -144,7 +144,9 @@ export async function runPhotoScan(){
        one in the step. Leaving them would plan from photos the user
        removed; the user answers the questions themselves instead. */
     retractScanAnswers();
-    setNote(e && e.code === 'rate_limited'
+    setNote(e && e.code === 'ai_budget'
+      ? 'We cannot read photos right now, because our AI budget is used up. Answer the next questions and your plan will be based on those.'
+      : e && e.code === 'rate_limited'
       ? 'We will read your photos when we build the plan. For now, answer the next questions yourself.'
       : 'We could not read your photos just now. They still go into your plan, so carry on.');
   }finally{

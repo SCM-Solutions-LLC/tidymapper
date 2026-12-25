@@ -3,6 +3,7 @@ import { readJsonObject } from '../_shared/body.js';
 import { adminClient, getCaller } from '../_shared/auth.ts';
 import { checkAndLog, RateLimitError } from '../_shared/ratelimit.ts';
 import { refundUsage } from '../_shared/usageRefund.js';
+import { claudeCostUsd, HOLD_USD, reserveSpend, SpendCapError, spendCapBody } from '../_shared/aiSpend.js';
 import { readModelReply } from '../_shared/modelReply.js';
 import { sanitizeUntrusted, INJECTION_GUARD } from '../_shared/promptContext.js';
 import { normalizeScan, DOOR_SPOTS, SCAN_CONTAINERS, SCAN_ITEMS_MAX, SCAN_SHELVES_MAX, SCAN_WALLS } from '../_shared/scanSchema.js';
@@ -119,6 +120,21 @@ Deno.serve(async (req) => {
     return json(req, 500, { error: 'internal' });
   }
 
+  /* What everyone together may spend, signed in or not (_shared/aiSpend.js).
+     After the caller's own limit, whose allowance goes back when this says no. */
+  let spend: Awaited<ReturnType<typeof reserveSpend>>;
+  try {
+    spend = await reserveSpend(admin, 'scan-space');
+  } catch (e) {
+    await refundUsage(admin, 'scan-space', caller);
+    if (e instanceof SpendCapError) {
+      console.error('scan-space: AI budget reached', e.scope);
+      return json(req, 429, spendCapBody(e));
+    }
+    console.error('ai spend check failed', e);
+    return json(req, 500, { error: 'internal' });
+  }
+
   const ctx = body.context ?? {};
   const setups = labels(ctx.setups, 'id') as { id: string; label: string }[];
   const categories = labels(ctx.categories) as string[];
@@ -138,6 +154,8 @@ Deno.serve(async (req) => {
   });
 
   const requestId = crypto.randomUUID();
+  // True while an answer is on its way and its cost is not yet known.
+  let owed = false;
   try {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -160,7 +178,10 @@ Deno.serve(async (req) => {
       await refundUsage(admin, 'scan-space', caller);
       return json(req, 502, { error: 'upstream' });
     }
-    const data = await res.json() as { content?: { type: string; text?: string }[]; stop_reason?: string };
+    owed = true;
+    const data = await res.json() as { content?: { type: string; text?: string }[]; stop_reason?: string; usage?: unknown };
+    owed = false;
+    spend.add(claudeCostUsd(data.usage) ?? HOLD_USD['scan-space']);
     /* A refusal is a billed answer the photos can steer, so it is not
        refunded (the same rule as analyze-space). A cut-off or unreadable
        answer is refunded: the caller got nothing usable, and the scan is a
@@ -178,7 +199,12 @@ Deno.serve(async (req) => {
   } catch (e) {
     const name = (e as { name?: string })?.name;
     console.error('scan-space failed', requestId, name, String(e).slice(0, 200));
+    const timedOut = name === 'TimeoutError' || name === 'AbortError';
+    // Given up on, but billed: the visitor's allowance goes back, the cost stays.
+    if (timedOut || owed) spend.add(HOLD_USD['scan-space']);
     await refundUsage(admin, 'scan-space', caller);
-    return json(req, name === 'TimeoutError' || name === 'AbortError' ? 504 : 502, { error: 'upstream_unreachable' });
+    return json(req, timedOut ? 504 : 502, { error: 'upstream_unreachable' });
+  } finally {
+    await spend.settle();
   }
 });

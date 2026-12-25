@@ -142,6 +142,13 @@ try {
    was turned away proved nothing, and a check that reports success when it
    never ran is the exact shape of vacuous test this repo keeps finding. So:
    retry once, then fail loudly if it still cannot get through. */
+if (result.status === 429 && result.payload?.error === 'ai_budget') {
+  failCanary(
+    `the site's AI budget for the ${result.payload.scope} is used up`,
+    'Visitors get plans from their answers, not their photos, until it renews.\n'
+    + 'Where it went: public.ai_spend. The amounts: public.ai_spend_limits.',
+  );
+}
 if (result.status === 429) {
   const wait = Math.max(1, Number(result.payload?.retryAfterSeconds) || RETRY_WAIT_MS / 1000);
   log(`Rate limited; waiting ${wait}s to retry once.`);

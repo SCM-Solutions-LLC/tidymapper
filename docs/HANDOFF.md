@@ -11,6 +11,22 @@ section condensed here) is in [`docs/handoff-archive.md`](handoff-archive.md).
 trail `main`. When it and `git log --oneline -20` disagree, git is right
 (CLAUDE.md). Re-derive specifics before acting on them (open item 8).
 
+## A ceiling on AI spending (2026-12-25)
+
+One daily and one monthly amount cover every AI call, signed in or not.
+`_shared/aiSpend.js`, migration `20261225193000`, `tests/ai-spend.test.mjs`.
+
+- **Changing the amounts needs no deploy:** `update public.ai_spend_limits set
+  daily_usd = 5, monthly_usd = 30;`. Zero turns the AI off. What was spent, and on
+  what, is in `public.ai_spend`. Days and months are UTC.
+- **Each call holds its worst case first**, then records what it was billed, so
+  calls already running cannot push the total over. A change of model, token limit
+  or photo count must change the holds too; a test works them out again.
+- **The migration goes in before the functions deploy.** Without it they refuse
+  to call a model, on purpose, and every plan is a fallback plan.
+- **At the ceiling** the visitor gets a plan from their answers, a banner that
+  says when photo plans are back, and no Retry link. The canary fails that day.
+
 ## One drawing at the top of the plan (2026-12-25)
 
 Owner, on a shared fridge plan: "why are there two different visuals of the
