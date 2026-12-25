@@ -12,7 +12,7 @@
    makes it seem like there is sooo much space available". So a shelf shows
    everything the plan puts there, and more of whatever comes in numbers. */
 import { escapeHtml } from './ui.js';
-import { itemPicture, pictureFor } from './itemPictures.js';
+import { groupPicture, itemPicture, pictureFor } from './itemPictures.js';
 import { levelLabel } from './placement.js';
 
 /* A shelf holding several of one kind of food is called by the kind. Only
@@ -66,6 +66,38 @@ export function stock(things, slots) {
     for (let i = 0; i < shown.length && left > 0; i++) if (comesInNumbers(shown[i])) { many[i] += 1; left -= 1; }
   }
   return shown.flatMap((name, i) => Array(many[i]).fill(name));
+}
+
+/* A shelf its owner arranged (js/arrangedPlan.js): the front row, what stands
+   behind it and what is at the back, each with its stacks, its risers and its
+   bins. What was arranged is all there; where a row has room left, more of
+   what comes in numbers stands beside its own. */
+const alone = (s) => !s.bin && !s.riser && !s.above.length;
+function ranksOf(stands, across) {
+  return [2, 1, 0].map((n) => ({ n, lane: stands.filter((s) => s.lane === n) })).filter((l) => l.lane.length).map(({ n, lane }) => {
+    let row = lane;
+    // More than there is width for: one of each is enough to say what is here.
+    if (row.length > across) row = row.filter((s, i) => !alone(s) || row.findIndex((o) => alone(o) && o.name === s.name) === i);
+    let left = n ? 0 : across - row.reduce((sum, s) => sum + (s.bin ? 1.5 : 1), 0);
+    const many = new Map(row.map((s) => [s, 0]));
+    const more = row.filter((s, i) => !s.bin && comesInNumbers(s.name) && row.findIndex((o) => !o.bin && o.name === s.name) === i);
+    while (left >= 1 && more.length) for (const s of more) if (left >= 1) { many.set(s, many.get(s) + 1); left -= 1; }
+    return { n, row: row.flatMap((s) => [s, ...Array(many.get(s)).fill({ lane: n, name: s.name, above: [], under: '', riser: false, bin: null })]) };
+  });
+}
+const standPicture = (s, surface) => (alone(s) ? itemPicture(s.name, surface)
+  : s.bin ? groupPicture({ names: s.bin, bin: true }, surface)
+    : groupPicture({ names: [s.name, ...s.above], riser: s.riser, under: s.under }, surface));
+const inWords = (s) => (s.bin ? `${s.bin.join(', ') || 'nothing yet'} in ${s.name === 'Bin' ? 'a bin' : `“${s.name}”`}`
+  : [...s.above].reverse().concat(s.name).join(' on ') + (s.under ? ` on a riser over ${s.under}` : s.riser ? ' on a riser' : ''));
+/* What the pictures of an arranged shelf show, for someone who hears it. */
+function saidOf(stands) {
+  const deep = stands.some((s) => s.lane > 0);
+  const named = [['At the front', 0], ['Behind', 1], ['At the back', 2]].map(([word, n]) => {
+    const said = [...new Set(stands.filter((s) => s.lane === n).map(inWords))];
+    return said.length ? `${deep ? `${word}: ` : ''}${said.join(', ')}` : '';
+  }).filter(Boolean);
+  return deep || !stands.every(alone) ? `${named.join('. ')}. ` : '';
 }
 
 const SIDES = ['left', 'run-a', 'back', 'run-b', 'right'];
@@ -129,18 +161,22 @@ export function overviewHtml(rows, placement, about = {}) {
   /* A spot standing two or three times as tall as the shelves beside it is
      filled upwards: what comes in numbers has more of itself above it. */
   const spot = (across, deep) => (i) => {
-    const m = rows[i], { label, things } = labels[i];
+    const m = rows[i], { things } = labels[i], stands = m.stands;
     const lv = levelLabel(m.lv);
+    const label = stands && !stands.length ? lv : labels[i].label;
     const tallBin = deep > 1 && m.surface === 'door';
     const front = stock(things.length ? things : [label], tallBin ? across * 2 - 1 : across);
     const pics = (list) => list.map((name) => itemPicture(name, m.surface)).join('');
+    // What hangs from a rod hangs side by side, however it was arranged.
+    const arranged = stands && (!stands.length || (m.surface !== 'rod' && (!stands.every(alone) || stands.some((s) => s.lane > 0))));
     // In a tall door bin the tail of the list stands behind, in the gaps.
-    const ranks = tallBin ? [pics(front.slice(across)), pics(front.slice(0, across))].filter(Boolean)
+    const ranks = arranged ? [] : tallBin ? [pics(front.slice(across)), pics(front.slice(0, across))].filter(Boolean)
       : Array.from({ length: !front.some(comesInNumbers) ? 1 : m.surface === 'rod' ? Math.min(2, deep) : deep }, (_, back) => front.map((name) => (
         !back || comesInNumbers(name) ? itemPicture(name, m.surface) : '<i class="ip"></i>')).join('')).reverse();
     return `<button type="button" class="ov-spot" data-row="${Number.isInteger(m.shelfIndex) ? m.shelfIndex : i}" data-surface="${escapeHtml(m.surface || 'shelf')}"`
-      + ` aria-label="${escapeHtml(`${label}, ${lv}. Show this spot`)}"><span class="ov-name">${escapeHtml(label)}</span>`
-      + ranks.map((r) => `<span class="ov-rank">${r}</span>`).join('') + '</button>';
+      + ` aria-label="${escapeHtml(`${label === lv ? lv : `${label}, ${lv}`}. ${!arranged ? '' : saidOf(stands) || 'Nothing here. '}Show this spot`)}"><span class="ov-name">${escapeHtml(label)}</span>`
+      + ranks.map((r) => `<span class="ov-rank">${r}</span>`).join('')
+      + (arranged && stands.length ? `<span class="ov-own" style="--across:${across}">${ranksOf(stands, across).map(({ row }, i, all) => `<span class="ov-rank" data-back="${all.length - 1 - i}">${row.map((s) => standPicture(s, m.surface)).join('')}</span>`).join('')}</span>` : '') + '</button>';
   };
   const box = (cls, list, across) => {
     if (!list || !list.length) return '';

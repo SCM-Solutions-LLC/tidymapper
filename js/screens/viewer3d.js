@@ -6,7 +6,7 @@ import { activeGeometry, activeMapV2, activeProductNeeds } from '../plan.js';
 import { LEVEL_NOUN, SETUP_NOUN } from '../setupStructure.js';
 import { PRODUCT_TYPES } from '../plan.js';
 import { TYPE_LABEL, shelfDepthFor, setLiveLayoutOverride, loadCatalog, catalogProducts, inSpace, fitFor } from '../catalog.js';
-import { addProductNeed } from './results.js';
+import { addProductNeed, redrawShelves } from './results.js';
 import { getSession } from '../auth.js';
 import { updateSpacePatch } from '../db.js';
 import { resolveLayout, chipArchetypesFor, ARCHETYPE_LABELS } from '../layout.js';
@@ -423,6 +423,15 @@ function showMoveBar(item, where){
     }
     if(at&&at.back&&where) where+=', back';
   }
+  const pile=detach&&detach.stackOf?detach.stackOf():null, stack=bar.querySelector('[data-move="stack"]');
+  if(stack){
+    stack.classList.toggle('hide', !pile);
+    if(pile){
+      stack.textContent=pile.on?'Take down':'Stack';
+      stack.setAttribute('aria-label', pile.on?`Take it off ${pile.on}`:`Put it on top of ${pile.onto}`);
+      stack.title=stack.getAttribute('aria-label');
+    }
+  }
   showOrganizerDetail(item);
   const look=bar.querySelector('[data-move="look"]');
   if(look) look.classList.toggle('hide', !(mode==='3d'&&canLookInside(item)));
@@ -801,6 +810,7 @@ function initMoveBar(){
       return;
     }
     if(move==='rename'){ openRename(); return; }
+    if(move==='stack'){ if(detach.toStack) detach.toStack(); return; }
     if(move==='depth'){
       const at=detach.depthOf&&detach.depthOf();
       if(!at) return;
@@ -1436,6 +1446,8 @@ function markDirty(){
   if(btn) btn.disabled=false;
 }
 
+const risersShown=()=>view.items.filter(i=>view.kind==='wall'?i.riserKind:i.userData.organizer&&i.userData.organizer.userData.type==='riser')
+  .map(i=>String(i.userData.itemId));
 export function saveArrangement(){
   if(!view) return;
   /* Defence in depth behind the hidden button: persistGuestDraft early-returns
@@ -1447,6 +1459,8 @@ export function saveArrangement(){
     version:ARRANGEMENT_VERSION,geometry,placements:placementsWithSpots(),containers:binsCarried(),extras:ownCarried(),
     // Names, box lists and removals made here, when there are any.
     ...(Object.keys(editsCarried()).length?{ contents:editsCarried() }:{}),
+    // Which things stand on a riser, for the plan's own drawing.
+    risers:risersShown(),
     layoutOverride,lSide:lSideChoice,shelfPlacement,
     // The wall of a walk-in or an L last faced in the wall view, to open on next time.
     ...(wallFace?{ faceWall:wallFace }:{}),
@@ -1456,11 +1470,13 @@ export function saveArrangement(){
   dirty=false;
   const btn=document.getElementById('v3d-save');
   if(btn) btn.disabled=true;
+  redrawShelves();
   toast('Arrangement saved');
 }
 
 export function resetArrangement(){
   state.arrangement=null;
+  redrawShelves();
   filledAnyway.clear();
   wallBins=null; wallOwn=null; wallEdits=null; undoTo=null;
   layoutOverride=null;
