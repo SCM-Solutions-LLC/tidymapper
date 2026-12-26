@@ -2,9 +2,8 @@
    operator and stays named where the law or the reader needs it (terms,
    privacy, the dated line on each policy page, the copyright line), but no
    page links to the company site or credits it as the builder, and search
-   metadata names TidyMapper. Every page
-   footer gives TidyMapper's own address; the older company address still
-   appears in the text of the policy pages. */
+   metadata names TidyMapper. The contact
+   address is TidyMapper's own everywhere a reader sees one. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -42,13 +41,15 @@ test('the sign-in email template does not promote the company', () => {
   assert.doesNotMatch(read('supabase/templates/otp-email.html'), /built by/i);
 });
 
-test('page footers give the TidyMapper address, not the company one', () => {
+test('every contact address a reader sees is the TidyMapper one', () => {
+  for (const f of [...pages, 'supabase/templates/otp-email.html']) {
+    assert.doesNotMatch(read(f), /contact@scmsolutions\.org/, `${f}: still shows the company address`);
+  }
   const footers = pages
     .map(f => [f, read(f).match(/<footer[\s\S]*?<\/footer>/)?.[0] ?? ''])
     .filter(([, footer]) => footer.includes('mailto:'));
   assert.ok(footers.length >= 8, 'footer contact lines have gone missing');
   for (const [f, footer] of footers) {
     assert.match(footer, /mailto:contact@tidymapper\.com">contact@tidymapper\.com</, `${f}: footer address`);
-    assert.doesNotMatch(footer, /contact@scmsolutions\.org/, `${f}: footer still shows the company address`);
   }
 });
