@@ -707,8 +707,8 @@ The live work list; numbers are stable, full 10-13 text in the archive.
     (Amazon). The Smart Design door rack sold out at Walmart and now links to
     Target; the Brightroom can rack (14.5 in) fills the under-17-in gap.
     Walmart stock is per-location and the checker is bot-blocked on every
-    Walmart and Amazon page (12-22 run), so open those by hand. Still to
-    confirm: OXO POP medium, SimpleHouseware door organizer.
+    Walmart and Amazon page (12-22 run), so open those by hand. All 12 Amazon
+    listings could be bought 12-25, prices from the owner's screenshots.
 
 25. **Redesign follow-ups** (stages 1-3 landed 11-24). Unmade: the
     Dymo-label wordmark from the mock. `DESIGN.md` Layout, Elevation, Shapes

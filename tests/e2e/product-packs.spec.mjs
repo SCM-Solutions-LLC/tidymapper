@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test, expect } from './fixtures.mjs';
 import { restockSingleBin } from './helpers.mjs';
 
@@ -7,6 +8,9 @@ import { restockSingleBin } from './helpers.mjs';
    "2 × mDesign … 2 Pack", which is 4 bins. */
 
 const SET = 'mdesign-open-front-bin-xl-2pk'; // "pack": 2 in data/catalog.json
+const PRICE = JSON.parse(readFileSync(new URL('../../data/catalog.json', import.meta.url), 'utf8'))
+  .products.find((p) => p.id === SET).price_usd;
+const COST = Math.round(PRICE);
 
 test('a 2 pack for 2 bins costs one pack on the card, the list and the total', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -34,17 +38,17 @@ test('a 2 pack for 2 bins costs one pack on the card, the list and the total', a
 
   await row.locator('details.pmore summary').click();
   const option = row.locator(`select option[value="${SET}"]`);
-  await expect(option).toContainText('$24.99 for 2');
+  await expect(option).toContainText(`$${PRICE.toFixed(2)} for 2`);
   await row.locator('select').selectOption(SET);
 
-  await expect(row.locator('.cost')).toHaveText('$25');
+  await expect(row.locator('.cost')).toHaveText(`$${COST}`);
   await expect(row.locator('.ppack')).toHaveText('1 pack of 2');
   await expect(summary).toContainText('mDesign');
   await expect(summary).not.toContainText(/^\d+ × /);
-  await expect(summary.locator('.qcost')).toHaveText('$25');
+  await expect(summary.locator('.qcost')).toHaveText(`$${COST}`);
   // Each figure is rounded on its own, so the total can land a dollar off their sum.
   const totalAfter = Number((await page.locator('#res-shop-total').textContent()).replace(/[^0-9]/g, ''));
-  expect(Math.abs(totalAfter - (totalBefore - singleCost + 25)), `total went ${totalBefore} to ${totalAfter}`).toBeLessThanOrEqual(1);
+  expect(Math.abs(totalAfter - (totalBefore - singleCost + COST)), `total went ${totalBefore} to ${totalAfter}`).toBeLessThanOrEqual(1);
   // The Cost tile reads the same ticked products.
   await expect(page.locator('#kpi-cost')).toHaveText(`$0 / $${totalAfter}`);
   expect(errors).toEqual([]);
