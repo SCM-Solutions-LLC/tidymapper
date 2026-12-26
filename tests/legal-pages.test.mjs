@@ -127,7 +127,7 @@ test('every legal document is dated and says how to reach a human', () => {
       `${file}: no effective or last-reviewed date`,
     );
     assert.ok(
-      src.includes('mailto:contact@scmsolutions.org'),
+      src.includes('mailto:contact@tidymapper.com'),
       `${file}: no contact address`,
     );
   }

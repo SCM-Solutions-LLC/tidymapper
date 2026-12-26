@@ -154,7 +154,7 @@ test('the 404 page is a complete page that leads somewhere', () => {
   for (const page of ['privacy.html', 'terms.html', 'security.html', 'cookies.html', 'accessibility.html', 'affiliate-disclosure.html']) {
     assert.ok(src.includes(`href="${page}"`), `404 does not link to ${page}`);
   }
-  assert.ok(src.includes('mailto:contact@scmsolutions.org'), '404 gives no way to report the bad link');
+  assert.ok(src.includes('mailto:contact@tidymapper.com'), '404 gives no way to report the bad link');
 });
 
 /* ---------- titles and descriptions, on every page ---------- */
