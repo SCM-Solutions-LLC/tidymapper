@@ -2,8 +2,9 @@
    operator and stays named where the law or the reader needs it (terms,
    privacy, the dated line on each policy page, the copyright line), but no
    page links to the company site or credits it as the builder, and search
-   metadata names TidyMapper. The contact address is deliberately not covered
-   here: it changes only once a replacement inbox is known to work. */
+   metadata names TidyMapper. Every page
+   footer gives TidyMapper's own address; the older company address still
+   appears in the text of the policy pages. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -39,4 +40,15 @@ test('the legal operator is still disclosed where it must be', () => {
 
 test('the sign-in email template does not promote the company', () => {
   assert.doesNotMatch(read('supabase/templates/otp-email.html'), /built by/i);
+});
+
+test('page footers give the TidyMapper address, not the company one', () => {
+  const footers = pages
+    .map(f => [f, read(f).match(/<footer[\s\S]*?<\/footer>/)?.[0] ?? ''])
+    .filter(([, footer]) => footer.includes('mailto:'));
+  assert.ok(footers.length >= 8, 'footer contact lines have gone missing');
+  for (const [f, footer] of footers) {
+    assert.match(footer, /mailto:contact@tidymapper\.com">contact@tidymapper\.com</, `${f}: footer address`);
+    assert.doesNotMatch(footer, /contact@scmsolutions\.org/, `${f}: footer still shows the company address`);
+  }
 });
