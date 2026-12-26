@@ -9,6 +9,8 @@
  * tests/ai-spend.test.mjs works the holds out again from the functions.
  */
 
+import { sendSpendAlert } from './spendAlert.js';
+
 /* USD per million tokens, claude-sonnet-5-5 (checked 2026-12-10). */
 export const CLAUDE_RATES = { input: 2, cacheWrite: 2.5, cacheRead: 0.1, output: 10 };
 /* gemini-2.5-flash-image, per image returned plus its input (checked 2026-12-25). */
@@ -53,6 +55,17 @@ export function claudeCostUsd(usage) {
     + output * CLAUDE_RATES.output) / 1e6;
 }
 
+/* Does not hold up the visitor's answer. Goes where feedback alerts go; that
+   address stays in the function secrets, because this repository is public. @param {any} admin @param {SpendCapError} cap */
+function alertOwner(admin, cap) {
+  const { Deno, EdgeRuntime } = /** @type {any} */ (globalThis);
+  const env = (/** @type {string} */ name) => Deno?.env.get(name);
+  const sent = sendSpendAlert(admin, cap, {
+    apiKey: env('RESEND_API_KEY'), to: env('FEEDBACK_ALERT_TO'),
+  });
+  EdgeRuntime?.waitUntil(sent);
+}
+
 /**
  * Hold a request's worst case against the ceiling. Throws SpendCapError when it
  * does not fit, and any other error when the check could not run: without it
@@ -65,7 +78,11 @@ export function claudeCostUsd(usage) {
 export async function reserveSpend(admin, fn) {
   const { data, error } = await admin.rpc('reserve_ai_spend', { p_fn: fn, p_usd: HOLD_USD[fn] });
   if (error) throw error;
-  if (data?.scope) throw new SpendCapError(data.scope, Number(data.retry_after) || 0);
+  if (data?.scope) {
+    const cap = new SpendCapError(data.scope, Number(data.retry_after) || 0);
+    alertOwner(admin, cap);
+    throw cap;
+  }
   if (!data?.id) throw new Error('reserve_ai_spend returned no id');
   let usd = 0;
   return {
