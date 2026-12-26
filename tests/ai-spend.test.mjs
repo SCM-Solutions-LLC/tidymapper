@@ -5,6 +5,7 @@ import { register } from 'node:module';
 import {
   ANALYZE_ATTEMPT_USD, CLAUDE_RATES, GEMINI_RENDER_USD, HOLD_USD, claudeCostUsd,
 } from '../supabase/functions/_shared/aiSpend.js';
+import { buildSpendAlert, sendSpendAlert } from '../supabase/functions/_shared/spendAlert.js';
 import { analyzeSpace, scanSpace, renderAfter, analysisFailureCopy, renderAfterErrorMessage, budgetBackText } from '../js/api.js';
 
 /* The site-wide AI budget. The handlers below are the deployed code with only
@@ -29,7 +30,8 @@ register('data:text/javascript,' + encodeURIComponent(hooks));
 
 const handlers = {};
 let loading;
-globalThis.Deno = { env: { get: () => 'x' }, serve: (h) => { handlers[loading] = h; } };
+const env = {};
+globalThis.Deno = { env: { get: (k) => (k in env ? env[k] : 'x') }, serve: (h) => { handlers[loading] = h; } };
 for (const fn of ['analyze-space', 'scan-space', 'render-after']) {
   loading = fn;
   await import(`../supabase/functions/${fn}/index.ts`);
@@ -41,10 +43,10 @@ const BODIES = { 'analyze-space': { images: [IMG] }, 'scan-space': { images: [IM
 /* Runs one request. `reserve` is what the database answers; `model` stands in
    for the provider. */
 async function run(fn, { reserve = { data: { id: 7 }, error: null }, model }) {
-  const seen = { modelCalls: 0, reserved: [], settled: [], refunds: 0 };
+  const seen = { emails: [], modelCalls: 0, reserved: [], settled: [], refunds: 0 };
   const chain = (table, done) => {
     const q = {};
-    for (const m of ['select', 'eq', 'is', 'order', 'limit']) q[m] = () => q;
+    for (const m of ['select', 'eq', 'is', 'or', 'order', 'limit']) q[m] = () => q;
     q.update = (row) => { if (table === 'ai_spend') seen.settled.push(row); return q; };
     q.delete = () => { seen.refunds++; return q; };
     q.then = (ok, bad) => Promise.resolve(done).then(ok, bad);
@@ -57,9 +59,16 @@ async function run(fn, { reserve = { data: { id: 7 }, error: null }, model }) {
   const realFetch = globalThis.fetch;
   const realError = console.error;
   console.error = () => {};
-  globalThis.fetch = async () => { seen.modelCalls++; return model(seen.modelCalls); };
+  const background = [];
+  globalThis.EdgeRuntime = { waitUntil: (p) => { background.push(p); } };
+  globalThis.fetch = async (url, init) => {
+    if (String(url).startsWith('https://api.resend.com/')) { seen.emails.push(JSON.parse(init.body)); return reply({}); }
+    seen.modelCalls++;
+    return model(seen.modelCalls);
+  };
   try {
     const res = await handlers[fn](new Request('https://x.test', { method: 'POST', body: JSON.stringify(BODIES[fn]) }));
+    await Promise.all(background);
     return { ...seen, status: res.status, body: await res.json() };
   } finally {
     globalThis.fetch = realFetch;
@@ -143,6 +152,76 @@ test('every function that calls a model holds its cost first', () => {
     const src = read(`supabase/functions/${fn}/index.ts`);
     assert.ok(src.indexOf(`reserveSpend(admin, '${fn}')`) > 0 && src.indexOf(`reserveSpend(admin, '${fn}')`) < src.indexOf('await fetch('), fn);
   }
+});
+
+/* ---------- the owner's email ---------- */
+
+test('reaching the ceiling emails the owner, and an ordinary call does not', async () => {
+  const capped = { reserve: { data: { scope: 'day', retry_after: 900 }, error: null }, model: () => reply({}) };
+  env.FEEDBACK_ALERT_TO = 'owner@example.com';
+  try {
+    for (const fn of Object.keys(BODIES)) assert.deepEqual((await run(fn, capped)).emails.map((e) => e.to), [['owner@example.com']], fn);
+    assert.equal((await run('scan-space', { model: () => reply({}, 500) })).emails.length, 0);
+  } finally { delete env.FEEDBACK_ALERT_TO; }
+});
+
+/* A one-row ai_spend_limits that applies the filters the module sends. */
+function limitsTable() {
+  const row = { daily_usd: '5.00', monthly_usd: '30.00', day_alerted: null, month_alerted: null };
+  const admin = { from: (table) => {
+    assert.equal(table, 'ai_spend_limits');
+    let patch; let hits = () => true;
+    const q = {
+      update: (p) => { patch = p; return q; },
+      or: (f) => { const [, col, day] = f.match(/^(\w+)\.is\.null,\1\.lt\.(\S+)$/); hits = () => row[col] === null || row[col] < day; return q; },
+      eq: (col, v) => { hits = () => row[col] === v; return q; },
+      select: () => q,
+      then: (ok) => { const hit = hits(); if (hit) Object.assign(row, patch); return Promise.resolve({ data: hit ? [{ ...row }] : [], error: null }).then(ok); },
+    };
+    return q;
+  } };
+  return { row, admin };
+}
+const quiet = async (fn) => {
+  const { error, warn } = console;
+  console.error = console.warn = () => {};
+  try { return await fn(); } finally { Object.assign(console, { error, warn }); }
+};
+
+test('one email per ceiling per day or month, however many visitors are turned away', async () => {
+  const { admin } = limitsTable();
+  const sent = [];
+  const go = (scope, at) => sendSpendAlert(admin, { scope, retryAfterSeconds: 60 }, {
+    apiKey: 'k', to: 'o@example.com', now: Date.parse(at), fetchFn: async (u, i) => { sent.push(JSON.parse(i.body).subject); return reply({}); },
+  });
+  const results = await Promise.all([1, 2, 3].map(() => go('day', '2026-12-30T10:00Z')));
+  assert.deepEqual(results.sort(), ['already_sent', 'already_sent', 'sent']);
+  assert.equal(await go('day', '2026-12-31T00:01Z'), 'sent');
+  assert.equal(await go('month', '2026-12-31T00:02Z'), 'sent');
+  assert.equal(await go('month', '2026-12-31T23:00Z'), 'already_sent');
+  assert.equal(await go('month', '2027-01-01T00:01Z'), 'sent');
+  assert.equal(await go('month', '2027-01-02T00:01Z'), 'already_sent');
+  assert.equal(sent.length, 4);
+});
+
+test('an email that did not go out is tried again, and never throws', async () => {
+  const { admin, row } = limitsTable();
+  const go = (deps) => quiet(() => sendSpendAlert(admin, { scope: 'day', retryAfterSeconds: 60 }, { apiKey: 'k', to: 'o@example.com', ...deps }));
+  assert.equal(await go({ to: undefined }), 'not_configured');
+  assert.equal(await go({ fetchFn: async () => reply({}, 500) }), 'failed');
+  assert.equal(await go({ fetchFn: async () => { throw new Error('net'); } }), 'failed');
+  assert.equal(row.day_alerted, null);
+  assert.equal(await go({ fetchFn: async () => reply({}) }), 'sent');
+  const broken = { from: () => { throw new Error('db'); } };
+  assert.equal(await quiet(() => sendSpendAlert(broken, { scope: 'day', retryAfterSeconds: 60 }, { apiKey: 'k', to: 'o' })), 'failed');
+});
+
+test('the email says which limit, when photo plans are back, and how to raise it', () => {
+  const day = buildSpendAlert('day', '5.00', new Date('2026-12-27T00:00:00Z'));
+  assert.equal(day.subject, 'TidyMapper: the daily AI limit of $5 is used up');
+  assert.match(day.text, /paused until December 26.* 7:00\sPM Eastern/);
+  assert.match(day.text, /set daily_usd = 10;/);
+  assert.match(buildSpendAlert('month', '30.00', new Date()).text, /set monthly_usd = 60;/);
 });
 
 /* ---------- what the visitor reads ---------- */
