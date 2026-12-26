@@ -27,7 +27,7 @@ One daily and one monthly amount cover every AI call, signed in or not.
 - **At the ceiling** the visitor gets a plan from their answers, a banner that
   says when photo plans are back, and no Retry link. The canary fails that day.
 - **The owner gets one email per ceiling per day or month**
-  (`_shared/spendAlert.js`, migration `20261226180000`). It goes where
+  (`_shared/spendAlert.js`, migration `20261226180441`). It goes where
   feedback alerts go, the function secret `FEEDBACK_ALERT_TO`.
 
 ## Stacks, and the plan drawn as arranged (2026-12-25)
