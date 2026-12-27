@@ -4,6 +4,17 @@
    *.test.*, so this is imported, never run. */
 import { expect } from './fixtures.mjs';
 
+// Axe samples rendered colors, including partially transparent ancestors.
+// Wait for the visible screen and dialog to settle together. Decorative
+// animations loop forever and a canceled transition can reject its promise.
+export async function waitForFiniteAnimations(page) {
+  await page.evaluate(async () => {
+    const finite = document.getAnimations().filter((animation) =>
+      animation.effect && Number.isFinite(animation.effect.getComputedTiming().endTime));
+    await Promise.allSettled(finite.map((animation) => animation.finished));
+  });
+}
+
 /* The report opens with Summary and Step-by-step expanded and the four
    reference chapters folded, so the screen is readable on a phone instead of
    fourteen screens long. Tests that assert on content inside a folded chapter

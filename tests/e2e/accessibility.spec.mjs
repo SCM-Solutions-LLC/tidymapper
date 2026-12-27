@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures.mjs';
 import AxeBuilder from '@axe-core/playwright';
-import { expandChapters } from './helpers.mjs';
+import { expandChapters, waitForFiniteAnimations } from './helpers.mjs';
 
 /* WCAG 2 A/AA regression guard.
 
@@ -10,18 +10,11 @@ import { expandChapters } from './helpers.mjs';
    every wizard step, the report, the screens past it, the auth modal and the
    five legal documents.
 
-   Violations do not change with viewport, so each screen is scanned once at one
-   width, and the effort saved goes into the checks axe cannot make: the toast's
-   live region, and aria-pressed on the single-select cards (which axe reads as
-   plain buttons, so a selected card with no state is invisible to it). */
+   The broad scan runs at desktop width. Check compact shelf controls
+   separately at phone widths where the layout changes. */
 
 async function axeScan(page) {
-  /* The wizard cards fade in on a stagger — card-arrive is 540ms with delays up
-     to 220ms, so the last card lands at ~760ms. Scanning before that measures a
-     half-faded grey and reports contrast failures that do not survive the
-     animation. Waiting on getAnimations() does not work: the card art animates
-     infinitely, so those promises never settle. */
-  await page.waitForTimeout(1400);
+  await waitForFiniteAnimations(page);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
@@ -63,12 +56,6 @@ test('landing and every wizard step pass WCAG 2 A/AA', async ({ page }) => {
   await page.evaluate(() => { try { localStorage.clear(); sessionStorage.clear(); } catch (_) {} });
   await page.goto('/index.html');
 
-  /* The hero's zone labels fade in last (css/landing.css: delays up to 1.7s,
-     plus .45s), later than axeScan's fixed wait, so a fast load scanned the
-     third label half-faded and failed contrast about one run in three. These
-     animations are finite, so waiting on them settles. */
-  await page.evaluate(() => Promise.all([...document.querySelectorAll('.xf-zones li')]
-    .flatMap((el) => el.getAnimations().map((a) => a.finished))));
   expect(await axeScan(page), 'landing').toEqual([]);
 
   await page.locator('#screen-landing .btn-primary').first().click();
@@ -141,3 +128,31 @@ test('confirmations announce, and single-select cards expose their state', async
   await expect(shopping.nth(1)).toHaveAttribute('aria-pressed', 'true');
   await expect(shopping.first()).toHaveAttribute('aria-pressed', 'false');
 });
+
+test('reduced motion keeps wizard steps and dialogs still', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/index.html');
+  await page.click('#nav-cta');
+  await expect(page.locator('#screen-space.active')).toHaveCSS('animation-name', 'none');
+  await page.click('#acct-signin');
+  await expect(page.locator('#auth-modal .modal')).toHaveCSS('animation-name', 'none');
+});
+
+for (const width of [320, 390]) {
+  test(`at ${width}px every shelf label is a usable target`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/index.html');
+    await page.getByRole('button', { name: 'View a sample plan' }).click();
+    await page.locator('.appbar .btn-primary.results-only').click();
+    const labels = page.locator('#v3d-wall .wv-zone');
+    await expect(labels.first()).toBeVisible();
+    await waitForFiniteAnimations(page);
+    for (const label of await labels.all()) {
+      const box = await label.boundingBox();
+      expect(box.height).toBeGreaterThanOrEqual(24);
+      expect(box.width).toBeGreaterThanOrEqual(24);
+    }
+    const { violations } = await new AxeBuilder({ page }).include('#v3d-wall .wv-zone').withRules(['target-size']).analyze();
+    expect(violations).toEqual([]);
+  });
+}

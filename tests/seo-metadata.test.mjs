@@ -167,8 +167,9 @@ test('the share card alt repeats the hero headline the card was drawn from', () 
 test('every page offers a PNG favicon ahead of the SVG one', () => {
   for (const p of PAGES) {
     const src = readFileSync(new URL(`../${p}.html`, import.meta.url), 'utf8');
-    const png = src.indexOf('<link rel="icon" href="assets/favicon-48.png" sizes="48x48" type="image/png" />');
-    const svg = src.indexOf('<link rel="icon" href="assets/favicon.svg" />');
+    const dir = p === '404' ? '/assets' : 'assets';
+    const png = src.indexOf(`<link rel="icon" href="${dir}/favicon-48.png" sizes="48x48" type="image/png" />`);
+    const svg = src.indexOf(`<link rel="icon" href="${dir}/favicon.svg" />`);
     assert.ok(png !== -1, `${p}.html has no PNG favicon`);
     assert.ok(svg > png, `${p}.html lists the PNG favicon after the SVG`);
   }

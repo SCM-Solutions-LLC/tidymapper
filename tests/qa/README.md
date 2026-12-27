@@ -12,7 +12,9 @@ node scripts/qa/summarize.mjs > /tmp/qa-results.md
 
 - `spaces.spec.mjs` walks all 60 rows of the plan's *Space test cases* tab,
   reading the expected wording from `space-cases.json` (extracted from the
-  workbook, so the two cannot drift). `site.spec.mjs` covers the *Test cases*
+  workbook). For SC-FRG-01, the extractor updates the old five-zone expectation
+  to include the door shelves and list the top freezer first, as required by
+  `tests/ticked-picks.test.mjs`. `site.spec.mjs` covers the *Test cases*
   rows a browser can judge alone.
 - `editor.spec.mjs` walks the front-on editor ("Arrange your shelves") in all
   37 setups: add a thing, its size, a heavy thing aimed high, a bin and its

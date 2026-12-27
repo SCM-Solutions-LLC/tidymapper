@@ -8,6 +8,9 @@ import { saveAfterSignIn } from '../db.js';
 let pendingIntent=null;           // e.g. 'save' — replayed after a successful sign-in
 let intentHandlers={};
 let authTrigger=null;
+// A code belongs to one submitted address. Closing the dialog or changing
+// address starts over, so a delayed response cannot advance the next dialog.
+let attempt=null;
 
 export function registerAuthIntent(name, fn){ intentHandlers[name]=fn; }
 
@@ -48,23 +51,41 @@ const AUTH_DEFAULT=['Save your spaces','Enter your email and we’ll send you a 
 
 export function openAuth(intent){
   pendingIntent=intent||null;
-  const [title,sub]=AUTH_COPY[intent]||AUTH_DEFAULT;
-  document.getElementById('auth-title').textContent=title;
-  document.querySelector('#auth-modal .auth-sub').textContent=sub;
   authTrigger=document.activeElement;
+  document.getElementById('auth-modal').classList.remove('hide');
+  document.body.style.overflow='hidden';
+  document.addEventListener('keydown', handleModalKey);
+  changeAuthEmail();
+}
+
+function setBusy(busy){
+  attempt.busy=busy;
+  const input=document.getElementById(attempt.email?'auth-code':'auth-email');
+  // Keep a focusable field in the dialog while its buttons are disabled.
+  if(busy) input.focus();
+  document.getElementById('auth-email').readOnly=busy;
+  document.getElementById('auth-code').readOnly=busy;
+  document.querySelectorAll('#auth-step-email button, #auth-step-code button')
+    .forEach(button=>{ button.disabled=busy; });
+}
+
+export function changeAuthEmail(){
+  attempt={email:'', busy:false};
+  setBusy(false);
+  const [title,sub]=AUTH_COPY[pendingIntent]||AUTH_DEFAULT;
+  document.getElementById('auth-title').textContent=title;
+  document.getElementById('auth-instructions').textContent=sub;
   document.getElementById('auth-step-email').classList.remove('hide');
   document.getElementById('auth-step-code').classList.add('hide');
   document.getElementById('auth-msg').textContent='';
   /* The code belongs to the last sign-in. Left in the box, it came back after
      signing out, under a new address it was never sent to. */
   /** @type {HTMLInputElement} */ (document.getElementById('auth-code')).value='';
-  document.getElementById('auth-modal').classList.remove('hide');
-  document.body.style.overflow='hidden';
-  document.addEventListener('keydown', handleModalKey);
-  setTimeout(()=>document.getElementById('auth-email').focus(),50);
+  document.getElementById('auth-email').focus();
 }
 
 function hideAuthModal(){
+  attempt=null;
   document.getElementById('auth-modal').classList.add('hide');
   document.body.style.overflow='';
   document.removeEventListener('keydown', handleModalKey);
@@ -91,38 +112,49 @@ export function closeAuth(){
 }
 
 export async function sendAuthCode(){
-  const email=document.getElementById('auth-email').value.trim();
+  if(!attempt || attempt.busy) return;
+  const current=attempt;
+  const email=current.email || document.getElementById('auth-email').value.trim();
   const msg=document.getElementById('auth-msg');
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ msg.textContent='Enter a valid email address.'; return; }
-  const btn=document.getElementById('auth-send-btn');
-  btn.disabled=true; msg.textContent='Sending…';
+  setBusy(true);
+  msg.textContent='Sending…';
   try{
     await sendCode(email);
-    document.getElementById('auth-step-email').classList.add('hide');
-    document.getElementById('auth-step-code').classList.remove('hide');
-    msg.textContent='Code sent to '+email+'. It can take a minute to arrive.';
-    setTimeout(()=>document.getElementById('auth-code').focus(),50);
   }catch(e){
-    msg.textContent=e.message;
+    if(current===attempt) msg.textContent=e.message;
+    return;
   }finally{
-    btn.disabled=false;
+    if(current===attempt) setBusy(false);
   }
+  if(current!==attempt) return;
+  current.email=email;
+  document.getElementById('auth-step-email').classList.add('hide');
+  document.getElementById('auth-step-code').classList.remove('hide');
+  document.getElementById('auth-instructions').textContent='Enter the code we sent to '+email+'.';
+  msg.textContent='The code can take a minute to arrive.';
+  const code=document.getElementById('auth-code');
+  code.value='';
+  code.focus();
 }
 
 export async function verifyAuthCode(){
-  const email=document.getElementById('auth-email').value.trim();
+  if(!attempt?.email || attempt.busy) return;
+  const current=attempt;
+  const email=current.email;
   const code=document.getElementById('auth-code').value.trim();
   const msg=document.getElementById('auth-msg');
   if(code.length<6||code.length>8){ msg.textContent='Enter the code from your email.'; return; }
-  const btn=document.getElementById('auth-verify-btn');
-  btn.disabled=true; msg.textContent='Checking…';
+  setBusy(true);
+  msg.textContent='Checking…';
   try{
     await verifyCode(email, code);
+    if(current!==attempt) return;
     hideAuthModal();
     toast('Signed in as '+(getUser()?getUser().email:email));
   }catch(e){
-    msg.textContent=e.message;
+    if(current===attempt) msg.textContent=e.message;
   }finally{
-    btn.disabled=false;
+    if(current===attempt) setBusy(false);
   }
 }

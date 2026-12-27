@@ -4,6 +4,7 @@ import { loadCatalog, priceAsOf, fmtChecked, TYPE_LABEL, ILLUSTRATION_NOTE, isIl
 import { withAffiliate, affiliateRel, affiliateDisclosure } from '../affiliates.js';
 import { productArt } from '../product-art.js';
 import { go } from '../router.js';
+import { loadDemoScenarios } from '../planScreens.js';
 import { setArea, confirmAreaChange } from './wizard.js';
 import { escapeHtml as esc } from '../ui.js';
 
@@ -369,7 +370,7 @@ export async function buildProducts(){
       </div>`.repeat(2);
   }
   try{
-    const [cat, scenarios] = await Promise.all([loadCatalog(), import('../demo-scenarios.js')]);
+    const [cat, scenarios] = await Promise.all([loadCatalog(), loadDemoScenarios()]);
     catalog = cat;
     getDemoScenario = scenarios.getDemoScenario;
   }catch(e){

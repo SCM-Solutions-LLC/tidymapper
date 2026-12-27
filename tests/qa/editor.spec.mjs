@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '../e2e/fixtures.mjs';
+import { ifAsked } from '../e2e/helpers.mjs';
 import { SETUP_TYPES } from '../../js/wizard-data.js';
 import { SETUP_ARCHETYPE } from '../../js/layout.js';
 
@@ -55,6 +56,9 @@ async function tapOn(page, key, fx = 0.5, fy = 0.5) {
   }, [key, fx, fy]);
   const at = await page.evaluate(([k, x, y]) => window.__v3dView.pointOn(k, x, y), [key, fx, fy]);
   await page.mouse.click(at.x, at.y);
+  // Some setups start close to capacity. Confirm the deliberate overfill
+  // before trying to operate controls underneath the modal.
+  await ifAsked(page);
 }
 
 async function addNamed(page, name, key) {
@@ -109,8 +113,12 @@ for (const [space, setup] of SETUPS) {
         if (!(await size.isVisible())) f.push('no Size button on an added thing');
         else {
           await size.click();
+          await ifAsked(page);
           if ((await size.textContent()) !== 'Size L') f.push(`Size button reads "${await size.textContent()}" after one tap`);
-          await size.click(); await size.click();
+          await size.click();
+          await ifAsked(page);
+          await size.click();
+          await ifAsked(page);
         }
         await wide('move bar');
         await page.locator('#v3d-move [data-move="done"]').click();
@@ -133,6 +141,7 @@ for (const [space, setup] of SETUPS) {
         const near = page.locator('#v3d-bin-near .v3d-bin-chip:not([disabled])').first();
         if (await near.count()) {
           await near.click();
+          await ifAsked(page);
           if ((await page.locator('#v3d-bin-in .v3d-bin-chip').count()) !== 1) f.push('a thing tapped into the bin is not listed in it');
         } else extra.binNoRoom = await page.locator('#v3d-bin-near .v3d-bin-chip').allTextContents();
         await page.locator('#v3d-bin-name').fill('QA bin');

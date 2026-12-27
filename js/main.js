@@ -1,7 +1,7 @@
 /* ============================================================
    TidyMapper — entry point
    ============================================================ */
-import { toast, setAppbarHeightVar, toggleSiteNav } from './ui.js';
+import { toast, setAppbarHeightVar, toggleSiteNav, closeSiteNav } from './ui.js';
 import { state, restoreGuestDraft, applySharedSpace, resetPlanRecord, persistGuestDraft, getUnits } from './state.js';
 import { fetchSharedSpace } from './api.js';
 import { normalizeAi, mergeRepeats } from './plan.js';
@@ -18,7 +18,7 @@ import { handleFiles } from './screens/capture.js';
 import { submitFeedback, sendRate } from './screens/feedback.js';
 import { openSiteFeedback, closeSiteFeedback, sendSiteFeedback, openFromLink } from './screens/siteFeedback.js';
 import { loadResults, planScreenGlobals } from './planScreens.js';
-import { setupAccount, openAuth, registerAuthIntent, closeAuth, sendAuthCode, verifyAuthCode } from './screens/account.js';
+import { setupAccount, openAuth, registerAuthIntent, closeAuth, changeAuthEmail, sendAuthCode, verifyAuthCode } from './screens/account.js';
 import { dashSignOut } from './screens/dashboard.js';
 import { initializeRoute } from './startup.js';
 
@@ -61,7 +61,7 @@ Object.assign(window, {
   // The report's, Adjust's and the export's handlers: stand-ins until their
   // module loads (js/planScreens.js).
   ...planScreenGlobals(),
-  openAuth, closeAuth, sendAuthCode, verifyAuthCode, dashSignOut,
+  openAuth, closeAuth, changeAuthEmail, sendAuthCode, verifyAuthCode, dashSignOut,
   openViewer3d, openPlanView, saveArrangement, resetArrangement,
   // Answers "is telemetry actually running?" from the console. See
   // telemetryStatus() for why this exists.
@@ -79,12 +79,19 @@ initLanding();
 // Read before initHistory rewrites the address: on a reload it names the step
 // the visitor was on, which startup returns them to.
 const bootHash = location.hash;
+// A preview may resume on reload only when no personal draft or link won.
+const sampleSteps = history.state?.sampleSteps;
 // Before any restore below can navigate, so the session's first history entry
 // names the landing page rather than carrying null state.
 initHistory();
 setRail();
 setAppbarHeightVar();
 addEventListener('resize', () => { setAppbarHeightVar(); });
+// The desktop navigation has no overlay. Release the menu's focus and scroll
+// locks when the toggle disappears, including on tablet rotation.
+matchMedia('(max-width: 859px)').addEventListener('change', e=>{
+  if(!e.matches) closeSiteNav();
+});
 
 // TidyMapper now runs analysis server-side; scrub any bring-your-own-key
 // remnants from the prototype era.
@@ -192,6 +199,10 @@ initializeRoute({
     state.planMeta = space.planMeta || null;
     track('shared_plan_viewed', {});
   },
+}).then((route)=>{
+  if(route.status==='unchanged' && Array.isArray(sampleSteps) && getCurrentScreen()==='landing'){
+    return runDemo(undefined, sampleSteps);
+  }
 }).catch((e)=>{
   /* A stored draft the renderer chokes on used to fail silently here and stay
      on disk, so every later visit repeated it: the visitor landed on the

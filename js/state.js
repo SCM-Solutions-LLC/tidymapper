@@ -108,6 +108,7 @@
  * @property {boolean} fbSent
  *
  * -- share view: someone else's plan, read-only --
+ * @property {boolean} samplePreview            the landing sample, kept separate from personal drafts
  * @property {boolean} shareView
  * @property {string} [sharedName]
  * @property {string|null} [sharedSpaceId]      display only; `space` stays null so the wizard stays gated
@@ -174,6 +175,7 @@ export const state = {
   activeSpaceId:null,   // set when a saved space is open (signed-in)
   shopping:null,        // chosen purchase items
   arrangement:null,     // 3D arrangement state
+  samplePreview:false,
   shareView:false,      // viewing someone else's plan via a read-only share link
   // Feedback answers, shared by the inline ask on the report and the dedicated
   // feedback screen. fbRated gates the telemetry event (fire once per plan),
@@ -254,7 +256,8 @@ export function planInstanceIsCurrent(id){ return id===planInstanceId; }
    state (`target !== state`) is not switching the user's plan and leaves the
    id alone. */
 export function resetPlanRecord(target=state){
-  if(target===state) startPlanInstance();
+  if(target===state){ startPlanInstance(); beforeSample=null; }
+  target.samplePreview=false;
   target.ai=null;
   target.aiError=null;
   target.aiFailure=null;
@@ -263,6 +266,8 @@ export function resetPlanRecord(target=state){
   target.shopping=null;
   target.arrangement=null;
   target.stepDone=[];
+  target.stepSkipped=[];
+  target.stepCount=0;
   target.upgradeChecked=null;
   target.shareView=false;
   target.afterRenderB64=null;
@@ -277,6 +282,7 @@ export function resetPlanRecord(target=state){
   target.fbRated=false;
   target.fbSent=false;
   delete target.sharedName;
+  delete target.sharedSpaceId;
   delete target._beforeUrl;
   return target;
 }
@@ -333,6 +339,7 @@ const ANSWER_DEFAULTS = {
 /* Every wizard answer back to its default. Media goes with them: photos belong
    to the space that was being answered about, not to the next one. */
 export function resetWizardAnswers(target=state){
+  target.returnToReview=false;
   Object.entries(ANSWER_DEFAULTS).forEach(([k,v])=>{
     target[k] = Array.isArray(v) ? v.slice() : v;
   });
@@ -415,6 +422,27 @@ export function prepareDemoPlanState(target=state){
   return target;
 }
 
+/* Keep the visitor's answers and plan, including in-memory File objects, out
+   of the preview. Both resets replace their arrays and objects, so a shallow
+   snapshot preserves the original references without copying the media. */
+/** @type {AppState|null} */
+let beforeSample=null;
+
+export function beginSamplePreview(){
+  const personal={ ...state };
+  prepareDemoPlanState();
+  beforeSample=personal;
+  state.samplePreview=true;
+}
+
+export function leaveSamplePreview(){
+  if(!state.samplePreview || !beforeSample) return;
+  const personal=beforeSample;
+  resetWizardAnswers();
+  resetPlanRecord();
+  Object.assign(state,personal,{ units:state.units });
+}
+
 /* The sample and a shared plan are opened with nobody at home (above), which
    hides a chip on their report. It is not an answer, so it must not outlive
    them: the next real plan started at "0 adults, our default" (Saawan's phone
@@ -490,6 +518,14 @@ export function persistGuestDraft(){
     // Never overwrite a visitor's own draft while they're just looking at
     // someone else's shared plan — the share view is read-only everywhere.
     if(state.shareView) return;
+    // A sample can be checked off for practice. Only those ticks belong to
+    // this history entry. Never write the preview into the personal draft.
+    if(state.samplePreview){
+      if(typeof history!=='undefined' && history.state?.sampleSteps){
+        history.replaceState({ ...history.state, sampleSteps:state.stepDone || [] }, '');
+      }
+      return;
+    }
     // nothing worth keeping -> drop any stale draft instead of writing an empty one
     if(!state.space && !state.ai && !(state.stepDone||[]).length){
       localStorage.removeItem(DRAFT_KEY);

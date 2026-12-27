@@ -199,6 +199,13 @@ async function viewerChecks(page, c, f) {
     await page.mouse.down();
     await page.mouse.move(box.x + box.width / 2 + 120, box.y + box.height / 2 + 20, { steps: 8 });
     await page.mouse.up();
+    // At some viewport sizes the center of the canvas is an item. Undo
+    // that attempted move before reading the plan or changing tabs.
+    const back = page.getByRole('button', { name: 'Put it back', exact: true });
+    if (await back.isVisible()) {
+      await back.press('Enter');
+      await expect(page.locator('#v3d-ask')).toBeHidden();
+    }
   }
   if (c.viewLine) await check(f, 'View tab first line', await page.locator('#v3d-zones-h').textContent(), c.viewLine);
   const err = await page.locator('#screen-viewer3d .callout.warn:visible, #v3d-error:visible').count().catch(() => 0);

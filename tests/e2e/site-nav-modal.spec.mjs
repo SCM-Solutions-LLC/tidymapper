@@ -81,3 +81,27 @@ test.describe('phone', () => {
     await expect(page.locator('#auth-email')).toBeFocused();
   });
 });
+
+test('turning a tablet sideways with the menu open restores the page', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await openMenu(page);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(page.locator('#nav-toggle')).toBeHidden();
+  await expect(page.locator('body')).not.toHaveClass(/nav-open/);
+  await expect(page.locator('#nav-toggle')).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('main')).not.toHaveAttribute('inert');
+  await expect(page.locator('.site-footer')).not.toHaveAttribute('inert');
+  await page.mouse.wheel(0, 600);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await expect(page.locator('#site-nav')).toBeHidden();
+});
+
+test('the Spaces link moves keyboard focus to the space picker', async ({ page }) => {
+  await page.setViewportSize(MOBILE.viewport);
+  await openMenu(page);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#spaces h2')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#space-groups .room-card').first()).toBeFocused();
+});

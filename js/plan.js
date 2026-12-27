@@ -348,6 +348,7 @@ export function normalizeAi(j){
       const goal = typeof st.goal==='string' ? st.goal.trim() : '';
       return {
         t:s(pick(st.task, st.t)), m:s(pick(st.time, st.m))||'–', w:s(pick(st.why, st.w)),
+        ...(Number.isSafeInteger(st.stepId) && st.stepId>0 ? { stepId:st.stepId } : {}),
         ...(st.cite ? { cite:s(st.cite) } : {}),
         ...(rows.length ? { rows } : {}),
         ...(goal ? { goal } : {}),

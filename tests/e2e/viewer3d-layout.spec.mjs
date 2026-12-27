@@ -41,9 +41,19 @@ test('neither column trails a screenful of empty page', async ({ browser }) => {
 });
 
 test('the fit warning is on screen without hunting for it', async ({ page }) => {
-  await openSettled(page);
-  const note = page.locator('#v3d-fit-note');
-  if (!(await note.isVisible())) test.skip(true, 'this plan places every organizer');
+  // The sample normally fits, so deliberately request more organizers
+  // than this cabinet can hold. Exercise the viewer's actual warning.
+  await page.goto('/index.html');
+  await page.getByRole('button', { name: 'View a sample plan' }).click();
+  await expect(page.locator('#res-upgrades input[type="checkbox"]').first()).toBeAttached();
+  await page.evaluate(async () => {
+    const { state } = await import('/js/state.js');
+    const row = state.shopping.find(item => state.ai.productNeeds[item.needIdx].type === 'clear-bin');
+    row.checked = true;
+    row.qty = 30;
+  });
+  await openSettled(page, { sample: false });
+  await expect(page.locator('#v3d-fit-note')).toBeVisible();
   /* Two things, neither of which is "is it on screen right now" — the canvas
      is 640px tall, so anything under it is a scroll away by design. It must
      not be inside a scroller the reader has no reason to open, and it must

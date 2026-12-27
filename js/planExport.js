@@ -1,5 +1,5 @@
 import { state, isMetric } from './state.js';
-import { packsFor, packNote } from './catalog.js';
+import { packsFor, packNote, productMaxDims } from './catalog.js';
 import { activeMapV2, activeSafetyNotes, activeProductNeeds } from './plan.js';
 import { areaFor, fmtIn } from './wizard-data.js';
 import { toast } from './ui.js';
@@ -159,13 +159,14 @@ export function shoppingListText() {
       // The product the plan suggested is no longer sold, and reconcileSelection
       // has already made the label the bare type; say why there is no link.
       unavailable: !!(sel && sel.unavailable),
+      oversized: sel?.fit==='no-fit',
       price: sel && sel.price_usd,
       pack: (sel && sel.pack) || 1,
       retailer: sel && sel.retailer,
       url: sel && sel.url,
       purpose: need.purpose,
       zone: need.targetZone,
-      dims: need.maxDims,
+      dims: productMaxDims(need),
     };
   }).filter(Boolean);
 
@@ -187,6 +188,7 @@ export function shoppingListText() {
     lines.push(`${buy} x ${row.label}${Number.isFinite(price) ? `  ($${price.toFixed(2)} each)` : ''}`);
     if (row.pack > 1) lines.push(`    ${packNote(row)}`);
     if (row.unavailable) lines.push('    no product picked yet: the one we suggested is no longer sold');
+    if (row.oversized) lines.push('    Too big for this space. Check the size before buying.');
     if (row.zone) lines.push(`    for: ${row.zone}`);
     if (row.purpose) lines.push(`    ${row.purpose}`);
     if (row.dims && row.dims.w_in) {
@@ -203,7 +205,7 @@ export function shoppingListText() {
 // Slugged from the space so two downloads don't collide in the same folder.
 export function planFileName(suffix, ext) {
   const slug = spaceName().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'space';
-  return `tidymap-${slug}-${suffix}.${ext}`;
+  return `tidymapper-${slug}-${suffix}.${ext}`;
 }
 
 export function downloadText(filename, text, type = 'text/plain;charset=utf-8') {

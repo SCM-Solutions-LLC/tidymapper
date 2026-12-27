@@ -66,3 +66,73 @@ test('losing the connection between the two steps is explained on the code step'
   await expect(page.locator('#auth-modal')).not.toHaveClass(/hide/);
   await expect(page.locator('#auth-verify-btn')).toBeEnabled();
 });
+
+test('resend and verification use the submitted address until Change email', async ({ page }) => {
+  const sent = [], checked = [];
+  let release;
+  const pending = new Promise((resolve) => { release = resolve; });
+  await page.route('**/auth/v1/otp**', async (route) => {
+    sent.push(route.request().postDataJSON().email);
+    await pending;
+    await route.fulfill({ json: {} });
+  });
+  await page.route('**/auth/v1/verify**', (route) => {
+    checked.push(route.request().postDataJSON().email);
+    return route.fulfill({ status: 400, json: { message: 'Invalid code' } });
+  });
+  await openSignIn(page);
+  const email = page.locator('#auth-email');
+  const code = page.locator('#auth-code');
+  await page.click('#auth-send-btn');
+  await expect.poll(() => sent).toEqual(['someone@example.com']);
+  await expect(email).not.toBeEditable();
+  // Also exercise a programmatic change, independent of user editing.
+  await email.evaluate((field) => { field.value = 'other@example.com'; });
+  release();
+  await expect(code).toBeFocused();
+  await expect(code).toHaveAccessibleDescription(/someone@example\.com/);
+  await code.fill('12345678');
+  await page.getByRole('button', { name: 'Resend code' }).click();
+  await expect(code).toHaveValue('');
+  await code.fill('23456789');
+  await code.press('Enter');
+  await expect(page.locator('#auth-msg')).toContainText('didn’t match');
+  expect(sent).toEqual(['someone@example.com', 'someone@example.com']);
+  expect(checked).toEqual(['someone@example.com']);
+
+  await page.getByRole('button', { name: 'Change email' }).click();
+  await expect(email).toBeFocused();
+  await expect(email).toBeEditable();
+  await expect(email).toHaveAccessibleDescription(/Enter your email/);
+  await email.fill('new@example.com');
+  await email.press('Enter');
+  await expect(code).toBeFocused();
+  await expect(code).toHaveValue('');
+  await expect(code).toHaveAccessibleDescription(/new@example\.com/);
+  await code.fill('34567890');
+  await code.press('Enter');
+  await expect.poll(() => checked).toEqual(['someone@example.com', 'new@example.com']);
+});
+
+test('a send that finishes after closing cannot advance a reopened sign-in', async ({ page }) => {
+  let release;
+  const pending = new Promise((resolve) => { release = resolve; });
+  await page.route('**/auth/v1/otp**', async (route) => {
+    await pending;
+    await route.fulfill({ json: {} });
+  });
+  await openSignIn(page);
+  // Wait for the caller's actual promise, including the UI updates after the response.
+  await page.evaluate(() => { window.firstSend = window.sendAuthCode(); });
+  await expect(page.locator('#auth-send-btn')).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await page.click('#acct-signin');
+  await expect(page.locator('#auth-email')).toBeEditable();
+  await page.fill('#auth-email', 'other@example.com');
+  release();
+  await page.evaluate(() => window.firstSend);
+  await expect(page.locator('#auth-email')).toBeFocused();
+  await expect(page.locator('#auth-send-btn')).toBeEnabled();
+  await expect(page.locator('#auth-msg')).toBeEmpty();
+  await expect(page.locator('#auth-code')).toBeHidden();
+});

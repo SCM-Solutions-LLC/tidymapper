@@ -38,6 +38,19 @@ function expose(m, names) {
   return m;
 }
 
+/* A browser may remember a failed ES module URL for the rest of the tab.
+   Use a fresh URL on the next attempt and share it across the sample,
+   answer-only planner, Adjust and Products. */
+let scenarios=null, scenarioRetry=0;
+export function loadDemoScenarios(){
+  if(!scenarios){
+    const request=scenarioRetry ? import('./demo-scenarios.js?retry='+scenarioRetry)
+      : import('./demo-scenarios.js');
+    scenarios=request.catch(error=>{ scenarios=null; scenarioRetry++; throw error; });
+  }
+  return scenarios;
+}
+
 export function loadResults() {
   if (!results) {
     results = import('./screens/results.js')

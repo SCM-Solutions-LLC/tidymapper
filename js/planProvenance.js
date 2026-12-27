@@ -49,5 +49,5 @@ export function planFromPhotos(target=state){
 export function planIsSample(target=state){
   return !planFromPhotos(target)
     && !!(target.planMeta && target.planMeta.source==='demo')
-    && !answeredAnything(target);
+    && (target.samplePreview || !answeredAnything(target));
 }

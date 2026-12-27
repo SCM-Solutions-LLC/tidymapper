@@ -47,6 +47,31 @@ const face = async (page, id) => {
 };
 const tabCount = async (page, id) => Number(await page.locator(`#v3d-wall .wv-wall-tab[data-wall="${id}"] .wv-wall-n`).textContent());
 
+// A crowded preset must keep every item when its zones are redistributed.
+for (const [space, setup, layout] of [
+  ['linen', 'walkinL', 'walkin-u'], ['linen', 'cabinetL', 'cabinet'], ['bathroom', 'wallshelf', 'shelves'],
+]) {
+  test(`${space} / ${setup} fits all sample items before the first edit`, async ({ page }) => {
+    await openSpace(page, space, setup, layout);
+    const sample = await page.evaluate(async space => {
+      const { getDemoScenario } = await import('/js/demo-scenarios.js');
+      return getDemoScenario(space).map.flatMap(row => row.items.map(item => item.name));
+    }, space);
+    const walls = await page.evaluate(() => window.__v3dView.walls?.map(w => w.id) || [null]);
+    const names = [];
+    for (const wall of walls) {
+      if (wall) await face(page, wall);
+      const view = await page.evaluate(() => ({
+        full: window.__v3dView.surfaces.filter(s => s.full).map(s => s.row.zone),
+        items: window.__v3dView.items.filter(i => !i.el.hidden).map(i => i.name),
+      }));
+      expect(view.full).toEqual([]);
+      names.push(...view.items);
+    }
+    expect(names).toEqual(expect.arrayContaining(sample));
+  });
+}
+
 for (const [space, setup, layout] of ROOMS) {
   test(`${space} / ${setup} opens front-on, one wall at a time, every row and thing on one wall`, async ({ page }) => {
     const errors = [];

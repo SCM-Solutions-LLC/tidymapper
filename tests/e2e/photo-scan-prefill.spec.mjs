@@ -61,3 +61,50 @@ test('a read like the real pantry fills pets, Breakfast, style and a room-sized 
   await expect(review).not.toContainText('1′3″');
   await page.screenshot({ path: test.info().outputPath('review.png'), fullPage: true });
 });
+
+test('Start over retires a pending pantry read and allows the same file again', async ({ page })=>{
+  // The hidden panel retains the previous read's text. Only the visible
+  // result shows that the new scan has returned for this photo.
+  const detected=page.locator('#photo-detected:visible');
+  let release, count=0;
+  const hold=new Promise(resolve=>{ release=resolve; });
+  await page.route('**/functions/v1/scan-space', async route=>{
+    count++;
+    if(count===1) await hold;
+    await route.fulfill({json:{scan:SCAN,model:'fixture'}});
+  });
+  const start=async area=>{
+    await page.locator('#screen-landing .btn-primary').first().click();
+    await page.locator('#space-cards [data-area="'+area+'"]').click();
+    await page.locator('#flow-next').click();
+  };
+  const restart=async()=>{
+    page.once('dialog',d=>d.accept());
+    await page.locator('button.restart').click();
+  };
+  await page.goto('/');
+  await start('pantry');
+  try{
+    await page.setInputFiles('#photo-input',PHOTO);
+    await expect.poll(()=>count).toBe(1);
+    await restart();
+    await start('workbench');
+  }finally{ release(); }
+  await expect(page.locator('#photo-analyzing')).toBeHidden();
+  for(let i=0;i<4;i++) await page.locator('#flow-next').click();
+  await expect(page.locator('#screen-contents')).not.toContainText('Cereal boxes');
+  const draft=await page.evaluate(()=>JSON.parse(localStorage.getItem('tidymap_draft_v2')));
+  expect(draft.answers.dims).toMatchObject({ d_in:24, shelves:null });
+  expect(draft.answers.scan).toBeNull();
+  await restart();
+  await start('pantry');
+  await page.setInputFiles('#photo-input',PHOTO);
+  await expect(detected).toContainText('Cereal boxes');
+  expect(count).toBe(2);
+  await restart();
+  await start('pantry');
+  await expect(page.locator('#photo-detected')).toBeHidden();
+  await page.setInputFiles('#photo-input',PHOTO);
+  await expect(detected).toContainText('Cereal boxes');
+  expect(count).toBe(3);
+});

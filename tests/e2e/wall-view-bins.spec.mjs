@@ -92,6 +92,20 @@ test('a bin is added to a shelf, and a thing dragged onto it goes inside and is 
   expect(await page.evaluate((q) => window.__v3dView.items.find((i) => i.id === q).sk, id)).toBe(key);
 });
 
+test('the first Enter on a shelf opens it after confirming a crowded bin', async ({ page }) => {
+  await openFridge(page);
+  const { key } = await busiest(page);
+  await page.locator('#v3d-bin-btn').click();
+  const point = await page.evaluate((k) => window.__v3dView.pointOn(k, 0.5, 0.5), key);
+  await page.mouse.click(point.x, point.y);
+  // Opening the dialog on pointerdown means the release misses the shelf.
+  await putAnyway(page);
+  await page.locator('#v3d-bin-name').fill('Lunch box things');
+  await page.locator(`.wv-zone[data-key="${key}"]`).press('Enter');
+  await expect(page.locator('.wv-top')).toBeVisible();
+  await expect(page.locator('.wv-topi-bin')).toHaveCount(1);
+});
+
 test('a bin is named from what is in it until its owner names it', async ({ page }) => {
   await openFridge(page);
   const { key } = await busiest(page);

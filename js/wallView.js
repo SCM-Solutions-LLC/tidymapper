@@ -969,7 +969,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
       const right=inside||overDrawer;
       el.style.left=right?'auto':(X(sf.x0)+(sf.kind==='door'?0:4))+'px';
       el.style.right=right?Math.max(0,stage.clientWidth-X(sf.x1)+4)+'px':'auto';
-      el.style.top=(inside?Y(sf.y+sf.gap)+3:overDrawer?Y(sf.y)-(s<6.5?19:25)
+      el.style.top=(inside?Y(sf.y+sf.gap)+3:overDrawer?Y(sf.y)-25
         :Y(sf.y)+(sf.kind==='door'?3:Math.max(2.5,s*0.35)+2))+'px';
       el.style.maxWidth=Math.max(40,sf.length*s-(sf.kind==='door'?0:8))+'px';
     });
@@ -1678,7 +1678,12 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
   }
   /* A tap on a shelf, not on an item: the viewer opens that shelf's bar. */
   function onStageClick(e){
-    if(skipClick){ skipClick=false; return; }
+    // A placement can open a dialog on pointerdown, taking its click away
+    // from the stage. A later keyboard or assistive click has no tap count.
+    if(skipClick){
+      skipClick=false;
+      if(e.detail>0) return;
+    }
     const tag=e.target.closest('.wv-zone');
     if(tag&&!picking){ topOpen(surfaceByKey(tag.dataset.key)); return; }
     if(e.target.closest('.wv-item')||picking) return;

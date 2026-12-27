@@ -76,7 +76,7 @@ test('the report shopping card does the thing its buttons claim', async () => {
 const { state } = await import('../js/state.js');
 const { normalizeAi, activeProductNeeds } = await import('../js/plan.js');
 const { getDemoScenario } = await import('../js/demo-scenarios.js');
-const { checklistText, shoppingListText } = await import('../js/planExport.js');
+const { checklistText, shoppingListText, planFileName } = await import('../js/planExport.js');
 
 const NO_KIDS = { kids: { present: 'no', ages: [] }, pets: { present: null, types: [] }, mobility: [], notes: '' };
 
@@ -234,4 +234,11 @@ test('a cabinet plan prints its zones as one list, with no wall headings', () =>
   assert.deepEqual(zones.filter((l) => l.startsWith('- ')), state.ai.map.map((m) => `- ${m.lv}: ${m.zone}`));
   state.setup = null;
   state.setupTouched = false;
+});
+
+test('plan downloads use the current name and keep the space and file type', () => {
+  state.space = 'pantry';
+  for (const [suffix, ext] of [['checklist', 'txt'], ['shopping-list', 'txt'], ['reminder', 'ics']]) {
+    assert.equal(planFileName(suffix, ext), `tidymapper-pantry-cabinet-${suffix}.${ext}`);
+  }
 });

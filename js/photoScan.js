@@ -12,7 +12,7 @@
    Review, so nothing the user did is lost; they just answer the questions
    themselves, the way they did before this existed.
    ============================================================ */
-import { state } from './state.js';
+import { state, currentPlanInstance, planInstanceIsCurrent } from './state.js';
 import { escapeHtml } from './ui.js';
 import { scanSpace } from './api.js';
 import { fileToScaledB64, MAX_PHOTOS } from './media.js';
@@ -91,11 +91,27 @@ function setNote(text){
   note.classList.toggle('hide', !text);
 }
 
+/* Changing plans does not remove tiles one by one. Retire the read and
+   its UI here, including the key which would suppress re-adding the file. */
+export function cancelPhotoScan(){
+  controller?.abort();
+  controller=null;
+  lastKey='';
+  scanCache.clear();
+  if(typeof document==='undefined') return;
+  const { spin, found }=ui();
+  spin?.classList.add('hide');
+  found?.classList.add('hide');
+  setNote('');
+}
+
 /* Read the current photos. Safe to call on every change: an unchanged set is
    skipped, and a newer call cancels the one in flight. */
 export async function runPhotoScan(){
   const files = (state.uploadedFiles || []).slice(0, MAX_PHOTOS);
-  const key = keyFor(files);
+  const instance = currentPlanInstance();
+  const space = state.space;
+  const key = JSON.stringify([instance, space, keyFor(files)]);
   const { spin, found } = ui();
   if(!files.length){
     if(controller) controller.abort();
@@ -120,17 +136,21 @@ export async function runPhotoScan(){
     return;
   }
   const mine = controller = new AbortController();
+  const current = () => mine===controller && planInstanceIsCurrent(instance)
+    && state.space===space && files.length===state.uploadedFiles.length
+    && files.every((file,i) => state.uploadedFiles[i]===file);
   if(spin) spin.classList.remove('hide');
   if(found) found.classList.add('hide');
   setNote('');
   try{
     const encoded = await Promise.all(files.map(f =>
       fileToScaledB64(f).then(data => ({ media_type: 'image/jpeg', data })).catch(() => null)));
+    if(!current()) return;
     const images = encoded.filter(Boolean);
     if(!images.length) throw new Error('unreadable');
     const options = scanOptions();
     const answer = await scanSpace(images, options, { signal: mine.signal });
-    if(mine !== controller) return;   // superseded by a newer photo set
+    if(!current()) return;
     const scan = normalizeScan(answer && answer.scan, { setups: options.setups.map(s => s.id), categories: options.categories, space: options.spaceType });
     if(scanHasContent(scan)){ applyScanAnswers(scan); remember(key, scan); }
     else retractScanAnswers();
@@ -138,7 +158,7 @@ export async function runPhotoScan(){
     renderScanSummary(scan);
     if(!scanHasContent(scan)) setNote('We could not pick out much from these photos. A wider, brighter shot helps, or just answer the next questions.');
   }catch(e){
-    if(mine !== controller || (e && e.code === 'aborted')) return;
+    if(!current() || (e && e.code === 'aborted')) return;
     lastKey = '';   // let the same photos try again on the next change
     /* The answers on screen came from a photo set that is no longer the
        one in the step. Leaving them would plan from photos the user

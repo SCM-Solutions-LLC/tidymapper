@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures.mjs';
 import AxeBuilder from '@axe-core/playwright';
 import { readFile } from 'node:fs/promises';
-import { fakeSession, REF } from './helpers.mjs';
+import { fakeSession, REF, waitForFiniteAnimations } from './helpers.mjs';
 
 /* The tidy-up reminder: from the finished plan to the reader's calendar. */
 async function openSamplePlan(page) {
@@ -46,6 +46,7 @@ test('the dialog keeps focus inside, passes axe, and Escape and Back close it', 
     await page.keyboard.press('Tab');
     expect(await page.evaluate(() => !!document.activeElement.closest('#reminder-modal'))).toBe(true);
   }
+  await waitForFiniteAnimations(page);
   const { violations } = await new AxeBuilder({ page }).include('#reminder-modal').analyze();
   expect(violations).toEqual([]);
   await page.keyboard.press('Escape');
@@ -165,6 +166,7 @@ test('the link in an email asks before stopping, then stops', async ({ page }) =
   await expect(off).toBeVisible();
   expect(page.url()).not.toContain(TOKEN);
   expect(calls).toEqual([]);
+  await waitForFiniteAnimations(page);
   const { violations } = await new AxeBuilder({ page }).include('#remoff-modal').analyze();
   expect(violations).toEqual([]);
   await page.getByRole('button', { name: 'Stop the emails' }).click();

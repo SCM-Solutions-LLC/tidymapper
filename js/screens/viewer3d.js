@@ -1448,13 +1448,24 @@ function markDirty(){
 
 const risersShown=()=>view.items.filter(i=>view.kind==='wall'?i.riserKind:i.userData.organizer&&i.userData.organizer.userData.type==='riser')
   .map(i=>String(i.userData.itemId));
+
+/* Saving and resetting both change what fits. Resolve the cart first so
+   saved rows and local drafts pair that geometry with the same selections. */
+function persistArrangement(){
+  const previous=state.shopping;
+  redrawShelves();
+  if(getSession()) updateSpacePatch({ arrangement:state.arrangement, shopping:state.shopping });
+  else persistGuestDraft();
+  return state.shopping?.some((s,i)=>s.checked!==previous?.[i]?.checked);
+}
+
 export function saveArrangement(){
   if(!view) return;
   /* Defence in depth behind the hidden button: persistGuestDraft early-returns
      in a share view and updateSpacePatch no-ops without an activeSpaceId, so
      reaching here would have toasted success over two silent no-ops. */
   if(state.shareView){ toast('This is a shared plan. Start your own to save changes.'); return; }
-  const {geometry}=currentSceneInput();
+  const {geometry,resolved,sourceGeometry}=currentSceneInput();
   state.arrangement={
     version:ARRANGEMENT_VERSION,geometry,placements:placementsWithSpots(),containers:binsCarried(),extras:ownCarried(),
     // Names, box lists and removals made here, when there are any.
@@ -1465,18 +1476,20 @@ export function saveArrangement(){
     // The wall of a walk-in or an L last faced in the wall view, to open on next time.
     ...(wallFace?{ faceWall:wallFace }:{}),
   };
-  if(getSession()) updateSpacePatch({ arrangement: state.arrangement });
-  else persistGuestDraft();
+  const selectionChanged=persistArrangement();
   dirty=false;
   const btn=document.getElementById('v3d-save');
   if(btn) btn.disabled=true;
-  redrawShelves();
-  toast('Arrangement saved');
+  if(selectionChanged){
+    clearTimeout(rebuildTimer);
+    rebuildScene();
+  }else updateStatus(geometry,resolved,sourceGeometry);
+  toast(selectionChanged?'Arrangement saved. Shopping list updated for fit.':'Arrangement saved');
 }
 
 export function resetArrangement(){
+  if(state.shareView) return;
   state.arrangement=null;
-  redrawShelves();
   filledAnyway.clear();
   wallBins=null; wallOwn=null; wallEdits=null; undoTo=null;
   layoutOverride=null;
@@ -1486,12 +1499,16 @@ export function resetArrangement(){
   lSideChoice='auto';
   shelfPlacement='center';
   disposeViewer3d();
+  persistArrangement();
   openViewer3d({ mode:lastMode });
   toast('Back to the recommended arrangement');
 }
 
 export function disposeViewer3d(){
   clearTimeout(rebuildTimer);
+  setLiveLayoutOverride(null);
+  const btn=document.getElementById('v3d-save');
+  if(btn) btn.disabled=true;
   closeApart({ now:true });
   closeShelfBar();
   if(detach){ detach(); detach=null; showMoveBar(null); showPlaceBar(''); }

@@ -3,13 +3,33 @@
 What is deployed, what is true of production, what is open, and why the code
 does the things that look arbitrary. Read it before changing anything.
 
-**Last refreshed: 2026-12-25 (stacking, and the plan drawn as arranged).** History (dated
+**Last refreshed: 2026-12-27 (planner recovery and legacy links).** History (dated
 sessions, scorecard, closed items, and the full pre-trim text of every
 section condensed here) is in [`docs/handoff-archive.md`](handoff-archive.md).
 
 **Git wins.** This doc is refreshed per session, not per merge, so it can
 trail `main`. When it and `git log --oneline -20` disagree, git is right
 (CLAUDE.md). Re-derive specifics before acting on them (open item 8).
+
+## Planner recovery and legacy links (2026-12-27)
+
+- The extended editor pass found that a modal opening during placement
+  could swallow the next keyboard activation. The wall now suppresses
+  only the placement click. Three built-in setups (bathroom wall shelf,
+  walk-in linen and linen cabinet) spread their items across available
+  shelves to keep the initial layout within capacity.
+- The sample keeps checkmarks in the current history entry. Personal drafts
+  take priority on reload. Existing storage keys are unchanged.
+- Saving or resetting the arrangement also updates shopping selections.
+  Picks that stop fitting leave the total until they fit again or the
+  visitor explicitly includes them. Editing a plan carries completed tasks
+  forward by ID before saving the revised checklist with its plan.
+- Adding a photo already starts analysis. The wizard and policy pages
+  describe both requests. This change needs no migration or function deploy.
+- [Old host PR 19](https://github.com/SCM-Solutions-LLC/SCM-Solutions-LLC.github.io/pull/19)
+  covers old links separately. Check both slash forms of the old address,
+  a tagged link, a guide and a shared link after that site deploys. The
+  static pages preserve query strings and fragments when scripts run.
 
 ## A ceiling on AI spending (2026-12-25)
 
@@ -453,9 +473,10 @@ something", and "something in the front of the shelf and something in the back".
 ## Product state
 
 Static ES-module site (no build step) on GitHub Pages at
-`tidymapper.com` (bought at Porkbun 2026-12-10; the old
-`scmsolutions.org/tidymaps` address redirects once the Pages custom domain is
-set); Supabase backend (Postgres + RLS, magic-code
+`tidymapper.com` (bought at Porkbun 2026-12-10). The former
+`scmsolutions.org/tidymaps` and `/tidymap.html` addresses depend on the
+separate `SCM-Solutions-LLC.github.io` Pages site. Use the canonical domain for new links.
+The app uses a Supabase backend (Postgres + RLS, magic-code
 auth, private `space-media` storage, Deno edge functions holding the AI keys;
 BYOK is gone). An 11-step wizard over ten spaces and 37 setups (`js/router.js FLOW`) feeds `analyze-space`
 (Sonnet 5.5 since 10-06). Since 12-12 photos are step 2: adding one runs a
