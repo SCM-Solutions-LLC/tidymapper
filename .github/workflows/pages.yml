@@ -35,6 +35,11 @@ jobs:
       - name: End-to-end tests
         run: npx playwright test
       - name: Check product links
+        env:
+          WALMART_CONSUMER_ID: ${{ github.ref == 'refs/heads/main' && secrets.WALMART_CONSUMER_ID || '' }}
+          WALMART_PRIVATE_KEY: ${{ github.ref == 'refs/heads/main' && secrets.WALMART_PRIVATE_KEY || '' }}
+          WALMART_KEY_VERSION: ${{ github.ref == 'refs/heads/main' && secrets.WALMART_KEY_VERSION || '' }}
+          WALMART_ZIP_CODE: ${{ github.ref == 'refs/heads/main' && vars.WALMART_ZIP_CODE || '' }}
         run: npm run check:links
         continue-on-error: true
       # Publishing the working tree uploaded node_modules, tests, docs and

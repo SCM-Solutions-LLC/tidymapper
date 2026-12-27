@@ -107,11 +107,41 @@ program actually accepts you.
   (whether it could still be bought); the plan shows the checked date beside
   each product and never offers one marked unavailable. A weekly workflow
   (`.github/workflows/product-availability.yml`, running
-  `scripts/check-product-links.mjs`) reads each retailer page and fails, which
-  emails the owner, when a product still marked available has gone. Its verdict
-  is a prompt to look: a person confirms and edits the two fields.
+  `scripts/check-product-links.mjs`) checks each retailer page. A person
+  confirms the result before editing either field.
 - **Email is special.** Amazon prohibits affiliate links in email entirely. If
   the newsletter ever recommends products, link to a page on the site instead.
+
+## Retailer checks
+
+Run `npm ci`, then `npm run check:links -- --report=report.json`. The
+Tuesday **Product availability** workflow publishes the report and a review
+list in its run summary. An active listing that's dead, moved to another
+retailer or unavailable fails the job if the preceding main report also
+flagged it. Without a previous report, any active flag fails.
+
+Amazon checks the selected offer's visible availability and purchase controls.
+Walmart checks item-specific product data and item notices. A bot challenge,
+missing evidence, conflicting offers or a network failure leaves the item on
+the unverified list. Open those links manually before changing the catalog.
+The review date and status in the report come from the catalog and can be stale.
+An unverified result never signals a restock. A green run can still have
+unverified items.
+
+### Optional Walmart lookup
+
+With [Walmart Affiliate API access](https://walmart.io/docs/affiliates/v1/quickstart),
+set repository Actions secrets `WALMART_CONSUMER_ID`, `WALMART_PRIVATE_KEY`
+(the PEM signing key) and `WALMART_KEY_VERSION`. To select a fulfillment
+area, set the optional Actions variable `WALMART_ZIP_CODE` to a five-digit US
+ZIP. Otherwise Walmart uses its default location. Keep keys out of the repo.
+Only the checker steps on main receive these values.
+
+[Product Lookup](https://walmart.io/docs/affiliates/v1/product-lookup)
+can confirm online stock for an exact item ID when the public page is
+blocked. The checker still tests the link and preserves broken-link alerts.
+Compare `source` and `reason` in the report to see which evidence was used.
+If access is absent or the lookup fails, the public checks still run.
 
 ## Product photos
 

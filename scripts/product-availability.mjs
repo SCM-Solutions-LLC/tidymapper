@@ -3,7 +3,8 @@
    wording. check-product-links.mjs does the fetching.
 
    Verdicts:
-   - ok           the page loaded and nothing on it says the product is gone
+   - ok           positive offer evidence (other stores use absence of warnings)
+   - unknown      missing, ambiguous or mismatched product evidence
    - unavailable  the page loaded and says so ("Currently unavailable", "Sold out")
    - dead         404 or 410, or a retailer's own "we couldn't find that page"
    - moved        the request ended on another retailer's host (or none), so
@@ -19,28 +20,14 @@
    the catalog's own `available` flag is what the site trusts, and a person
    sets it. */
 
+import { retailerOffer, walmartId } from './retailer-offers.mjs';
+
 const PHRASES = {
-  'amazon.com': {
-    blocked: [
-      'type the characters you see in this image',
-      'enter the characters you see below',
-      'to discuss automated access to amazon data',
-      'robot check',
-    ],
-    dead: ["we couldn't find that page", 'looking for something?'],
-    unavailable: [
-      'currently unavailable',
-      "we don't know when or if this item will be back in stock",
-      'this item cannot be shipped to your selected delivery location',
-    ],
-  },
+  'amazon.com': {},
+  'walmart.com': {},
   'target.com': {
     blocked: ['access denied'],
     unavailable: ['sold out', 'this item is not available', 'out of stock online'],
-  },
-  'walmart.com': {
-    blocked: ['robot or human?', 'activate and hold the button', 'verify your identity'],
-    unavailable: ['this item is no longer available', 'out of stock', 'currently unavailable'],
   },
   'containerstore.com': {
     unavailable: ['out of stock', 'sold out', 'no longer available'],
@@ -65,7 +52,7 @@ export function retailerHost(url) {
   }
 }
 
-export function classifyAvailability({ status = 0, body = '', url = '', finalUrl = '', contentType = '', error = null } = {}) {
+function classifyPage({ status = 0, body = '', url = '', finalUrl = '', contentType = '', error = null }) {
   if (error) return { state: 'error', reason: String(error) };
   // Redirects are followed, so the page in hand may not be the retailer's at
   // all; its wording would then be judged by the wrong phrase table, and a
@@ -81,7 +68,9 @@ export function classifyAvailability({ status = 0, body = '', url = '', finalUrl
   if (contentType && !/html|xml/i.test(contentType)) return { state: 'blocked', reason: `not a page (${contentType.split(';')[0].trim()})` };
   const text = String(body || '').toLowerCase();
   if (!text.trim()) return { state: 'blocked', reason: 'empty body' };
-  const rules = PHRASES[retailerHost(url)] || {};
+  const host = retailerHost(url);
+  if (host === 'amazon.com' || host === 'walmart.com') return retailerOffer(host, body, url, finalUrl);
+  const rules = PHRASES[host] || {};
   const hit = (list) => (list || []).find(phrase => text.includes(phrase));
   let phrase = hit(rules.blocked);
   if (phrase) return { state: 'blocked', reason: `page says "${phrase}"` };
@@ -90,6 +79,21 @@ export function classifyAvailability({ status = 0, body = '', url = '', finalUrl
   phrase = hit(rules.unavailable);
   if (phrase) return { state: 'unavailable', reason: `page says "${phrase}"` };
   return { state: 'ok', reason: null };
+}
+
+// An authoritative stock response can settle an unreadable Walmart page.
+// It cannot fix a broken link or resolve a disagreement between offers.
+export function classifyAvailability(page = {}, offers = new Map()) {
+  const verdict = classifyPage(page);
+  const id = walmartId(page.url);
+  const api = id && offers.get(id);
+  if (!api || verdict.state === 'dead' || verdict.state === 'moved') return verdict;
+  if (verdict.state === 'unknown' && !verdict.missingOffer) return verdict;
+  const landed = walmartId(page.finalUrl);
+  if (landed && landed !== id) return verdict;
+  if ((verdict.state === 'ok' || verdict.state === 'unavailable') && verdict.state !== api.state)
+    return { state: 'unknown', reason: 'Walmart API and page disagree' };
+  return { ...api, source: 'walmart-api' };
 }
 
 /* The run fails only on products the catalog still calls available: a product
@@ -112,5 +116,6 @@ export function summarize(results, previouslyFlagged = null) {
   const failing = prev ? flagged.filter(r => prev.has(r.id)) : flagged;
   const firstSeen = prev ? flagged.filter(r => !prev.has(r.id)) : [];
   const backInStock = results.filter(r => r.catalogSays === 'unavailable' && r.verdict === 'ok');
-  return { counts, flagged, failing, firstSeen, backInStock };
+  const unverified = results.filter(r => ['blocked', 'unknown', 'error'].includes(r.verdict));
+  return { counts, flagged, failing, firstSeen, backInStock, unverified };
 }

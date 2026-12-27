@@ -95,3 +95,121 @@ test('with last week\'s flags, only a product flagged twice in a row fails the r
   assert.deepEqual(r.flagged.map((x) => x.id), ['ikea', 'flicker'], 'next week compares against every flag, not only the failures');
   assert.deepEqual(summarize(now).failing.map((x) => x.id), ['ikea', 'flicker'], 'no previous report: every flag fails');
 });
+
+const walmart = 'https://www.walmart.com/ip/organizer/5250807410';
+const classify = (url, body, extra) => classifyAvailability({ status: 200, url, body, ...extra }).state;
+
+test('Amazon reads the selected offer and ignores hidden templates, other sizes, ads and scripts', () => {
+  const offer = '<div id="availability"><span>In Stock</span></div><input id="add-to-cart-button">';
+  for (const noise of [
+    '<script>var strings = ["Currently unavailable", "Robot check"]</script>',
+    '<div id="availability" class="aok-hidden">Currently unavailable.</div>',
+    '<div id="availability" style="display: none;">Currently unavailable</div>',
+    '<span hidden>Looking for something?</span>',
+    '<div class="a-carousel"><span id="availability">Currently unavailable.</span></div>',
+    '<div id="twister">Other size: Currently unavailable.</div>',
+    '<p>Review: Currently unavailable when I last tried</p>',
+  ]) assert.equal(classify(amazon, noise + offer), 'ok', noise);
+});
+
+test('Amazon keeps real missing products and sold-out primary offers actionable', () => {
+  assert.equal(classify(amazon, '<title>Page Not Found</title><h1>Looking for something?</h1>'), 'dead');
+  assert.equal(classify(amazon, `<div id="availability"><b>Currently</b> unavailable.</div>
+    <input disabled id="add-to-cart-button"><aside>In Stock <button>Add to cart</button></aside>`), 'unavailable');
+  assert.equal(classify(amazon, '<div id="availability">Only 2 left in stock - order soon.</div>'), 'ok');
+  assert.equal(classify(amazon, '<input id="ASIN" value="B088N867YS"><input id="buy-now-button">'), 'ok');
+});
+
+test('ambiguous pages and delivery restrictions never clear or condemn an Amazon listing', () => {
+  for (const body of [
+    '<div id="availability">This item cannot be shipped to your selected delivery location.</div>',
+    '<div id="availability">Currently unavailable</div><input id="add-to-cart-button">',
+    '<div id="availability">See all buying options</div>',
+    '<div id="availability">Get notified when in stock.</div>',
+    '<input type="hidden" id="add-to-cart-button">',
+    '<div>Recommended bin: Currently unavailable.</div>',
+    '<span>In Stock</span><span>Currently unavailable</span>',
+    '<input id="ASIN" value="B000000000"><div id="availability">In stock</div>',
+    '<script>var stock="In stock";</script>',
+  ]) assert.equal(classify(amazon, body), 'unknown', body);
+  assert.equal(classify(amazon, '<div id="availability">In Stock</div>', { finalUrl: 'https://www.amazon.com/s' }), 'unknown');
+  assert.equal(classify(amazon, '<h4>Click the button below to continue shopping</h4>'), 'blocked');
+});
+
+const product = (sku, state) => ({ '@type': 'Product', sku, offers: { '@type': 'Offer', availability: 'https://schema.org/' + state } });
+const schema = json => '<script type="application/ld+json">' + JSON.stringify(json) + '</script>';
+
+test('Walmart uses exact product IDs, including multi-item schema, ignoring recommended items', () => {
+  const target = product('5250807410', 'InStock');
+  const other = product('88', 'OutOfStock');
+  const ads = '<div>Other color: Out of stock</div><p>Pickup not available</p>';
+  assert.equal(classify(walmart, schema({ '@graph': [other, target] }) + ads), 'ok');
+  assert.equal(classify(walmart, schema(other) + ads), 'unknown');
+  assert.equal(classify(walmart, schema(product('5250807410', 'OutOfStock')) + '<button>Add to cart - other bin</button>'), 'unavailable');
+  assert.equal(classify(walmart, schema({ '@type':'Product', offers:[{ url:walmart, availability:'http://schema.org/LimitedAvailability' }] })), 'ok');
+  assert.equal(classify(walmart, schema([target,product('5250807410','OutOfStock')])), 'unknown');
+  assert.equal(classify(walmart, schema(target), { finalUrl:'https://www.walmart.com/ip/other/88' }), 'unknown');
+});
+
+test('Walmart accepts stock from the primary product record, never a variant in its recommendations', () => {
+  const data = row => '<script id="__NEXT_DATA__" type="application/json">' +
+    JSON.stringify({props:{pageProps:{initialData:{data:{product:row}}}}}) + '</script>';
+  const row = {usItemId:'5250807410',availabilityStatus:'IN_STOCK',variants:[{availabilityStatus:'OUT_OF_STOCK'}]};
+  assert.equal(classify(walmart, data(row) + '<p>Delivery not available</p>'), 'ok');
+  assert.equal(classify(walmart, data({...row,availabilityStatus:'OUT_OF_STOCK'})), 'unavailable');
+  assert.equal(classify(walmart, data({...row,usItemId:'88'})), 'unknown');
+  assert.equal(classify(walmart, '<script id="__NEXT_DATA__">{invalid</script><p>Pickup not available</p>'), 'unknown');
+});
+
+test('Walmart distinguishes a dead item, an unavailable item, a challenge and a partial page', () => {
+  assert.equal(classify(walmart, '<h1>We couldn’t find this page</h1>'), 'dead');
+  assert.equal(classify(walmart, '<h2>Sorry, this item is out of stock</h2><button>Add to cart - another product</button>'), 'unavailable');
+  assert.equal(classify(walmart, '<button>Delivery not available</button><div>4 pack: out of stock</div>'), 'unknown');
+  assert.equal(classify(walmart, '<title>Robot or human?</title>' + schema(product('5250807410','InStock'))), 'blocked');
+  assert.equal(classify(walmart, '<div>Waiting</div>', {finalUrl:'https://www.walmart.com/blocked?url=example'}), 'blocked');
+  assert.equal(classify(walmart, '<html>Try again later</html>'), 'unknown');
+});
+
+test('unverified offers cannot trigger sale or restock alerts', () => {
+  const results = ['unknown','blocked','error'].flatMap(verdict => ['available','unavailable'].map(catalogSays => ({id:verdict, verdict, catalogSays})));
+  const r=summarize(results, ['unknown','blocked']);
+  for(const key of ['flagged','backInStock','failing','firstSeen']) assert.deepEqual(r[key], []);
+});
+
+test('Walmart API cannot mask a broken link, a different item or conflicting offers', () => {
+  const offers = new Map([['5250807410', { state: 'ok', reason: 'Walmart API' }]]);
+  const classifyWithApi = fields => classifyAvailability({ url: walmart, status: 200, ...fields }, offers).state;
+  assert.equal(classifyWithApi({ status: 404 }), 'dead');
+  assert.equal(classifyWithApi({ status: 410 }), 'dead');
+  assert.equal(classifyWithApi({ finalUrl: 'https://example.org/' }), 'moved');
+  assert.equal(classifyWithApi({ status: 429 }), 'ok');
+  assert.equal(classifyWithApi({ body: schema(product('5250807410', 'OutOfStock')) }), 'unknown');
+  assert.equal(classifyWithApi({ finalUrl: 'https://www.walmart.com/ip/88', body: 'other' }), 'unknown');
+  assert.equal(classifyWithApi({ url: amazon, status: 403 }), 'blocked');
+});
+
+test('a recommendation or the wrong variation cannot establish Walmart stock', () => {
+  const target = product('5250807410', 'InStock');
+  target.offers.url = 'https://www.walmart.com/ip/88';
+  assert.equal(classify(walmart, schema(target)), 'unknown');
+  assert.equal(classify(walmart, '<aside data-testid="availability-status">In stock</aside>'), 'unknown');
+});
+
+test('Amazon help headings, seller notes and region notices cannot trigger a false alert', () => {
+  const help = '<h2>Looking for something?</h2><div id="availability">In Stock</div>';
+  const sellers = '<div id="availability">In Stock. Other sellers currently unavailable.</div>';
+  assert.equal(classify(amazon, help), 'ok');
+  assert.equal(classify(amazon, sellers), 'ok');
+  for (const id of ['deliveryBlockMessage', 'deliveryBlock_feature_div']) {
+    const location = '<div id="' + id + '">This item cannot be shipped to your selected delivery location.</div>';
+    assert.equal(classify(amazon, '<div id="availability">Currently unavailable.</div>' + location), 'unknown');
+  }
+});
+
+test('a Walmart API result cannot resolve a conflicting page or redirect to a search page', () => {
+  const offers = new Map([['5250807410', { state: 'ok', reason: 'Walmart API' }]]);
+  const read = (body, finalUrl = walmart) => classifyAvailability({ url: walmart, status: 200, body, finalUrl }, offers).state;
+  assert.equal(read(schema([product('5250807410', 'InStock'), product('5250807410', 'OutOfStock')])), 'unknown');
+  assert.equal(read('Search', 'https://www.walmart.com/search?q=boxes'), 'unknown');
+  assert.equal(read('Loading item'), 'ok');
+});

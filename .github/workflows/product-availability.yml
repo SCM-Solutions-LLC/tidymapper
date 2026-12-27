@@ -31,8 +31,8 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    # Thirty pages at a 20s timeout each is ten minutes at the very worst.
-    timeout-minutes: 15
+    # Over fifty sequential requests, each bounded to twenty seconds.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -41,16 +41,21 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 22
-      # No `npm ci`: the script imports only node builtins and its sibling
-      # module, so there is nothing to install and nothing to break.
+      - name: Install the HTML parser
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
       - name: Fetch last run's report
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          id=$(gh api "repos/${{ github.repository }}/actions/workflows/product-availability.yml/runs?status=completed&per_page=1" --jq '.workflow_runs[0].id')
+          id=$(gh api "repos/${{ github.repository }}/actions/workflows/product-availability.yml/runs?branch=main&status=completed&per_page=1" --jq '.workflow_runs[0].id')
           gh run download "$id" --repo "${{ github.repository }}" -n product-availability -D "$RUNNER_TEMP/previous"
       - name: Check every catalog product page
+        env:
+          WALMART_CONSUMER_ID: ${{ github.ref == 'refs/heads/main' && secrets.WALMART_CONSUMER_ID || '' }}
+          WALMART_PRIVATE_KEY: ${{ github.ref == 'refs/heads/main' && secrets.WALMART_PRIVATE_KEY || '' }}
+          WALMART_KEY_VERSION: ${{ github.ref == 'refs/heads/main' && secrets.WALMART_KEY_VERSION || '' }}
+          WALMART_ZIP_CODE: ${{ github.ref == 'refs/heads/main' && vars.WALMART_ZIP_CODE || '' }}
         run: node scripts/check-product-links.mjs --report="$RUNNER_TEMP/product-availability.json" --previous="$RUNNER_TEMP/previous/product-availability.json"
       - name: Keep the report
         if: always()
