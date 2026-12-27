@@ -83,7 +83,7 @@ function walmartSignals(script, id, add) {
 }
 
 function amazonState(text) {
-  if (/\b(?:currently unavailable|out of stock|we don't know when or if this item will be back in stock)\b/.test(text)) return 'unavailable';
+  if (/^(?:currently unavailable|(?:temporarily )?out of stock|we don't know when or if this item will be back in stock)\b/.test(text)) return 'unavailable';
   if (/^(?:in stock\b|only \d+ left in stock\b)/.test(text)) return 'ok';
 }
 
@@ -104,13 +104,14 @@ export function retailerOffer(host, body, url, finalUrl) {
       continue;
     }
     const id = attr(node, 'id');
-    if (/^(?:title|h1|h2|h3|h4)$/.test(node.tagName)) headings.push(words(node));
+    if (/^(?:title|h1)$/.test(node.tagName) || (!amazon && node.tagName === 'h2')) headings.push(words(node));
     if (amazon) {
       if (id === 'ASIN' && itemId && attr(node, 'value') && attr(node, 'value') !== itemId) wrongItem = true;
-      if (/^(?:availability|availabilityInsideBuyBox_feature_div|outOfStock|mir-layout-DELIVERY_BLOCK-slot-PRIMARY_DELIVERY_MESSAGE_LARGE)$/.test(id)) {
+      const primary = /^(?:availability|availabilityInsideBuyBox_feature_div|outOfStock)$/.test(id);
+      if (primary || /^(?:deliveryBlockMessage|deliveryBlock_feature_div|mir-layout-DELIVERY_BLOCK-slot-PRIMARY_DELIVERY_MESSAGE_LARGE)$/.test(id)) {
         const status = words(node);
         if (/(?:cannot|can't|does not|doesn't) (?:be )?(?:shipped|ship)|selected delivery location|not deliverable/.test(status)) restricted = true;
-        add(amazonState(status), 'Amazon primary availability');
+        if (primary) add(amazonState(status), 'Amazon primary availability');
       }
       if ((id === 'add-to-cart-button' || id === 'buy-now-button') &&
           /^(input|button)$/.test(node.tagName) && attr(node, 'type') !== 'hidden' &&
@@ -141,7 +142,7 @@ export function retailerOffer(host, body, url, finalUrl) {
   }
   if (expected && finalUrl && !actual) return unknown('redirect away from the product');
   if (evidence.size > 1) return unknown('conflicting primary offer signals');
-  if (!evidence.size) return unknown('no confirmed stock for this product');
+  if (!evidence.size) return { ...unknown('no confirmed stock for this product'), missingOffer: true };
   const [state, reason] = evidence.entries().next().value;
   return result(state, reason);
 }

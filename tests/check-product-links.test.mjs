@@ -28,6 +28,8 @@ function fixture(t) {
     globalThis.fetch = async input => {
       const { hostname, pathname } = new URL(input);
       if (hostname === 'developer.api.walmart.com') {
+        // A discontinued item invalidates its batch. Active IDs must be independent.
+        if (new URL(input).searchParams.get('ids').includes('456')) return new Response('', {status: 404});
         return Response.json({ items: [{ itemId: 123, availableOnline: true }] });
       }
       if (hostname === 'www.walmart.com') {
@@ -82,5 +84,6 @@ test('an API match resolves only the matching blocked Walmart page', t => {
   });
   assert.equal(report.results[3].verdict, 'ok');
   assert.match(report.results[3].reason, /Walmart API/);
+  assert.equal(report.results[3].source, 'walmart-api');
   assert.deepEqual(report.unverified, ['holder', 'latch']);
 });

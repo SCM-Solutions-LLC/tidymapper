@@ -58,14 +58,22 @@ async function readCapped(res, limit) {
   return new TextDecoder().decode(Buffer.concat(chunks));
 }
 
-const ids = catalog.products.map(p => walmartId(p.url)).filter(Boolean);
-let offers = new Map();
-try {
-  offers = await walmartOffers(ids);
-} catch {
-  console.warn('NOTE  Walmart API lookup failed. Checking public pages only.');
+// A batch with a discontinued ID can fail as a whole. Keep the catalog's
+// retired links separate so they cannot spoil the active item checks.
+const offers = new Map();
+let walmartCount = 0;
+for (const retired of [false, true]) {
+  const ids = catalog.products.filter(p => (p.available === false) === retired)
+    .map(p => walmartId(p.url)).filter(Boolean);
+  if (!ids.length) continue;
+  walmartCount += ids.length;
+  try {
+    for (const [id, offer] of await walmartOffers(ids)) offers.set(id, offer);
+  } catch {
+    console.warn('NOTE  Walmart API lookup failed for a batch. Checking its public pages only.');
+  }
 }
-if (ids.length) console.log(`Walmart API confirmed ${offers.size} of ${ids.length} items. Checking public pages for all links.`);
+if (walmartCount) console.log(`Walmart API confirmed ${offers.size} of ${walmartCount} items. Checking public pages for all links.`);
 
 const results = [];
 for (const p of catalog.products) {

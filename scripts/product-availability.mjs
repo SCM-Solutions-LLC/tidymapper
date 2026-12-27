@@ -88,6 +88,7 @@ export function classifyAvailability(page = {}, offers = new Map()) {
   const id = walmartId(page.url);
   const api = id && offers.get(id);
   if (!api || verdict.state === 'dead' || verdict.state === 'moved') return verdict;
+  if (verdict.state === 'unknown' && !verdict.missingOffer) return verdict;
   const landed = walmartId(page.finalUrl);
   if (landed && landed !== id) return verdict;
   if ((verdict.state === 'ok' || verdict.state === 'unavailable') && verdict.state !== api.state)

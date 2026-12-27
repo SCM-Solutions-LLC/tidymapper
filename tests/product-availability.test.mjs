@@ -194,3 +194,22 @@ test('a recommendation or the wrong variation cannot establish Walmart stock', (
   assert.equal(classify(walmart, schema(target)), 'unknown');
   assert.equal(classify(walmart, '<aside data-testid="availability-status">In stock</aside>'), 'unknown');
 });
+
+test('Amazon help headings, seller notes and region notices cannot trigger a false alert', () => {
+  const help = '<h2>Looking for something?</h2><div id="availability">In Stock</div>';
+  const sellers = '<div id="availability">In Stock. Other sellers currently unavailable.</div>';
+  assert.equal(classify(amazon, help), 'ok');
+  assert.equal(classify(amazon, sellers), 'ok');
+  for (const id of ['deliveryBlockMessage', 'deliveryBlock_feature_div']) {
+    const location = '<div id="' + id + '">This item cannot be shipped to your selected delivery location.</div>';
+    assert.equal(classify(amazon, '<div id="availability">Currently unavailable.</div>' + location), 'unknown');
+  }
+});
+
+test('a Walmart API result cannot resolve a conflicting page or redirect to a search page', () => {
+  const offers = new Map([['5250807410', { state: 'ok', reason: 'Walmart API' }]]);
+  const read = (body, finalUrl = walmart) => classifyAvailability({ url: walmart, status: 200, body, finalUrl }, offers).state;
+  assert.equal(read(schema([product('5250807410', 'InStock'), product('5250807410', 'OutOfStock')])), 'unknown');
+  assert.equal(read('Search', 'https://www.walmart.com/search?q=boxes'), 'unknown');
+  assert.equal(read('Loading item'), 'ok');
+});
