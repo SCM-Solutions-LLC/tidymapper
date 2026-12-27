@@ -161,12 +161,13 @@ export const reminderTitle = (name) => `${String(name || 'My space').replace(/\s
 
 /* Zones only. A row's reason and safety note can quote the household ("your
    3-year-old"), and calendars and inboxes are shared with people the plan
-   was not. */
+   was not. A shelf the plan left as "Flexible space" says nothing about where
+   things go, and it would use up one of the eight lines. */
 export function reminderParts(space, map, goals = [], turn = 0) {
   return {
     intro: `Set a timer for ${MINUTES} minutes and stop when it rings.`,
     steps: ['Put strays back where they belong', ...checksFor(space, goals, turn)],
-    zones: (Array.isArray(map) ? map : []).filter((r) => r && r.zone).slice(0, 8)
+    zones: (Array.isArray(map) ? map : []).filter((r) => r && r.zone && r.zone !== 'Flexible space').slice(0, 8)
       .map((r) => ({ level: String(r.lv ?? r.level), zone: String(r.zone) })),
   };
 }

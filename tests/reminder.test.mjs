@@ -7,7 +7,7 @@ const { normalizeAi } = await import('../js/plan.js');
 const { getDemoScenario } = await import('../js/demo-scenarios.js');
 const { AREAS, SPACE_CFG } = await import('../js/wizard-data.js');
 const { rruleFor, whenText, icsText, googleUrl, eventNotes, suggestedEvery } = await import('../js/reminder.js');
-const { RHYTHMS, DAYS, reminderParts, firstWall, firstSend, nextSend, parseSchedule } = await import('../supabase/functions/_shared/reminder.js');
+const { RHYTHMS, DAYS, reminderParts, reminderNotes, firstWall, firstSend, nextSend, parseSchedule } = await import('../supabase/functions/_shared/reminder.js');
 const { MAX_REMINDERS_PER_DAY, buildReminderEmail, postToResend, sendDueReminders } = await import('../supabase/functions/_shared/reminderEmail.js');
 const EVERY = RHYTHMS.map((r) => r.id);
 
@@ -69,6 +69,15 @@ test('the notes carry zones but never the household', () => {
   const notes = eventNotes();
   assert.ok(notes.includes(state.ai.map[0].zone));
   assert.doesNotMatch(notes, /LEAK/);
+});
+
+test('shelves the plan left as flexible space do not crowd out the rest', () => {
+  const row = (n, zone) => ({ lv: `Shelf ${n}`, zone });
+  const map = [row(1, 'Flexible space'), row(2, 'Flexible space'),
+    ...[3, 4, 5, 6, 7, 8, 9, 10].map((n) => row(n, `Zone ${n}`))];
+  assert.deepEqual(reminderParts('pantry', map).zones.map((z) => z.zone),
+    [3, 4, 5, 6, 7, 8, 9, 10].map((n) => `Zone ${n}`));
+  assert.doesNotMatch(reminderNotes('pantry', [row(1, 'Flexible space')]), /Where things go/);
 });
 
 test('every space has its own checks, and a plan that says weekly gets weekly', () => {
