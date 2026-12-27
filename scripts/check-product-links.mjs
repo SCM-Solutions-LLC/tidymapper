@@ -16,8 +16,10 @@
    --report=path   also write every verdict as JSON (the workflow uploads it)
    --previous=path last run's report; a product fails only when both runs
                    flag it (product-availability.mjs summarize says why) */
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { classifyAvailability, summarize } from './product-availability.mjs';
+import { appendFileSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { walmartId } from './retailer-offers.mjs';
+import { walmartOffers } from './walmart-stock.mjs';
+import { classifyAvailability, retailerHost, summarize } from './product-availability.mjs';
 
 const reportPath = (process.argv.find(a => a.startsWith('--report=')) || '').slice('--report='.length) || null;
 const previousPath = (process.argv.find(a => a.startsWith('--previous=')) || '').slice('--previous='.length) || null;
@@ -38,23 +40,32 @@ const catalog = JSON.parse(readFileSync(new URL('../data/catalog.json', import.m
    blocked page is reported as unknown, which costs nothing but a look. */
 const UA = 'TidyMapper-availability-check/1 (+https://tidymapper.com/)';
 
-/* The phrases sit in the first few hundred KB of a product page. Read up to
-   this many bytes and stop, rather than buffering whatever a page streams. */
-const BODY_CAP = 1_000_000;
-async function readCapped(res) {
-  if (!res.body) return (await res.text()).slice(0, BODY_CAP);
+// Amazon buy boxes and Walmart product records can follow large scripts.
+// Bound the number of bytes retained, including the last streamed chunk.
+async function readCapped(res, limit) {
+  if (!res.body) return '';
   const reader = res.body.getReader();
   const chunks = [];
   let size = 0;
-  while (size < BODY_CAP) {
+  while (size < limit) {
     const { done, value } = await reader.read();
     if (done) break;
-    chunks.push(value);
-    size += value.byteLength;
+    const chunk = value.subarray(0, limit - size);
+    chunks.push(chunk);
+    size += chunk.byteLength;
   }
   reader.cancel().catch(() => {});
-  return new TextDecoder().decode(Buffer.concat(chunks)).slice(0, BODY_CAP);
+  return new TextDecoder().decode(Buffer.concat(chunks));
 }
+
+const ids = catalog.products.map(p => walmartId(p.url)).filter(Boolean);
+let offers = new Map();
+try {
+  offers = await walmartOffers(ids);
+} catch {
+  console.warn('NOTE  Walmart API lookup failed. Checking public pages only.');
+}
+if (ids.length) console.log(`Walmart API confirmed ${offers.size} of ${ids.length} items. Checking public pages for all links.`);
 
 const results = [];
 for (const p of catalog.products) {
@@ -71,13 +82,16 @@ for (const p of catalog.products) {
     status = res.status;
     finalUrl = res.url || '';
     contentType = res.headers.get('content-type') || '';
-    body = status < 400 ? await readCapped(res) : '';
+    const detailed = ['amazon.com', 'walmart.com'].includes(retailerHost(p.url));
+    if (status < 400) body = await readCapped(res, detailed ? 4_000_000 : 1_000_000);
+    else await res.body?.cancel().catch(() => {});
   } catch (e) {
     error = e.name || 'Error';
   }
-  const verdict = classifyAvailability({ status, body, url: p.url, finalUrl, contentType, error });
+  const verdict = classifyAvailability({ status, body, url: p.url, finalUrl, contentType, error }, offers);
   results.push({
-    id: p.id, retailer: p.retailer, url: p.url, finalUrl: finalUrl || null, status,
+    id: p.id, retailer: p.retailer, url: p.url, finalUrl: finalUrl.split(/[?#]/)[0] || null, status,
+    source: verdict.source || 'page',
     verdict: verdict.state, reason: verdict.reason,
     catalogSays: p.available === false ? 'unavailable' : 'available',
     catalogChecked: p.checked || null,
@@ -85,15 +99,31 @@ for (const p of catalog.products) {
   console.log(`${verdict.state.padEnd(11)} ${String(status || '---').padEnd(3)} ${p.id}${verdict.reason ? `  (${verdict.reason})` : ''}`);
 }
 
-const { counts, flagged, failing, firstSeen, backInStock } = summarize(results, previouslyFlagged);
+const { counts, flagged, failing, firstSeen, backInStock, unverified } = summarize(results, previouslyFlagged);
 console.log(`\n${results.length} products checked: ${Object.entries(counts).map(([k, v]) => `${v} ${k}`).join(', ')}`);
 for (const r of failing) console.log(`FAIL  ${r.id} is ${r.verdict} but the catalog says available: ${r.url}${r.reason ? ` (${r.reason})` : ''}`);
 for (const r of firstSeen) console.log(`NOTE  ${r.id} is ${r.verdict} for the first run; it fails the run if next week says the same: ${r.url}${r.reason ? ` (${r.reason})` : ''}`);
 for (const r of backInStock) console.log(`NOTE  ${r.id} loads fine now but the catalog says unavailable: worth a look`);
-if (counts.blocked) console.log(`NOTE  ${counts.blocked} page(s) could not be read (bot wall, 403, 429 or 503, or an empty or non-HTML body); they are neither confirmed nor cleared`);
+for (const r of unverified) console.log(`REVIEW  ${r.id} ${r.verdict} (last manual check ${r.catalogChecked || 'unknown'}, ${r.catalogSays}): ${r.url}`);
+
+if (process.env.GITHUB_STEP_SUMMARY) {
+  const lines = [
+    '## Product availability',
+    `${results.length} links checked · ${flagged.length} flagged · ${failing.length} failing · ${unverified.length} unverified`,
+    '',
+    'Unverified listings need a manual check. The catalog date and status reflect the last human review.',
+    '',
+    '| Product | Current result | Last manual check | Catalog |',
+    '| --- | --- | --- | --- |',
+  ];
+  for (const r of [...flagged, ...unverified, ...backInStock]) {
+    lines.push(`| [${r.id}](${r.url}) | ${r.verdict} | ${r.catalogChecked || 'unknown'} | ${r.catalogSays} |`);
+  }
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
+}
 
 if (reportPath) {
-  writeFileSync(reportPath, JSON.stringify({ checkedAt: new Date().toISOString(), counts, flagged: flagged.map(r => r.id), failing: failing.map(r => r.id), results }, null, 2));
+  writeFileSync(reportPath, JSON.stringify({ checkedAt: new Date().toISOString(), counts, flagged: flagged.map(r => r.id), failing: failing.map(r => r.id), unverified: unverified.map(r => r.id), results }, null, 2));
   console.log(`report written to ${reportPath}`);
 }
 process.exit(failing.length ? 1 : 0);

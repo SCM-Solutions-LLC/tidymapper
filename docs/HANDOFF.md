@@ -724,8 +724,12 @@ The live work list; numbers are stable, full 10-13 text in the archive.
 22. **No security headers on the live site** (F, 10-26). Needs a DNS move
     off Porkbun; not before item 6, only HSTS buys much. Archive has it all.
 
-23. **Availability check:** fails only when two runs in a row flag a
-    product (Amazon flickered, 11-24). Flipped 11-24: KUBBIS (two runs), the
+23. **Availability check.** When a prior report exists, two consecutive
+    flags on an active product fail the job. Without a report, any flag fails.
+    Check the Actions summary for unverified products and the last manual
+    review dates. See [retailer checks](affiliate-setup.md#retailer-checks)
+    for Amazon offer matching and optional Walmart API setup.
+    Flipped 11-24: KUBBIS (two runs), the
     Home Edit XL bin and pantry labels (Walmart 404). Flipped 12-25, opened by
     hand: Home Edit large bin (Walmart) and the Simple Trending can rack
     (Amazon). The Smart Design door rack sold out at Walmart and now links to
