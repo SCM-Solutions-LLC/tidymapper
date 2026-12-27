@@ -1,8 +1,8 @@
-import { prepareDemoPlanState, currentPlanInstance, planInstanceIsCurrent } from '../state.js';
-import { state } from '../state.js';
+import { state, beginSamplePreview, leaveSamplePreview, currentPlanInstance, planInstanceIsCurrent } from '../state.js';
+import { cancelPhotoScan } from '../photoScan.js';
 import { toast, scrollIntoViewSafely, closeSiteNav } from '../ui.js';
-import { go } from '../router.js';
-import { loadResults } from '../planScreens.js';
+import { go, currentNavigation, getCurrentScreen } from '../router.js';
+import { loadResults, loadDemoScenarios } from '../planScreens.js';
 import { normalizeAi } from '../plan.js';
 import { submitInviteRequest } from '../db.js';
 import { submitFormErrorMessage } from '../api.js';
@@ -16,31 +16,53 @@ import { setArea, confirmAreaChange } from './wizard.js';
 /* `where` is '3d' from the landing's 3D showcase: the same sample plan,
    opened straight into the viewer, whose module (and three.js with it)
    loads on this tap and not before. */
-export async function runDemo(where){
-  prepareDemoPlanState();
-  /* The scenarios module is 150KB of plan copy that nobody on the landing
-     page has asked for yet, so it loads on this tap rather than with the page.
-     The reset above claims the plan instance first; if another plan is opened
-     while the module is in flight, this one writes nothing. */
-  const instance=currentPlanInstance();
-  const [{ getDemoScenario }, { buildResults }] = await Promise.all([import('../demo-scenarios.js'), loadResults()]);
-  if(!planInstanceIsCurrent(instance)) return;
-  /* Built for the setup it is drawn as. Without one the scenario was scrubbed
-     as door-less shelves while the 3D view drew the cabinet state.setup
-     starts as, door and all, and the report under it read "Skip the front
-     edge-mounted spice rack". */
-  const scenario = getDemoScenario('pantry', 'find', state.household, null, state.setup);
-  state.ai = normalizeAi(scenario);
-  state.planMeta = { model: 'demo', source: 'demo', analyzedAt: Date.now() };
-  buildResults();
-  if(where==='3d'){
-    const { openViewer3d } = await import('./viewer3d.js');
-    if(!planInstanceIsCurrent(instance)) return;
-    openViewer3d();
-    return;
+let sampleTicket=0;
+export async function runDemo(where, savedSteps=[]){
+  const ticket=++sampleTicket;
+  const instance=currentPlanInstance(), navigation=currentNavigation();
+  const current=()=>ticket===sampleTicket && navigation===currentNavigation()
+    && planInstanceIsCurrent(instance) && getCurrentScreen()==='landing';
+  const trigger=document.activeElement?.closest('[onclick^="runDemo"]')
+    || document.querySelector(where==='3d' ? '.story-3d-btn' : '.hero-actions [onclick^="runDemo"]');
+  document.getElementById('sample-status')?.remove();
+  const status=document.createElement('span');
+  status.id='sample-status';
+  status.className='small';
+  status.setAttribute('role','status');
+  status.textContent='Loading the sample…';
+  trigger?.after(status);
+  let opening=false;
+  try{
+    const [{ getDemoScenario }, report, viewer]=await Promise.all([
+      loadDemoScenarios(), loadResults(), where==='3d' ? import('./viewer3d.js') : null,
+    ]);
+    if(!current()){ status.remove(); return; }
+    status.remove();
+    // Only now is it safe to set the visitor's work aside. Even a same-room
+    // wizard can have started during the download without changing plan id.
+    cancelPhotoScan();
+    beginSamplePreview();
+    opening=true;
+    const scenario=getDemoScenario('pantry','find',state.household,null,state.setup);
+    state.ai=normalizeAi(scenario);
+    state.planMeta={ model:'demo', source:'demo', analyzedAt:Date.now() };
+    report.buildResults();
+    report.applySavedProgress(savedSteps);
+    if(viewer){ await viewer.openViewer3d(); return; }
+    go('results');
+    toast('Loaded the sample pantry plan');
+  }catch(_){
+    if(!opening && !current()){ status.remove(); return; }
+    if(opening && state.samplePreview) leaveSamplePreview();
+    status.textContent='The sample could not load. Try again or ';
+    const reload=document.createElement('button');
+    reload.type='button';
+    reload.className='home-link';
+    reload.textContent='reload this page';
+    reload.onclick=()=>location.reload();
+    status.appendChild(reload);
+    trigger?.after(status);
   }
-  go('results');
-  toast('Loaded the sample pantry plan');
 }
 
 /* ---------- Email updates signup ---------- */
@@ -137,6 +159,10 @@ export function navHome(hash){
   closeSiteNav();
   if(document.body.dataset.screen !== 'landing') go('landing');
   const el = document.querySelector(hash);
+  // The links cancel native fragment navigation. Start the next Tab at
+  // the chosen section rather than at the button that opened the menu.
+  const heading = el?.querySelector('h2');
+  if(heading){ heading.tabIndex=-1; heading.focus({preventScroll:true}); }
   scrollIntoViewSafely(el);
   return false;
 }
@@ -162,44 +188,6 @@ function initAppbarScroll(){
       ticking=false;
     });
   },{passive:true});
-}
-
-/* ---------- Entrance motion ----------
-   The headline types itself in, letter by letter, once per page load; each
-   section below rises into place the first time it scrolls into view. Both
-   start from script, so without it, or under reduced motion, everything is
-   simply there. */
-function typeHeadline(){
-  const root=document.documentElement;
-  const h1=document.querySelector('#screen-landing .hero h1');
-  // The head script's 2.5s fallback already showed it whole: typing it again
-  // now would flash the sentence away and back.
-  if(!h1 || !root.classList.contains('tw-pending')) return;
-  // Screen readers get the sentence whole; the letters are for eyes only.
-  const said=document.createElement('span');
-  said.className='sr-only';
-  said.textContent=h1.textContent;
-  const drawn=document.createElement('span');
-  drawn.setAttribute('aria-hidden','true');
-  drawn.append(...h1.childNodes);
-  let i=0;
-  const split=node=>{
-    for(const child of [...node.childNodes]){
-      if(child.nodeType!==Node.TEXT_NODE){ split(child); continue; }
-      const letters=document.createDocumentFragment();
-      for(const ch of child.textContent){
-        const s=document.createElement('span');
-        s.className='tw-ch';
-        s.style.animationDelay=`${i++*45}ms`;
-        s.textContent=ch;
-        letters.append(s);
-      }
-      child.replaceWith(letters);
-    }
-  };
-  split(drawn);
-  h1.append(said, drawn);
-  root.classList.remove('tw-pending');
 }
 
 /* Sections are never hidden: one that is waiting stays visible, and the rise
@@ -252,7 +240,6 @@ function drawInArt(){
 
 function initEntrance(){
   if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  typeHeadline();
   revealSections();
   drawInArt();
 }

@@ -1,4 +1,4 @@
-import { state, persistGuestDraft, clearGuestDraft, clearGuestMedia, resetPlanRecord, resetWizardAnswers } from './state.js';
+import { state, persistGuestDraft, clearGuestDraft, clearGuestMedia, resetPlanRecord, resetWizardAnswers, leaveSamplePreview } from './state.js';
 import { track, arrivalRef } from './telemetry.js';
 import { scrollToTop, closeSiteNav, toast } from './ui.js';
 import { getSession } from './auth.js';
@@ -34,6 +34,8 @@ export const FLOW_SCREENS = {
 // Screens that keep the marketing chrome (site nav, "Plan my space" CTA).
 const SITE_SCREENS=new Set(['landing','products']);
 let current='landing';
+let navigationId=0;
+export const currentNavigation=()=>navigationId;
 
 export function getCurrentScreen(){
   return current;
@@ -101,12 +103,19 @@ let generation=0;
 const RENAMED_SCREENS={ area:'space' };
 const resolveScreen=(id)=>RENAMED_SCREENS[id]||id;
 
-const urlFor=(id)=>(id==='landing' ? location.pathname+location.search : '#'+id);
+// Keep the share link usable while reading the plan, but never carry it
+// into a new wizard. A fragment alone would retain the previous query.
+function urlFor(id){
+  const url=new URL(location.href);
+  if(!state.shareView || !['results','viewer3d'].includes(id)) url.searchParams.delete('share');
+  return url.pathname+url.search+(id==='landing' ? '' : '#'+id);
+}
 
 function syncHistory(id, from, replace){
   if(!canHistory()) return;
   if(history.state && history.state.screen===id && history.state.gen===generation) return;
   const entry={ screen:id, gen:generation };
+  if(state.samplePreview) entry.sampleSteps=state.stepDone || [];
   if(replace || TRANSIENT.has(from) || !history.state) history.replaceState(entry,'',urlFor(id));
   else history.pushState(entry,'',urlFor(id));
 }
@@ -164,7 +173,12 @@ export function initHistory(){
     const id=resolveScreen(e.state.screen);
     // A renamed entry is claimed under its new name, so the address bar and a
     // later Forward say what is on screen. replaceState does not fire popstate.
-    if(id!==e.state.screen) history.replaceState({ screen:id, gen:e.state.gen },'',urlFor(id));
+    if(id!==e.state.screen || new URLSearchParams(location.search).has('share')
+      || (e.state.sampleSteps && !state.samplePreview)){
+      const entry={ ...e.state, screen:id };
+      if(!state.samplePreview) delete entry.sampleSteps;
+      history.replaceState(entry,'',urlFor(id));
+    }
     if(id===current) return;
     // An entry for a screen this build does not have (an old tab, a hand-edited
     // fragment) is left to the browser rather than throwing on a null element.
@@ -210,6 +224,16 @@ export function setRail(){
 export function go(id, opts={}){
   id=resolveScreen(id);
   const from=current;
+  navigationId++;
+  if(state.samplePreview && (SITE_SCREENS.has(id) || WIZARD_STEPS.includes(id) || id==='dashboard')){
+    leaveSamplePreview();
+    // Back can reach the previous report. Repaint it from the restored
+    // record so the sample's DOM never stands in for a personal plan.
+    const plan=state.ai;
+    if(plan) loadResults().then(({ buildResults, checklistProgress })=>{
+      if(state.ai===plan) buildResults(checklistProgress());
+    });
+  }
   /* Leaving the loading screen abandons the analysis, whichever way they left
      — Back, Start over, My spaces. The run is retired here rather than only
      where a new one begins, because those three exits start no new run and the
@@ -363,6 +387,13 @@ export function updateGate(){
    space" means the planner, and sending it home made the tester start it a
    second time from the landing page. */
 export function restart({ ask=true, to='landing' }={}){
+  // The visitor is leaving a sample, not discarding the work behind it.
+  // Let go() restore that work. Sign-out (ask:false) must still clear it.
+  if(ask && state.samplePreview){
+    go(to, { replace:true });
+    state.returnToReview=false;
+    return;
+  }
   const hasProgress = current!=='landing' && (state.ai || state.uploadedFiles.length || WIZARD_STEPS.indexOf(current)>0);
   if(ask && hasProgress && !confirm('Start over? Your current answers will be cleared.')) return;
   /* Every wizard answer, from one list (js/state.js) — including the "did they

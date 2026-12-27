@@ -338,3 +338,24 @@ test('the 3D view of a shared plan does not call it yours', async ({ page }) => 
   await expect(page.locator('#v3d-status')).toContainText("Built from the plan's measurements");
   await expect(page.locator('#v3d-status')).toContainText("matched from the plan's photos");
 });
+
+test('leaving a shared plan drops its link but keeps referrals and Back', async ({ page })=>{
+  await page.route('**/functions/v1/get-shared-space', route=>route.fulfill({json:PAYLOAD}));
+  await page.goto('/?share='+SHARE_ID+'&ref=friend');
+  await expect(page.locator('#res-share-note')).toBeVisible();
+  await page.locator('.brand').click();
+  expect(new URL(page.url()).search).toBe('?ref=friend');
+  await page.goBack();
+  await expect(page.locator('#res-share-note')).toBeVisible();
+  expect(new URL(page.url()).searchParams.get('share')).toBe(SHARE_ID);
+  await page.goForward();
+  await page.locator('#screen-landing .btn-primary').first().click();
+  page.once('dialog',d=>d.accept());
+  await page.locator('#space-cards [data-area="workbench"]').click();
+  await page.locator('#flow-next').click();
+  await page.locator('#flow-next').click();
+  await page.reload();
+  await expect(page.locator('#screen-setup')).toBeVisible();
+  await expect(page.locator('#screen-setup h1')).toContainText('workbench');
+  expect(new URL(page.url()).search).toBe('?ref=friend');
+});

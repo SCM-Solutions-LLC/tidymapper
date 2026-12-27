@@ -290,25 +290,18 @@
 .signup-done strong{color:var(--ink-deep)}
 .signup-fine{font-size:var(--fs-sm);color:var(--ink-deep);margin:10px 0 0}
 
-/* ---------- Entrance motion (js/screens/landing.js initEntrance) ----------
-   The headline's letters arrive 45ms apart; sections rise 10px on the
-   arrival curve as they first enter the screen. Nothing waits hidden. Only
-   script adds these classes. */
-.tw-pending .hero h1{visibility:hidden}
-.hero h1 .tw-ch{animation:tw-in .12s var(--ease) both}
-@keyframes tw-in{from{opacity:0}to{opacity:1}}
+/* The headline is readable on first paint, even before the app loads. */
 .home-sec.rise-in{animation:rise .54s var(--ease-out)}
-/* The thumbnails' lines draw in (drawInArt). The zones land on the after
-   photo one by one once the headline has typed, timed from first paint; the
-   plan's progress fills as its section rises in. */
 .card-art-svg .draw-in{animation:draw-in .9s var(--ease-out) both}
 @keyframes draw-in{
   from{stroke-dasharray:var(--len);stroke-dashoffset:var(--len)}
   to{stroke-dasharray:var(--len);stroke-dashoffset:0}
 }
-.entrance .xf-zones li{animation:zone-in .45s var(--ease-out) 1.2s backwards}
-.entrance .xf-zones li:nth-child(2){animation-delay:1.45s}
-.entrance .xf-zones li:nth-child(3){animation-delay:1.7s}
+@media (prefers-reduced-motion:no-preference){
+  .xf-zones li{animation:zone-in .45s var(--ease-out) .15s backwards}
+  .xf-zones li:nth-child(2){animation-delay:.35s}
+  .xf-zones li:nth-child(3){animation-delay:.55s}
+}
 @keyframes zone-in{from{opacity:0;translate:-14px 0}}
 .home-sec.rise-in .wy-prog-marks i.on{animation:fill .5s var(--ease-out) .3s backwards}
 .home-sec.rise-in .wy-prog-marks i.on:nth-child(2){animation-delay:.45s}
@@ -317,10 +310,8 @@
 
 @media (prefers-reduced-motion: reduce){
   .signup-row input.err{animation:none}
-  .tw-pending .hero h1{visibility:visible}
-  .hero h1 .tw-ch{animation:none}
   .home-sec.rise-in{animation:none}
-  .card-art-svg .draw-in,.entrance .xf-zones li,.home-sec.rise-in .wy-prog-marks i.on{animation:none}
+  .card-art-svg .draw-in,.home-sec.rise-in .wy-prog-marks i.on{animation:none}
   /* the tape holds still; it is decoration, so nothing is lost off its edge */
   .tape-run{animation:none}
   .space-group .room-card{transition:none}

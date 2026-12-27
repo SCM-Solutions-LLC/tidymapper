@@ -468,7 +468,7 @@
 .wv-door-in{fill:#e4ddcf}
 .wv-bin{fill:#cfc6b6;stroke:#b8ad99;stroke-width:.8}
 .wv-target{fill:rgba(58,115,80,.10);stroke:var(--primary,#3a7350);stroke-width:2;stroke-dasharray:6 4}
-.wv-zone{position:absolute;z-index:14;margin:0;border:0;cursor:pointer;
+.wv-zone{position:absolute;z-index:14;margin:0;border:0;cursor:pointer;min-height:24px;min-width:24px;
   padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.92);box-shadow:0 1px 2px rgba(30,30,20,.12);
   font-family:var(--sans);font-size:var(--fs-2xs);font-weight:700;line-height:1.5;color:#3b4237;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

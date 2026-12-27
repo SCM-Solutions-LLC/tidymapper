@@ -14,7 +14,7 @@ import { track } from '../telemetry.js';
 import { wallsPlaced } from '../placement.js';
 /* The deterministic engine is 150KB of plan copy and is loaded when a build
    asks for it: the demo path always, the AI path only as its fallback. */
-const demoScenarios=()=>import('../demo-scenarios.js');
+import { loadDemoScenarios } from '../planScreens.js';
 import { scenarioKeyFor, areaFor } from '../wizard-data.js';
 import { resolveLayout } from '../layout.js';
 import { enforceArchetypeHonesty } from '../setupStructure.js';
@@ -293,7 +293,7 @@ export function runLoading({ setupConfirmed=false, fallback=null }={}){
     // written straight into state was the same abandoned-plan-on-disk problem
     // with a shorter fuse. The engine loads on demand; the ticker below takes
     // several seconds to reach finishLoading, which waits on this promise.
-    aiPromise = demoScenarios().then(({ getDemoScenario })=>{
+    aiPromise = loadDemoScenarios().then(({ getDemoScenario })=>{
       if(!isCurrent()) return;
       const scenario = getDemoScenario(scenarioKeyFor(state.space, state.setup), state.goal, state.household, { ...buildAnalysisContext(), dimsFromScan: state.dimsFromScan }, state.setup);
       run.result = { ai: normalizeAi(scenario), meta:{ model:'demo', source:'demo', analyzedAt: Date.now() } };
@@ -399,7 +399,7 @@ export function finishLoading(aiPromise, isCurrent=()=>true, run={ result:null }
         // Fallback to demo scenario on AI failure too, with the same
         // personalization. The engine is loaded on demand; if even that fails
         // the report renders its built-in sample rather than spinning forever.
-        demoScenarios().then(({ getDemoScenario })=>{
+        loadDemoScenarios().then(({ getDemoScenario })=>{
           const scenario = getDemoScenario(scenarioKeyFor(state.space, state.setup), state.goal, state.household, { ...buildAnalysisContext(), dimsFromScan: state.dimsFromScan }, state.setup);
           return normalizeAi(scenario);
         }).catch(()=>null).then(ai=>{

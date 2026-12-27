@@ -1,14 +1,13 @@
 import { CUSTOMIZE, STEPS } from '../data.js';
+import { loadDemoScenarios } from '../planScreens.js';
 import { optionsForHousehold } from '../wizard-data.js';
 import { ICON } from '../icons.js';
-import { state, persistGuestDraft, currentPlanInstance, planInstanceIsCurrent } from '../state.js';
+import { state, currentPlanInstance, planInstanceIsCurrent } from '../state.js';
 import { toast } from '../ui.js';
-import { getSession } from '../auth.js';
-import { updateSpacePatch } from '../db.js';
 import { REVISIONS, applyRevision } from '../personalize.js';
 import { scenarioKeyFor } from '../wizard-data.js';
 import { normalizeAi } from '../plan.js';
-import { renderSteps, setUpgrades, applySavedProgress, buildResults } from './results.js';
+import { setUpgrades, checklistProgress, savePlanEdit } from './results.js';
 
 /* "Use what I have" (the wizard default) legitimately empties productNeeds,
    so turning upgrades back on used to reveal an empty card under a "we've
@@ -16,7 +15,7 @@ import { renderSteps, setUpgrades, applySavedProgress, buildResults } from './re
    needs instead — the same scenario the plan came from, asked without the
    $0 answer. AI plans keep their productNeeds (applyAnswers never runs on
    them), so this only ever has to rebuild the deterministic path. */
-export async function restoreProductNeeds(load=()=>import('../demo-scenarios.js')){
+export async function restoreProductNeeds(load=loadDemoScenarios){
   if(!state.ai || (state.ai.productNeeds||[]).length) return;
   /* The answers are read before the await and written only if this is still
      the same plan: a saved plan reopened cold loads the module over the
@@ -69,12 +68,10 @@ function shortPlanTime(steps){
    It now does exactly what the Adjust screen's "Remove storage product
    recommendations" does. */
 export function useZeroPlan(){
+  const progress=checklistProgress();
   dropProductNeeds();
   setUpgrades(false);
-  buildResults();
-  setUpgrades(false);          // buildResults re-reads state.upgrades
-  if(getSession()) updateSpacePatch({ plan: state.ai, shopping: state.shopping });
-  else persistGuestDraft();
+  savePlanEdit(progress);
   toast('Switched to the $0 plan');
 }
 
@@ -94,7 +91,7 @@ export function buildCustomize(){
 }
 export async function applyCustomize(id,t,d,b,wrap){
   wrap.querySelectorAll('.opt').forEach(o=>o.classList.remove('sel')); b.classList.add('sel');
-  const savedProgress=state.stepDone?state.stepDone.slice():[];
+  const progress=checklistProgress();
   // One branch below awaits a module load; the plan must still be this one
   // when it lands (js/state.js, async ownership).
   const instance=currentPlanInstance();
@@ -121,13 +118,6 @@ export async function applyCustomize(id,t,d,b,wrap){
     if(!state.upgrades && !(state.ai&&(state.ai.productNeeds||[]).length)) shoppingNoop=true;
     else { dropProductNeeds(); setUpgrades(false); shoppingChanged=true; }
   }
-  if(shoppingChanged){
-    buildResults();
-    setUpgrades(id==='addprod');   // buildResults re-reads state.upgrades
-    applySavedProgress(savedProgress);
-    if(getSession()) updateSpacePatch({ plan: state.ai, shopping: state.shopping });
-    else persistGuestDraft();
-  }
 
   /* minimal / kid / capacity / hide / labels each have a preference handler
      that does the thing their copy describes. They used to skip it entirely
@@ -136,13 +126,6 @@ export async function applyCustomize(id,t,d,b,wrap){
   if(id in REVISIONS){
     revised=applyRevision(state.ai, id);
     alreadyDone=!revised;
-    if(revised){
-      // the handlers reach the zones, the summary and the shopping list, not
-      // just the checklist, so the whole report is rebuilt
-      buildResults();
-      if(getSession()) updateSpacePatch({ plan: state.ai });
-      else persistGuestDraft();
-    }
   }
 
   const baseSteps=(state.ai&&state.ai.steps.length)?state.ai.steps:STEPS;
@@ -165,17 +148,13 @@ export async function applyCustomize(id,t,d,b,wrap){
         : baseSteps.slice(0,SHORT_PLAN_STEPS);
       state.ai.time=shortPlanTime(state.ai.steps);
       state.ai.revisions=[...(state.ai.revisions||[]), id];
-      buildResults();
-      if(getSession()) updateSpacePatch({ plan: state.ai });
-      else persistGuestDraft();
+      revised=true;
     }else{
       // already short — say so rather than claiming a revision
       alreadyDone=true;
     }
-  }else if(!revised&&!shoppingChanged){
-    renderSteps(baseSteps);
   }
-  applySavedProgress(savedProgress);
+  if(revised||shoppingChanged) savePlanEdit(progress);
   const r=document.getElementById('customize-result'); r.classList.remove('hide');
   r.innerHTML=`<div class="card pad" style="background:var(--primary-bg);border-color:var(--primary-line)">
     <div style="font-weight:600">${alreadyDone?`Already applied: ${t}`:`Plan revised: ${t}`}</div>

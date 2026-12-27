@@ -188,15 +188,19 @@ const MOUNTS_OUTSIDE = new Set(['door-rack', 'hook-rack']);
    plan to the setup card's default while the 3D view drew the photo's size,
    and the two answer the same question (catalog-fit / fit-zones specs). */
 export function fitDims(){
+  // Saving an arrangement changes the size the viewer reopens at. Keep the
+  // original answers intact so Reset can return to those measurements.
+  const saved=arrangementGeometryFor(state.arrangement,false);
+  if(saved && saved.width>0 && saved.height>0 && saved.depth>0){
+    return { w_in:saved.width, h_in:saved.height, d_in:saved.depth };
+  }
   if(dimsMeasured(state.dims, state.setup)) return state.dims;
   const g = state.ai ? activeGeometry() : null;
   if(g) return { w_in:g.width, h_in:g.height, d_in:g.depth };
   return state.dims || null;
 }
 
-// Fit verdicts: 'fits' (≥0.5in clearance on every known axis), 'tight'
-// (positive but <0.5in), 'no-fit', or 'unknown' when nothing is measurable.
-export function fitFor(product, need){
+function productLimits(need){
   // The tighter of the two constraints wins on every axis: the need's own
   // maxDims (where the plan wants it to sit) AND the user's measured space.
   // maxDims used to override a smaller measured depth outright, so a 12.9″
@@ -212,9 +216,9 @@ export function fitFor(product, need){
      "tight": the scene has no such answer, and half an inch of air under a
      board is a fit there. */
   const headroom = headroomFor(target);
-  if(headroom!==null && product.dims_in.h>headroom) return 'no-fit';
   const tighter = (a, b) => (a && b) ? Math.min(a, b) : (a || b || null);
-  const limits={
+  return {
+    headroom,
     // The measured width is the outside of the carcass. Its sides and the
     // play a drawer box or a shelf needs come off it, the same 3.5 inches the
     // 3D builders leave, so an 18-inch drawer tower stops being told a
@@ -223,6 +227,21 @@ export function fitFor(product, need){
     h: tighter(md.h_in, measured.h_in),
     d: tighter(md.d_in, shelfD || null),
   };
+}
+
+// The card and the exported shopping list must not send someone shopping
+// for the original 14-inch maximum after a shelf was resized to 6 inches.
+export function productMaxDims(need){
+  if(!need.maxDims) return null;
+  const { w,h,d,headroom }=productLimits(need);
+  return { w_in:w, h_in:headroom===null?h:Math.min(headroom,h||Infinity), d_in:d };
+}
+
+// Fit verdicts: 'fits' (≥0.5in clearance on every known axis), 'tight'
+// (positive but <0.5in), 'no-fit', or 'unknown' when nothing is measurable.
+export function fitFor(product, need){
+  const limits=productLimits(need);
+  if(limits.headroom!==null && product.dims_in.h>limits.headroom) return 'no-fit';
   let margin=Infinity, known=false;
   for(const axis of ['w','h','d']){
     const lim=limits[axis];
@@ -316,8 +335,29 @@ export function selectionFor(need, needIdx){
     img: top?(top.product.img||null):null,
     checkedOn: top?(top.product.checked||null):null,
     fit: top?top.fit:'unknown',
+    // The inventory explicitly asks before adding an oversized product.
+    ...(picked && picked.fit==='no-fit' ? { allowOversize:true } : {}),
     dims_in: top?{...top.product.dims_in}:null,
   };
+}
+
+/* The saved product carries its dimensions, so a size change can update
+   totals and exports even while the catalog is loading or offline. Keep the
+   actual pick. Suspend only the checkmark, and never revive an opt-out. */
+export function refitSelection(selection, need){
+  if(!selection?.dims_in||!need) return selection;
+  const row={ ...selection, fit:fitFor(selection,need) };
+  if(row.fit==='no-fit'){
+    if(row.checked&&!row.allowOversize){
+      row.checked=false;
+      row.resumeWhenFits=true;
+    }
+  }else{
+    if(row.resumeWhenFits) row.checked=true;
+    delete row.resumeWhenFits;
+    delete row.allowOversize;
+  }
+  return row;
 }
 
 /* A saved plan stores the product it picked (`spaces.shopping`), so a product
@@ -350,13 +390,13 @@ export function reconcileSelection(selection, need, products, space=state.space)
   }
   if(product && product.available!==false){
     delete base.unavailable; delete base.formerName; delete base.formerProductId;
-    return {
+    return refitSelection({
       ...base,
       productId:product.id,
       name:product.name, price_usd:product.price_usd, pack:product.pack||1, url:product.url, retailer:product.retailer,
       img:product.img||null, checkedOn:product.checked||null,
-      fit:fitFor(product, need), dims_in:{...product.dims_in},
-    };
+      dims_in:{...product.dims_in},
+    },need);
   }
   if(!id) return base; // never had a product: nothing to reconcile
   return {
@@ -380,9 +420,11 @@ export function fitBadge(fit, type, need){
   const onFloor=!!target && target.surface==='floor';
   const shelf=MOUNTS_OUTSIDE.has(type) ? null : shelfDepthFor(fitDims(), currentArchetype(), target && target.surface);
   const depth=shelf ? Math.round(shelf) : null;
+  const saved=arrangementGeometryFor(state.arrangement,false);
+  const measured=saved ? saved.estimated===false : dimsMeasured(state.dims, state.setup);
   switch(fit){
     case 'fits':   return {cls:'green', txt: !depth ? 'Fits the space we detected'
-      : dimsMeasured(state.dims, state.setup) ? `Fits your ${depth}" ${onFloor?'floor':'shelf'} depth`
+      : measured ? `Fits your ${depth}" ${onFloor?'floor':'shelf'} depth`
       : `Fits the estimated ${depth}" ${onFloor?'floor':'shelf'} depth`};
     // "check this" and "this will not fit" are different answers and no longer
     // share a colour — the words carry it too, so the state never rests on hue
@@ -426,9 +468,7 @@ export function searchLinks(need){
     || (!FOOD_SPACES.includes(state.space) && NON_FOOD_QUERY[need.type]) || TYPE_QUERY[need.type] || need.type;
   // Same rule as fitFor: the search cap is the tighter of the two, so the
   // query can't send someone shopping for a bin deeper than their shelf.
-  const target=MOUNTS_OUTSIDE.has(need.type) ? null : targetRowFor(need);
-  const caps=[need.maxDims && need.maxDims.d_in, shelfDepthFor(fitDims(), currentArchetype(), target && target.surface)].filter(Boolean);
-  const depth=caps.length?Math.min(...caps):null;
+  const depth=productLimits(need).d;
   if(depth) q+=` max ${Math.floor(depth)} inch deep`;
   const enc=encodeURIComponent(q);
   return [

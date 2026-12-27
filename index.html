@@ -86,16 +86,6 @@
   };
 })();
 </script>
-<!-- The headline types itself in (js/screens/landing.js typeHeadline). It is
-     hidden from the first paint so it never shows whole and then vanishes, and
-     shown after 2.5s regardless, in case the module never runs. `entrance`
-     times the hero prints' arrival from the same first paint. -->
-<script>
-if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-  document.documentElement.classList.add('tw-pending','entrance');
-  setTimeout(function(){document.documentElement.classList.remove('tw-pending')},2500);
-}
-</script>
 <!-- The faces are swapped in on arrival (font-display:swap), so the sooner
      they are requested the shorter the flash of the fallback. -->
 <link rel="preload" href="vendor/fonts/archivo-latin-normal.woff2" as="font" type="font/woff2" crossorigin />
@@ -157,19 +147,22 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6l-12 12M6 6l12 12"/></svg>
     </button>
     <h2 class="auth-title" id="auth-title">Save your spaces</h2>
-    <p class="small muted auth-sub">Enter your email and we&rsquo;ll send you a one-time code. Nothing to remember.</p>
+    <p class="small muted auth-sub" id="auth-instructions">Enter your email and we&rsquo;ll send you a one-time code. Nothing to remember.</p>
     <div id="auth-step-email">
       <label class="field"><span>Email</span>
-        <input type="email" id="auth-email" placeholder="you@example.com" autocomplete="email" spellcheck="false">
+        <input type="email" id="auth-email" placeholder="you@example.com" autocomplete="email" spellcheck="false" aria-describedby="auth-instructions">
       </label>
       <button class="btn btn-primary btn-block" id="auth-send-btn" onclick="sendAuthCode()">Email me a code</button>
     </div>
     <div id="auth-step-code" class="hide">
       <label class="field"><span>Verification code</span>
-        <input type="text" id="auth-code" placeholder="12345678" inputmode="numeric" autocomplete="one-time-code" maxlength="8" style="font-family:var(--mono);letter-spacing:.25em;font-size:var(--fs-lg);text-align:center">
+        <input type="text" id="auth-code" placeholder="12345678" inputmode="numeric" autocomplete="one-time-code" maxlength="8" aria-describedby="auth-instructions" style="font-family:var(--mono);letter-spacing:.25em;font-size:var(--fs-lg);text-align:center">
       </label>
       <button class="btn btn-primary btn-block" id="auth-verify-btn" onclick="verifyAuthCode()">Sign in</button>
-      <p class="small auth-alt"><button class="home-link" onclick="sendAuthCode()">Resend code</button></p>
+      <p class="small auth-alt">
+        <button type="button" class="home-link" onclick="sendAuthCode()">Resend code</button>
+        <button type="button" class="home-link" onclick="changeAuthEmail()">Change email</button>
+      </p>
     </div>
     <p class="small auth-micro">No passwords, ever.</p>
     <p class="small" id="auth-msg" role="status" aria-live="polite" style="margin:6px 0 0;min-height:1.2em"></p>
@@ -243,7 +236,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
   <div class="hero" id="start">
     <div class="hero-copy">
       <h1>Photograph the mess. Get a plan for <span class="hl">every shelf.</span></h1>
-      <p class="hero-lede">Don&rsquo;t tidy first. Show us a pantry, closet or garage and see where everything goes: snacks where kids can reach, cleaners where they can&rsquo;t, heavy things down low. Use the bins you already own and start tonight for $0. Free during early access, no account needed.</p>
+      <p class="hero-lede">Plan a pantry, closet or garage with what you already own. Photos optional. Free during early access. No account needed.</p>
       <div class="hero-actions">
         <button class="btn btn-primary" onclick="go('space')">Plan my space</button>
         <button class="btn btn-ghost" onclick="runDemo()">View a sample plan</button>
@@ -483,14 +476,11 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
 <section class="screen wizard" id="screen-capture">
   <header class="app-band">
     <div class="step-head"><span class="step-num">Step 2 of 11</span></div>
-    <h1>Add a few honest photos</h1>
-    <!-- The landing page promises plans built from photos, so a visitor with none
-         to hand reasonably expects to be blocked here. Continue simply moved on
-         and said nothing, and the plan that followed was noticeably more generic.
-         Say what happens either way. -->
-    <p class="wz-sub">Mid-week mess and all. That's exactly what helps. A wide shot plus a couple of close-ups is perfect.</p>
+    <h1>Add photos</h1>
+    <p class="wz-sub">Photos are optional. A wide shot and a few close-ups help.</p>
   </header>
-  <p class="wz-sub small">Photos are optional. Without them we build the plan from your measurements and answers, which works. It just won't describe what's actually on your shelves.</p>
+  <p class="small" id="photo-processing">Anthropic scans photos as you add them to suggest measurements. To build a photo plan, we send them again with your answers, including household notes, even as a guest. <a href="privacy.html" target="_blank" rel="noopener">Privacy (new tab)</a></p>
+  <p class="small">Skip photos to build a plan on this device from your answers and measurements.</p>
   <div class="wz-photos" id="photo-tiles"></div>
   <input type="file" id="photo-input" accept="image/*" multiple class="hide">
   <!-- Chrome on Android 14+ answers accept="image/*" with the system photo
@@ -519,7 +509,7 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
   <p class="small hide" id="photo-scan-note" role="status"></p>
   <p class="wz-privacy">
     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-    Photos are used only to build your plan. Without an account, they aren't stored afterward.
+    We only save photos to your account when you save or share the space.
   </p>
 </section>
 
@@ -580,8 +570,9 @@ if(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
          least generous field in the wizard: a 300-character answer had already
          scrolled out of sight while it was being typed, against a cap that
          never announced itself. -->
+    <p class="small" id="household-notes-privacy">If you build a plan with photos, Anthropic receives this note. Leave out names and contact details.</p>
     <textarea id="household-notes" class="wz-notes" rows="4" maxlength="400"
-      aria-labelledby="household-notes-h" aria-describedby="household-notes-count"
+      aria-labelledby="household-notes-h" aria-describedby="household-notes-privacy household-notes-count"
       placeholder="e.g. the top shelf is hard to reach, or we buy in bulk"></textarea>
     <p class="small wz-notes-count" id="household-notes-count" aria-live="polite">400 characters left</p>
   </div>

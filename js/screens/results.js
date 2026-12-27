@@ -10,7 +10,11 @@ import { itemPicture } from '../itemPictures.js';
 import { areaFor, fmtFt, fmtIn, optionsForHousehold, SPACE_CFG, midSentence } from '../wizard-data.js';
 import { planFromPhotos, planIsSample } from '../planProvenance.js';
 import { isMedicine } from '../../supabase/functions/_shared/hazards.js';
-import { currentArchetype, loadCatalog, catalogFailed, catalogProducts, matchProducts, selectionFor, reconcileSelection, fitBadge, searchLinks, priceAsOf, fmtChecked, TYPE_LABEL, packsFor, lineCost, packNote, ILLUSTRATION_NOTE, isIllustration } from '../catalog.js';
+import {
+  currentArchetype, loadCatalog, catalogFailed, catalogProducts, matchProducts, selectionFor,
+  reconcileSelection, refitSelection, fitBadge, fitDims, productMaxDims, searchLinks,
+  priceAsOf, fmtChecked, TYPE_LABEL, packsFor, lineCost, packNote, ILLUSTRATION_NOTE, isIllustration,
+} from '../catalog.js';
 import { productArt } from '../product-art.js';
 import { withAffiliate, affiliateRel, affiliateDisclosure } from '../affiliates.js';
 import { backendConfigured } from '../config.js';
@@ -74,13 +78,37 @@ function drawShelves(mapData, placement){
   }
   renderMap(shown, placement);
 }
-/* After a space is arranged, or put back as the plan had it (viewer3d.js). */
-export function redrawShelves(){
-  const map=(state.ai&&state.ai.map.length)?state.ai.map:MAP;
-  drawShelves(map, currentPlacement(map));
+function showDimensions(){
+  const chip=document.getElementById('chip-dims');
+  if(!chip) return;
+  const dims=fitDims(), g=activeGeometry();
+  chip.textContent=[state.setupLabel, fmtFt((dims?.w_in||g.width)/12)+' × '+fmtFt((dims?.h_in||g.height)/12)]
+    .filter(Boolean).join(' · ');
 }
 
-export function buildResults(){
+function refitSavedProducts(){
+  if(!Array.isArray(state.shopping)) return;
+  const needs=activeProductNeeds();
+  state.shopping=state.shopping.map((s,i)=>refitSelection(s,needs[s?.needIdx]||needs[i]));
+}
+
+/* Redraw the affected parts only. Rebuilding the entire report here would
+   reset the checklist and collapse the chapters the user just opened. */
+export function redrawShelves(){
+  const map=(state.ai&&state.ai.map.length)?state.ai.map:MAP;
+  syncPlanViewLabels();
+  showDimensions();
+  drawShelves(map, currentPlacement(map));
+  if(catalogProducts().length){
+    initShopping();
+    renderUpgrades();
+  }else{
+    refitSavedProducts();
+    renderShopping();
+  }
+}
+
+export function buildResults(progress){
   syncPlanViewLabels();
   const A=state.ai;
   // The contents step is authoritative when the user engaged with it;
@@ -141,10 +169,7 @@ export function buildResults(){
 
   // masthead answer chips: setup + measurements, household, effort — the
   // wizard's answers round-tripped onto the plan (design contract)
-  const g=activeGeometry();
-  const chipDims=document.getElementById('chip-dims');
-  if(chipDims) chipDims.textContent=[state.setupLabel, fmtFt(g.width/12)+' × '+fmtFt(g.height/12)]
-    .filter(Boolean).join(' · ');
+  showDimensions();
   const chipHh=document.getElementById('chip-household');
   if(chipHh){
     const h=state.household;
@@ -375,7 +400,7 @@ export function buildResults(){
   if (dbWrap) dbWrap.classList.toggle('hide', !dontBuy);
 
   // steps
-  renderSteps((A&&A.steps.length)?A.steps:STEPS);
+  renderSteps((A&&A.steps.length)?A.steps:STEPS,progress);
 
   // after tabs
   const at=document.getElementById('after-tabs'); at.innerHTML='';
@@ -395,6 +420,7 @@ export function buildResults(){
   // and then N product rows drop in at once. Reserve the space first, and give
   // the wait an end: a fetch that fails resolves to an empty catalog with
   // catalogFailed() set, which is "we could not load it", not "no match".
+  refitSavedProducts();
   setUpgrades(state.upgrades);
   showUpgradesSkeleton();
   loadCatalog()
@@ -403,7 +429,7 @@ export function buildResults(){
       if(catalogFailed()){ showUpgradesFailed(); return; }
       initShopping();
       // "Remove all upgrades" was tapped while the rows were still on their way.
-      if(pending){ state.shopping.forEach(s=>{ s.checked=false; }); persistShopping(); toast('All upgrades removed. You’re on the $0 plan.'); }
+      if(pending){ clearSelections(); persistShopping(); toast('All upgrades removed. You’re on the $0 plan.'); }
       renderUpgrades();
     })
     .catch(()=>{ uncheckAllPending=false; showUpgradesFailed(); });
@@ -640,13 +666,11 @@ export function addProductNeed(need){
     toast('Your shopping list is full at 10 items. Remove one to add another.');
     return false;
   }
+  const progress=checklistProgress();
   needs.push(need);
   state.shopping=state.shopping||[];
   state.shopping.push(selectionFor(need, needs.length-1));
-  if(getSession()) updateSpacePatch({ plan: state.ai, shopping: state.shopping });
-  else persistGuestDraft();
-  // the cost tile and the list are both downstream of what just changed
-  buildResults();
+  savePlanEdit(progress);
   return true;
 }
 
@@ -697,6 +721,7 @@ export function renderUpgrades(){
     const sel=state.shopping[i];
     const options=matchProducts(need).filter(m=>m.fit!=='no-fit').slice(0,4);
     const badge=fitBadge(sel.fit, need.type, need);
+    const max=productMaxDims(need);
     const links=searchLinks(need).map(l=>
       `<a href="${escapeHtml(l.url)}" target="_blank" rel="${affiliateRel(l.retailer)}" style="text-decoration:underline">${escapeHtml(l.retailer)}</a>`).join(' · ');
     const img=sel.img
@@ -705,10 +730,11 @@ export function renderUpgrades(){
     /* The picker lives under "Details" while the pick is fine. When the saved
        product is no longer sold it is the first thing the row needs, so it
        moves up beside the notice. */
-    const picker=(options.length>1 || (sel.unavailable && options.length))?`
-      <label class="field" style="margin:10px 0 0"><span>${sel.unavailable?'Pick another product':'Swap for a different product'}</span>
+    const replace=sel.unavailable||sel.fit==='no-fit';
+    const picker=(options.length>1 || (replace && options.length))?`
+      <label class="field" style="margin:10px 0 0"><span>${replace?'Pick another product':'Swap for a different product'}</span>
       <select onchange="pickProduct(${i},this.value)">
-        ${sel.unavailable?'<option value="" selected disabled>Choose one</option>':''}${options.map(o=>`<option value="${escapeHtml(o.product.id)}" ${o.product.id===sel.productId?'selected':''}>${escapeHtml(o.product.name.length>60?o.product.name.slice(0,57)+'…':o.product.name)} · $${o.product.price_usd}${o.product.pack>1?' for '+o.product.pack:''}</option>`).join('')}
+        ${replace?'<option value="" selected disabled>Choose one</option>':''}${options.map(o=>`<option value="${escapeHtml(o.product.id)}" ${o.product.id===sel.productId?'selected':''}>${escapeHtml(o.product.name.length>60?o.product.name.slice(0,57)+'…':o.product.name)} · $${o.product.price_usd}${o.product.pack>1?' for '+o.product.pack:''}</option>`).join('')}
       </select></label>`:'';
     /* "Listing", not a bare "Checked": the row's first control is the include
        checkbox, and a bare "Checked Jul 2026" two lines under it reads as the
@@ -736,16 +762,18 @@ export function renderUpgrades(){
              same badge — the plan would be taking credit for their idea, and
              they would have no way to tell the two apart later. */
           need.addedByUser?'<span class="tag">you added this</span>'
-            :(need.priority==='high'?'<span class="tag green">recommended</span>':'')}</h3>
+            :(need.priority==='high'&&sel.fit!=='no-fit'?'<span class="tag green">recommended</span>':'')}</h3>
         <div class="pwhy">${escapeHtml(need.purpose)}</div>
         ${main}
+        ${sel.resumeWhenFits?'<p class="small fit-hold">Left out of the total until it fits. Your pick is saved.</p>':''}
+        ${sel.fit==='no-fit'?picker:''}
         <details class="pmore">
           <summary>Details &amp; other options</summary>
           <div class="pmeta">
             <span>${SVG.mapPin} ${escapeHtml(need.targetZone||'Anywhere')}</span>
-            ${need.maxDims?`<span>${SVG.ruler} Max ${fmtIn(need.maxDims.w_in, isMetric())}w × ${fmtIn(need.maxDims.h_in, isMetric())}h × ${fmtIn(need.maxDims.d_in, isMetric())}d</span>`:''}
+            ${max?`<span>${SVG.ruler} Max ${fmtIn(max.w_in, isMetric())}w × ${fmtIn(max.h_in, isMetric())}h × ${fmtIn(max.d_in, isMetric())}d</span>`:''}
           </div>
-          ${sel.unavailable?'':picker}
+          ${replace?'':picker}
           ${sel.unavailable&&!options.length?'':`<div class="small muted" style="margin-top:10px">Search instead: ${links}</div>`}
         </details>
       </div>
@@ -759,13 +787,7 @@ export function pickProduct(i, productId){
   const need=activeProductNeeds()[i];
   const m=matchProducts(need).find(x=>x.product.id===productId);
   if(!m) return;
-  Object.assign(state.shopping[i],{
-    type:need.type,
-    productId:m.product.id, name:m.product.name, price_usd:m.product.price_usd, pack:m.product.pack||1,
-    url:m.product.url, retailer:m.product.retailer, img:m.product.img||null,
-    checkedOn:m.product.checked||null, fit:m.fit,
-    dims_in:{...m.product.dims_in}, unavailable:false, formerName:null, formerProductId:null,
-  });
+  state.shopping[i]=reconcileSelection({...state.shopping[i],productId:m.product.id},need,[m.product]);
   renderUpgrades();
   // The re-render dropped the select that had focus; put it on the row's
   // product link, or its checkbox, so a keyboard reader is not sent to the top.
@@ -776,10 +798,28 @@ export function pickProduct(i, productId){
 }
 
 export function toggleUpgrade(i){
-  state.shopping[i].checked=!state.shopping[i].checked;
-  document.querySelectorAll('#res-upgrades .prod')[i].classList.toggle('excluded',!state.shopping[i].checked);
+  const item=state.shopping[i];
+  const row=document.querySelectorAll('#res-upgrades .prod')[i];
+  if(item.fit==='no-fit' && !item.checked){
+    if(!confirm('This product is too big for the space. Include it in your shopping list anyway?')){
+      row.querySelector('input').checked=false;
+      return;
+    }
+    item.allowOversize=true;
+  }else delete item.allowOversize;
+  delete item.resumeWhenFits;
+  item.checked=!item.checked;
+  row.classList.toggle('excluded',!item.checked);
+  row.querySelector('.fit-hold')?.remove();
   renderShopping();
   persistShopping();
+}
+function clearSelections(){
+  (state.shopping||[]).forEach(s=>{
+    s.checked=false;
+    delete s.resumeWhenFits;
+    delete s.allowOversize;
+  });
 }
 /* Tapped while the catalog is still loading, there is nothing to untick yet,
    and the rows that land a moment later would all arrive ticked, undoing the
@@ -792,7 +832,7 @@ export function uncheckAllUpgrades(){
     toast('Removing all upgrades once the product list loads.');
     return;
   }
-  (state.shopping||[]).forEach(s=>{ s.checked=false; });
+  clearSelections();
   renderUpgrades();
   persistShopping();
   toast('All upgrades removed. You’re on the $0 plan.');
@@ -1131,7 +1171,7 @@ export function includeSpottedItem(i){
   if(!state.ai) return;
   const cfg=SPACE_CFG[state.space]||SPACE_CFG.pantry;
   const offered=optionsForHousehold(cfg.categories, state.household);
-  const done=Array.isArray(state.stepDone)?state.stepDone.slice():null;
+  const progress=checklistProgress();
   includeSpotted(state.ai, i, offered, { archetype:currentArchetype() });
   for(const c of state.ai.cats||[]) if(!state.cats.includes(c)){ state.cats.push(c); listGrewFromSpotted=true; }
   state.catsTouched=true;
@@ -1142,12 +1182,10 @@ export function includeSpottedItem(i){
   const mapWrap=document.getElementById('res-map');
   const openTab=mapWrap&&mapWrap.querySelector('.wall-tabs [role=tab][aria-selected="true"]');
   const wallId=openTab?openTab.getAttribute('data-wall'):null;
-  buildResults();
-  if(done) applySavedProgress(done);
+  savePlanEdit(progress);
   if(wallId&&mapWrap.querySelector(`.wall-tabs [role=tab][data-wall="${wallId}"]`)) selectWall(mapWrap, wallId);
   const chip=document.querySelector(`#res-spotted .spot-chip[data-spot="${i}"]`);
   if(chip) chip.focus();
-  if(getSession()) updateSpacePatch({ plan: state.ai }); else persistGuestDraft();
 }
 
 /* From a spot on the drawing in the masthead to its row in "Where things go":
@@ -1297,20 +1335,48 @@ function stepThings(s, map){
     .filter(it=>!seen.has(it.name)&&seen.add(it.name)).slice(0,6);
 }
 
-export function renderSteps(rawList){
+/* IDs only need to be unique within a plan. Assign them before an edit so
+   even old drafts and two identical titles follow their original tasks
+   through filtering, reordering and rewording. New tasks start unchecked. */
+export function checklistProgress(){
+  const list=state.ai?.steps?.length?state.ai.steps:STEPS;
+  const taken=new Set(list.map(s=>s.stepId));
+  const progress=new Map();
+  let next=1;
+  list.filter(s=>s.t||s.task).forEach((s,i)=>{
+    if(!Number.isSafeInteger(s.stepId)||s.stepId<1||progress.has(s.stepId)){
+      while(taken.has(next)) next++;
+      s.stepId=next++;
+    }
+    progress.set(s.stepId,{ done:!!state.stepDone?.[i], skipped:!!state.stepSkipped?.[i] });
+  });
+  return progress;
+}
+
+/* The stored checklist is positional, so commit it with the corresponding
+   plan even when the revision removed every previously checked step. */
+export function savePlanEdit(progress){
+  buildResults(progress);
+  if(getSession()) updateSpacePatch({
+    plan:state.ai, shopping:state.shopping, progress:{stepsDone:state.stepDone},
+  });
+  else persistGuestDraft();
+}
+
+export function renderSteps(rawList, progress){
   const wrap=document.getElementById('res-steps'); wrap.innerHTML='';
   /* Steps normally arrive normalized ({t,m,w}), but a guest draft or a saved
      row written before the Adjust-screen shape fix can still carry raw
      {task,time,why} steps — which rendered as "undefined". Accept both. */
   const list=(rawList||[]).map(s=>(s && s.t!==undefined) ? s
-    : {t:(s&&s.task)||'', m:((s&&s.time)||'–'), w:(s&&s.why)||'', ...(s&&Array.isArray(s.rows)?{rows:s.rows}:{})}).filter(s=>s.t);
+    : {stepId:s?.stepId, t:(s&&s.task)||'', m:((s&&s.time)||'–'), w:(s&&s.why)||'', ...(s&&Array.isArray(s.rows)?{rows:s.rows}:{})}).filter(s=>s.t);
   /* Where each step happens, beside its time. A step the plan tied to rows
      names the wall and the level in a room, the level in a unit; a step
      about the whole space says nothing, which is better than a blank line. */
   const map=activeMap();
   const placement=currentPlacement(map);
-  state.stepDone=new Array(list.length).fill(false);
-  state.stepSkipped=new Array(list.length).fill(false);
+  state.stepDone=list.map(s=>!!progress?.get(s.stepId)?.done);
+  state.stepSkipped=list.map((s,i)=>!state.stepDone[i]&&!!progress?.get(s.stepId)?.skipped);
   list.forEach((s,i)=>{
     const t=document.createElement('div'); t.className='task'; t.id='task-'+i;
     const art=stepScene(s, state.space);
@@ -1339,6 +1405,7 @@ export function renderSteps(rawList){
         </div>
       </div>`;
     wrap.appendChild(t);
+    if(state.stepDone[i]||state.stepSkipped[i]) paintStep(i);
   });
   state.stepCount=list.length;
   updateProgress();
@@ -1392,38 +1459,30 @@ export function focusDone(){
   if(!state.stepDone[focusIdx]) toggleStep(focusIdx);
   focusShow(focusIdx < state.stepCount-1 ? focusIdx+1 : focusIdx);
 }
-/* `restore` means "put the checklist back the way it was", not "the user just
-   did this". Both go through here because the DOM work is identical, and that
-   is how every restore came to be counted as fresh engagement: reopening a
-   saved plan, following a ?space= link, restoring a guest draft, and — twice
-   per visit — rendering the Adjust screen all call applySavedProgress, which
-   calls this once per completed step.
-
-   The event it fired is not a spare one. `checkedCount` is described in this
-   file as the core engagement-depth signal, the "did they actually work the
-   plan" number, and the handoff reads it per anon_id to decide what to build
-   next. Someone with five steps done who opened Adjust twice produced fifteen
-   step_checked events with the count climbing each time. The plan was worked
-   once. */
-export function toggleStep(i, { restore=false }={}){
-  state.stepDone[i]=!state.stepDone[i];
-  document.getElementById('task-'+i).classList.toggle('done',state.stepDone[i]);
-  const check=document.querySelector('#task-'+i+' .check');
+/* Restores and edits repaint the same controls without firing another
+   step_checked event or writing a partially restored checklist. */
+function paintStep(i){
+  const card=document.getElementById('task-'+i);
+  card.classList.toggle('done',state.stepDone[i]);
+  card.classList.toggle('skipped',!!state.stepSkipped[i]);
+  card.querySelector('.acts .quiet').textContent=state.stepSkipped[i]?'Unskip':'Skip';
+  const check=card.querySelector('.check');
   check.setAttribute('aria-pressed', String(state.stepDone[i]));
   check.setAttribute('aria-label', state.stepDone[i]?`Mark step ${i+1} incomplete`:`Mark step ${i+1} complete`);
-  document.querySelector('#task-'+i+' .mark').textContent=state.stepDone[i]?'Completed':'Mark complete';
+  card.querySelector('.mark').textContent=state.stepDone[i]?'Completed':'Mark complete';
+}
+export function toggleStep(i){
+  state.stepDone[i]=!state.stepDone[i];
+  state.stepSkipped[i]=false;
+  paintStep(i);
   updateProgress();
-  if(state.stepDone[i] && !restore){
+  if(state.stepDone[i]){
     // checkedCount is the core engagement depth signal (>= 3 = worked the plan)
     track('step_checked', {
       index:i, total:state.stepCount||0,
       checkedCount:(state.stepDone||[]).filter(Boolean).length,
     });
   }
-  /* The write stays on the restore path. It is the same value going back
-     where it came from, so it costs one debounced PATCH and nothing else —
-     but Adjust can change how many steps a plan has, and the restored
-     checklist is then a genuinely new shape that has to be saved. */
   if(getSession()) updateSpacePatch({progress:{stepsDone:state.stepDone}});
   else persistGuestDraft();
 }
@@ -1431,9 +1490,12 @@ export function toggleStep(i, { restore=false }={}){
 // Re-apply a saved checklist (from a saved space or a guest draft) after renderSteps reset it
 export function applySavedProgress(saved){
   (saved||[]).forEach((v,i)=>{
-    // restore:true — this is a checklist coming back, not somebody ticking it.
-    if(v && state.stepDone && i<state.stepDone.length && !state.stepDone[i]) toggleStep(i, { restore:true });
+    if(!v||i>=state.stepDone.length) return;
+    state.stepDone[i]=true;
+    state.stepSkipped[i]=false;
+    paintStep(i);
   });
+  updateProgress();
 }
 /* Skipping is not doing. Skip used to call toggleStep, so the card flipped to
    "Completed", the progress bar moved, and the toast said "Step skipped" — the
@@ -1442,12 +1504,8 @@ export function applySavedProgress(saved){
    still open, and not counted. */
 export function skipStep(i){
   if(state.stepDone[i]) toggleStep(i);          // un-complete before setting aside
-  state.stepSkipped=state.stepSkipped||[];
   state.stepSkipped[i]=!state.stepSkipped[i];
-  const card=document.getElementById('task-'+i);
-  if(card) card.classList.toggle('skipped', !!state.stepSkipped[i]);
-  const btn=card && card.querySelector('.acts button:nth-of-type(2)');
-  if(btn) btn.textContent=state.stepSkipped[i]?'Unskip':'Skip';
+  paintStep(i);
   updateProgress();
   toast(state.stepSkipped[i]?'Step set aside. It is still on the list.':'Step back on the list');
 }

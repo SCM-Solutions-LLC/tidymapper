@@ -969,7 +969,7 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
       const right=inside||overDrawer;
       el.style.left=right?'auto':(X(sf.x0)+(sf.kind==='door'?0:4))+'px';
       el.style.right=right?Math.max(0,stage.clientWidth-X(sf.x1)+4)+'px':'auto';
-      el.style.top=(inside?Y(sf.y+sf.gap)+3:overDrawer?Y(sf.y)-(s<6.5?19:25)
+      el.style.top=(inside?Y(sf.y+sf.gap)+3:overDrawer?Y(sf.y)-25
         :Y(sf.y)+(sf.kind==='door'?3:Math.max(2.5,s*0.35)+2))+'px';
       el.style.maxWidth=Math.max(40,sf.length*s-(sf.kind==='door'?0:8))+'px';
     });

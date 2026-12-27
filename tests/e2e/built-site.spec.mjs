@@ -24,3 +24,39 @@ test('the built landing page is paper, not black', async ({ page }) => {
   }, shot.toString('base64'));
   expect(lum, 'the page background should be warm paper').toBeGreaterThan(200);
 });
+
+test('a nested miss serves styled recovery links at the site root', async ({ page }) => {
+  const root = 'http://localhost:8124/';
+  const missing = root + 'old/page';
+  const failed = [];
+  page.on('response', r => {
+    if (r.url().startsWith(root) && r.url() !== missing && !r.ok()) failed.push(r.url());
+  });
+  // GitHub Pages keeps the address the visitor entered when serving 404.html.
+  await page.route(missing, async route => route.fulfill({
+    response: await page.request.get(root + '404.html'), status: 404,
+  }));
+  await page.goto(missing);
+  await page.evaluate(() => document.fonts.ready);
+  expect(failed).toEqual([]);
+  await expect(page.locator('link[href="/css/legal.css"]')).toHaveAttribute('rel', 'stylesheet');
+  await page.locator('.skip-link').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('main')).toBeFocused();
+  await expect(page).toHaveURL(missing + '#main');
+  await page.getByRole('link', { name: 'Back to TidyMapper' }).click();
+  await expect(page).toHaveURL(root + 'index.html');
+  await expect(page.locator('.hero-actions')).toBeVisible();
+});
+
+test('the headline is visible before the app boots and both actions fit a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.route('**/js/main.js', r => r.abort());
+  await page.goto('http://localhost:8124/', { waitUntil: 'commit' });
+  await page.waitForLoadState('load');
+  await page.evaluate(() => document.fonts.ready);
+  expect(await page.locator('#start h1').isVisible()).toBe(true);
+  for (const button of await page.locator('.hero-actions button').all()) {
+    await expect(button).toBeInViewport({ ratio: 1 });
+  }
+});

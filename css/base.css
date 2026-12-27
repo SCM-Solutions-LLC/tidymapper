@@ -242,6 +242,10 @@ main{padding:0 var(--pad,18px)}
    simulated LCP at 6.6s and the Performance score in the 50s (QA, 12-08). */
 .screen.active.entering{animation:rise .4s var(--ease)}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){
+  .screen.active.entering{animation:none}
+  .rail > i{transition:none}
+}
 
 .step-label{
   font-family:var(--sans);font-stretch:var(--label-stretch);font-size:var(--fs-sm);font-weight:700;

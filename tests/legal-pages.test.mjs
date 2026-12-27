@@ -448,3 +448,12 @@ test('accessibility.html names every reachable screen the A/AA scan skips', () =
 
   assert.doesNotMatch(page, /whole reachable surface/i, 'accessibility.html claims the scan covers everything reachable');
 });
+
+test('guest notices distinguish the initial photo scan, plan analysis and draft storage', () => {
+  for (const name of ['privacy', 'security']) {
+    const page = readFileSync(new URL(name + '.html', root), 'utf8').replace(/<[^>]*>/g, '');
+    assert.match(page, /when you add (a photo|photos).*Anthropic/i);
+    assert.match(page, /build a plan with photos.*household.*notes/i);
+    assert.doesNotMatch(page, /your answers and draft plan stay|never reach our database/i);
+  }
+});

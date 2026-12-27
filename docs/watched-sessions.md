@@ -29,13 +29,13 @@ Ask people whose pantry actually annoys them. A tidy pantry tests nothing.
 ## When they say yes
 
 Give each friend their own number, 1 to 5, and send their link only:
-`https://scmsolutions.org/tidymaps/?ref=friend-1` (then `friend-2`, and so
+`https://tidymapper.com/?ref=friend-1` (then `friend-2`, and so
 on). Write the number in the notes table before sending. Never open any of
 these links on your own device: your visits are excluded by design.
 
 Send this, as written:
 
-> Thanks! Here's your link: https://scmsolutions.org/tidymaps/?ref=friend-1
+> Thanks! Here's your link: https://tidymapper.com/?ref=friend-1
 >
 > Do it on your phone, standing at your pantry with the door open. No need to
 > sign up. Pretend you found this link yourself: go as far as you would on

@@ -31,6 +31,7 @@ import { state, resetPlanRecord, clearGuestMedia, isMetric, setUnits, UNITS, hou
 import { escapeHtml } from '../ui.js';
 import { updateGate } from '../router.js';
 import { renderPhotoTiles } from './capture.js';
+import { cancelPhotoScan } from '../photoScan.js';
 import { planIsSample } from '../planProvenance.js';
 import { containerLabel, petsFromScan, stylesFromScan } from '../../supabase/functions/_shared/scanSchema.js';
 
@@ -52,6 +53,8 @@ export function stepNumFor(id){ return WIZARD_STEPS.indexOf(id) + 1; }
    for the same reason — shots of a pantry must not be analysed as a closet and
    then filed against the closet's record. */
 export function setArea(roomId, spaceId, { chosen = true } = {}){
+  cancelPhotoScan();
+  retractScanAnswers();
   resetPlanRecord(state);
   clearGuestMedia(state);
   state.room = roomId;
@@ -64,6 +67,7 @@ export function setArea(roomId, spaceId, { chosen = true } = {}){
   state.setup = st ? st.id : 'cabinet';
   state.setupLabel = st ? st.label : 'Cabinet';
   state.setupTouched = false;   // a preselection, until the user picks one
+  state.dims = null; // the previous scan’s shelf count belongs to that space
   applySetupDims(st.id);
   state.cats = [];
   state.catsTouched = false;
@@ -1249,7 +1253,16 @@ const RENDERERS = {
 
 export function renderWizardScreen(id){
   const fn = RENDERERS[id];
-  if(fn){ dropNobodysHousehold(state); fn(); }
+  if(fn){
+    // Previews from older builds were stored as guest drafts.
+    if(!state.activeSpaceId && !state.shareView && planIsSample()){
+      setArea('kitchen','pantry',{chosen:false});
+    }
+    dropNobodysHousehold(state);
+    // Older drafts can have no measurements even as the UI shows defaults.
+    if(!state.dims && state.setup) applySetupDims(state.setup);
+    fn();
+  }
 }
 
 export function buildWizard(){

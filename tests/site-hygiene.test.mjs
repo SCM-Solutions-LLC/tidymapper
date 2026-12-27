@@ -45,7 +45,7 @@ test('every internal link and asset reference resolves to a file that exists', (
 
     for (const ref of refs) {
       if (isExternal(ref) || ref === '#' || ref.startsWith('#')) continue;
-      const [path, fragment] = ref.split('#');
+      const [path, fragment] = ref.replace(/^\//, '').split('#');
       assert.ok(
         existsSync(new URL(path, root)),
         `${page}: links to ${path}, which does not exist`,
@@ -85,7 +85,7 @@ test('no page carries a hard-coded copyright year', () => {
       `${page}: copyright year is not in a data-year slot, so it freezes`,
     );
     /* The slot is only useful if something fills it. */
-    assert.match(src, /<script src="js\/year\.js"/, `${page}: has a year slot but never loads js/year.js`);
+    assert.match(src, /<script src="\/?js\/year\.js"/, `${page}: has a year slot but never loads js/year.js`);
   }
 });
 
@@ -107,7 +107,7 @@ test('every page names a home-screen icon iOS can use, drawn from the favicon', 
      makes the PNG from the favicon. */
   for (const page of PAGES) {
     assert.ok(
-      read(page).includes('<link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />'),
+      read(page).includes(`<link rel="apple-touch-icon" href="${page === '404.html' ? '/' : ''}assets/apple-touch-icon.png" />`),
       `${page}: no apple-touch-icon`,
     );
   }
@@ -142,7 +142,7 @@ test('the 404 page is a complete page that leads somewhere', () => {
   assert.match(src, /<html lang="en">/, 'no lang on <html>');
   assert.match(src, /<title>[^<]+<\/title>/, 'no title');
   assert.match(src, /<meta name="description" content="[^"]{40,}"/, 'no useful meta description');
-  assert.match(src, /<link rel="icon" href="assets\/favicon\.svg" \/>/, 'no favicon');
+  assert.match(src, /<link rel="icon" href="\/assets\/favicon\.svg" \/>/, 'no favicon');
 
   /* A miss must not be indexed, and it must not claim to be a page: no
      canonical, because the URL that produced it is not one. */
@@ -150,9 +150,9 @@ test('the 404 page is a complete page that leads somewhere', () => {
   assert.ok(!src.includes('rel="canonical"'), '404 declares a canonical URL');
 
   /* The point of a custom 404 is the way out. */
-  assert.ok(src.includes('href="index.html"'), '404 has no link home');
+  assert.ok(src.includes('href="/index.html"'), '404 has no link home');
   for (const page of ['privacy.html', 'terms.html', 'security.html', 'cookies.html', 'accessibility.html', 'affiliate-disclosure.html']) {
-    assert.ok(src.includes(`href="${page}"`), `404 does not link to ${page}`);
+    assert.ok(src.includes(`href="/${page}"`), `404 does not link to ${page}`);
   }
   assert.ok(src.includes('mailto:contact@tidymapper.com'), '404 gives no way to report the bad link');
 });
