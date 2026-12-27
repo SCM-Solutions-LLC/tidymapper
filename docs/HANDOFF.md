@@ -733,6 +733,13 @@ The live work list; numbers are stable, full 10-13 text in the archive.
     Walmart stock is per-location and the checker is bot-blocked on every
     Walmart and Amazon page (12-22 run), so open those by hand. All 12 Amazon
     listings could be bought 12-25, prices from the owner's screenshots.
+    On 12-27 the 11 flagged Amazon offers showed In Stock at catalog prices.
+    Walmart offered shipping for the OXO 2.8 qt, madesmart tray and Safety 1st
+    locks. The Home Edit large bin had no fulfillment options, the XL and label
+    pages were missing and Munchkin latches were sold out. Keep the disabled
+    IDs for saved plans. Target alternatives are two Brightroom bins, a
+    Talented Kitchen label set and Safety 1st straps. All four had shipping
+    offers and use the built-in category illustrations.
 
 25. **Redesign follow-ups** (stages 1-3 landed 11-24). Unmade: the
     Dymo-label wordmark from the mock. `DESIGN.md` Layout, Elevation, Shapes
@@ -789,17 +796,16 @@ Spotted 4 (5.5) vs 8 (4.6): 4.6 padded; inputs differed, 5.5's recall untested (
 
 ### Waiting on business input
 
-7. **Products.** Affiliate IDs in `js/affiliates.js` are empty, so all 31
-   products link plain, no disclosure. Owner applies at go-live on the new
+7. **Products.** Affiliate IDs in `js/affiliates.js` are empty, so products
+   link plain, no disclosure. Owner applies at go-live on the new
    domain (2026-12-08); the order is in `docs/affiliate-setup.md`. `available:false` entries need an
    owner-checked replacement (`copco-basics-lazy-susan-9in`,
-   `mdesign-open-front-bin-15in-2pk`, RISATORP, VARIERA, KUBBIS, Home Edit XL
-   bin, Home Edit pantry labels). Want
+   `mdesign-open-front-bin-15in-2pk`, RISATORP, VARIERA, KUBBIS). Want
    a drawer organizer under 12" wide, and fridge stock: a live fridge plan
    (11-24) matched 1 of 4 needs (no 12x5x14 bin, 4"-tall containers or date
    labels). After Amazon Associates approval, a job can fill `img`,
-   `price_usd`, `available`, `checked` from PA-API. Until then the 24
-   available products show generated, logo-free 3D-style illustrations, one angled
+   `price_usd`, `available`, `checked` from PA-API. Most available
+   products show generated, logo-free 3D-style illustrations, one angled
    view each (Draw Things, FLUX.1 schnell, Apache 2.0; 12-02 the owner
    rejected photoreal as too easy to mistake for the product, flat drawings
    as hard to read, and 3-view sheets because the views did not match), plus

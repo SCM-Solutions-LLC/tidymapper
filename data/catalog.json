@@ -31,9 +31,27 @@
       "tags": ["clear", "stackable", "modular", "pantry", "closet"],
       "dimsVerified": "cross-referenced",
       "img": "assets/products/home-edit-large-bin-10x10.webp", "img_kind": "illustrative",
-      "checked": "2026-12-25",
+      "checked": "2026-12-27",
       "available": false,
-      "note": "Walmart said Not Available, for shipping, pickup and delivery alike, on 2026-12-25 (opened by hand)."
+      "note": "Walmart offered no shipping, pickup or delivery on 2026-12-27. Alternative: brightroom-expandable-deep-pantry-bin."
+    },
+    {
+      "id": "brightroom-expandable-deep-pantry-bin",
+      "type": "clear-bin",
+      "library_spaces": ["pantry", "cabinet"],
+      "name": "Brightroom Plastic Expandable Deep Pantry Bin, Clear",
+      "brand": "Brightroom",
+      "dims_in": { "w": 10, "h": 6, "d": 7.16 },
+      "price_usd": 10.00,
+      "retailer": "Target",
+      "url": "https://www.target.com/p/-/A-94268616",
+      "tags": ["clear", "expandable", "handles", "pantry"],
+      "dimsVerified": "retailer-listing",
+      "img": null,
+      "checked": "2026-12-27",
+      "spaces": ["pantry", "cabinet"],
+      "available": true,
+      "note": "Target lists the base dimensions. Allow extra room when expanded."
     },
     {
       "id": "home-edit-xl-bin-10x20",
@@ -48,9 +66,26 @@
       "tags": ["clear", "stackable", "extra-deep", "closet", "garage"],
       "dimsVerified": "cross-referenced",
       "img": null,
-      "checked": "2026-11-24",
+      "checked": "2026-12-27",
       "available": false,
-      "note": "The Walmart page returned 404 on the 2026-11-24 scheduled and deploy-time link checks."
+      "note": "Walmart could not find the product page on 2026-12-27. Alternative: brightroom-large-wide-fridge-pantry-bin."
+    },
+    {
+      "id": "brightroom-large-wide-fridge-pantry-bin",
+      "type": "clear-bin",
+      "library_spaces": ["pantry", "cabinet", "fridge"],
+      "name": "Brightroom Large Wide Fridge and Pantry Organizer Bin, Clear",
+      "brand": "Brightroom",
+      "dims_in": { "w": 9.14, "h": 6, "d": 14.5 },
+      "price_usd": 13.00,
+      "retailer": "Target",
+      "url": "https://www.target.com/p/-/A-85318248",
+      "tags": ["clear", "wide", "fridge", "pantry"],
+      "dimsVerified": "retailer-listing",
+      "img": null,
+      "checked": "2026-12-27",
+      "spaces": ["pantry", "cabinet", "fridge"],
+      "available": true
     },
     {
       "id": "mdesign-open-front-bin-xl-2pk",
@@ -66,7 +101,7 @@
       "tags": ["clear", "stackable", "open-front", "2-pack", "pantry", "kids"],
       "dimsVerified": "cross-referenced",
       "img": "assets/products/mdesign-open-front-bin-xl-2pk.webp", "img_kind": "illustrative",
-      "checked": "2026-12-25",
+      "checked": "2026-12-27",
       "note": "The old B01CF5D6M6 link redirected to this Ligne bin (7.5 x 7.5 x 6.25 in) by 2026-12-06; the 8.5 in bin it named has no live listing.",
       "available": true
     },
@@ -186,7 +221,7 @@
       "tags": ["non-skid", "raised-rim", "cabinet", "pantry"],
       "dimsVerified": "cross-referenced",
       "img": "assets/products/copco-basics-lazy-susan-12in.webp", "img_kind": "illustrative",
-      "checked": "2026-12-25",
+      "checked": "2026-12-27",
       "available": true
     },
     {
@@ -202,7 +237,7 @@
       "tags": ["non-slip", "large", "deep-shelf", "countertop", "corner-cabinet"],
       "dimsVerified": "cross-referenced",
       "img": "assets/products/oxo-good-grips-turntable-16in.webp", "img_kind": "illustrative",
-      "checked": "2026-12-25", "available": true
+      "checked": "2026-12-27", "available": true
     },
     {
       "id": "simplehouseware-can-rack-36-chrome",
@@ -217,7 +252,7 @@
       "tags": ["3-tier", "stackable", "adjustable-dividers", "metal", "pantry"],
       "dimsVerified": "cross-referenced",
       "img": "assets/products/simplehouseware-can-rack-36-chrome.webp", "img_kind": "illustrative",
-      "checked": "2026-12-25",
+      "checked": "2026-12-27",
       "available": true
     },
     {
@@ -233,7 +268,7 @@
       "tags": ["3-tier", "stackable", "adjustable-dividers", "metal", "pantry"],
       "dimsVerified": "cross-referenced",
       "img": "assets/products/simplehouseware-can-rack-36-white.webp", "img_kind": "illustrative",
-      "checked": "2026-12-25",
+      "checked": "2026-12-27",
       "available": true
     },
     {
@@ -302,7 +337,7 @@
       "tags": ["expandable", "stackable", "steel", "cabinet", "counter"],
       "dimsVerified": "cross-referenced",
       "img": "assets/products/simplehouseware-expandable-shelf-large.webp", "img_kind": "illustrative",
-      "checked": "2026-12-25",
+      "checked": "2026-12-27",
       "available": true
     },
     {
@@ -319,7 +354,7 @@
       "tags": ["expandable", "stackable", "metal-top", "cabinet", "shallow"],
       "dimsVerified": "cross-referenced",
       "img": "assets/products/simplehouseware-counter-shelf-white.webp", "img_kind": "illustrative",
-      "checked": "2026-12-25",
+      "checked": "2026-12-27",
       "available": true
     },
     {
@@ -352,7 +387,7 @@
       "tags": ["over-cabinet-door", "steel", "cutting-boards", "bakeware", "no-drill"],
       "dimsVerified": "cross-referenced",
       "img": "assets/products/simplehouseware-over-cabinet-door-organizer.webp", "img_kind": "illustrative",
-      "checked": "2026-12-25",
+      "checked": "2026-12-27",
       "available": true
     },
     {
@@ -368,7 +403,7 @@
       "tags": ["airtight", "clear", "stackable", "push-button", "bpa-free", "pantry"],
       "dimsVerified": "cross-referenced",
       "img": "assets/products/oxo-pop-container-big-square-short-2-8qt.webp", "img_kind": "illustrative",
-      "checked": "2026-12-25",
+      "checked": "2026-12-27",
       "available": true
     },
     {
@@ -384,7 +419,7 @@
       "tags": ["airtight", "clear", "stackable", "push-button", "flour", "5lb-bag"],
       "dimsVerified": "cross-referenced",
       "img": "assets/products/oxo-pop-container-big-square-medium-4-4qt.webp", "img_kind": "illustrative",
-      "checked": "2026-12-25",
+      "checked": "2026-12-27",
       "available": true
     },
     {
@@ -400,7 +435,7 @@
       "tags": ["airtight", "clear", "stackable", "push-button", "cereal", "bulk"],
       "dimsVerified": "cross-referenced",
       "img": "assets/products/oxo-pop-container-big-square-tall-6qt.webp", "img_kind": "illustrative",
-      "checked": "2026-12-25",
+      "checked": "2026-12-27",
       "available": true
     },
     {
@@ -416,7 +451,7 @@
       "tags": ["6-compartment", "soft-grip", "non-slip", "kitchen-drawer", "bpa-free"],
       "dimsVerified": "cross-referenced",
       "img": "assets/products/madesmart-classic-large-silverware-tray.webp", "img_kind": "illustrative",
-      "checked": "2026-12-25",
+      "checked": "2026-12-27",
       "available": true
     },
     {
@@ -465,7 +500,7 @@
       "tags": ["wall-mount", "garage", "laundry", "5-slots", "6-hooks"],
       "dimsVerified": "cross-referenced",
       "img": "assets/products/home-it-mop-broom-holder-5-slot.webp", "img_kind": "illustrative",
-      "checked": "2026-12-25",
+      "checked": "2026-12-27",
       "spaces": ["pantry", "cabinet", "garage", "workbench"],
       "available": true
     },
@@ -482,10 +517,28 @@
       "tags": ["labels", "water-resistant", "removable", "script", "pantry", "per-label-size"],
       "dimsVerified": "cross-referenced",
       "img": null,
-      "checked": "2026-11-24",
+      "checked": "2026-12-27",
       "spaces": ["pantry", "cabinet"],
       "available": false,
-      "note": "The Walmart page returned 404 on the 2026-11-24 scheduled and deploy-time link checks."
+      "note": "Walmart could not find the product page on 2026-12-27. Alternative: talented-kitchen-136-waterproof-pantry-labels."
+    },
+    {
+      "id": "talented-kitchen-136-waterproof-pantry-labels",
+      "type": "label-set",
+      "library_spaces": ["pantry", "cabinet"],
+      "name": "Talented Kitchen Waterproof Pantry Labels, 136 Clear Vinyl Stickers, Black Text",
+      "brand": "Talented Kitchen",
+      "dims_in": { "w": 3, "h": 2, "d": 0.01 },
+      "price_usd": 11.99,
+      "retailer": "Target",
+      "url": "https://www.target.com/p/-/A-1015590155",
+      "tags": ["labels", "waterproof", "vinyl", "pantry", "per-label-size"],
+      "dimsVerified": "retailer-listing",
+      "img": null,
+      "checked": "2026-12-27",
+      "spaces": ["pantry", "cabinet"],
+      "available": true,
+      "note": "Sold and shipped by Debco through Target. Dimensions are per label. Depth is a nominal allowance for vinyl."
     },
     {
       "id": "talented-kitchen-157-pantry-labels",
@@ -519,7 +572,7 @@
       "dimsVerified": "cross-referenced",
       "img": "assets/products/safety-1st-secure-to-explore-magnetic-locks-2-locks-1-key.webp",
       "img_kind": "illustrative",
-      "checked": "2026-12-08",
+      "checked": "2026-12-27",
       "note": "Replaced the 8-lock set on 2026-12-08: that one was in stock new only from a marketplace seller at $40. This 2-lock set was in stock, sold and shipped by Walmart, at $14.96. Size is from Target's listing of the same item (2.27 L x 1.92 H x 2.77 W in); Walmart lists only the 1.92 in height.",
       "available": true
     },
@@ -537,9 +590,27 @@
       "tags": ["kid-safe", "dual-action", "flexible-strap", "adhesive-mount", "cabinet", "appliance", "package-dims"],
       "dimsVerified": "cross-referenced",
       "img": "assets/products/munchkin-xtraguard-dual-action-latches-2pk.webp", "img_kind": "illustrative",
-      "checked": "2026-12-08",
+      "checked": "2026-12-27",
       "available": false,
-      "note": "Walmart said this item is out of stock on 2026-12-08 (QA tester report, confirmed by hand); Target does not carry it."
+      "note": "Walmart showed the two-pack as out of stock on 2026-12-27. Alternative: safety-1st-custom-fit-adjustable-straps-2pk."
+    },
+    {
+      "id": "safety-1st-custom-fit-adjustable-straps-2pk",
+      "type": "safety-latch",
+      "library_spaces": ["cabinet", "bathroom", "garage"],
+      "name": "Safety 1st Custom Fit All Purpose Adjustable Straps, 2 Pack",
+      "brand": "Safety 1st",
+      "dims_in": { "w": 8.25, "h": 1.5, "d": 0.5 },
+      "price_usd": 4.99,
+      "pack": 2,
+      "retailer": "Target",
+      "url": "https://www.target.com/p/-/A-14061602",
+      "tags": ["adjustable", "flexible-strap", "adhesive-mount", "cabinet", "appliance"],
+      "dimsVerified": "retailer-listing",
+      "img": null,
+      "checked": "2026-12-27",
+      "spaces": ["cabinet", "bathroom", "garage"],
+      "available": true
     },
     {
       "id": "brightroom-66qt-clear-latching-bin",
