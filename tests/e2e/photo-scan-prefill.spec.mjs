@@ -63,6 +63,9 @@ test('a read like the real pantry fills pets, Breakfast, style and a room-sized 
 });
 
 test('Start over retires a pending pantry read and allows the same file again', async ({ page })=>{
+  // The hidden panel retains the previous read's text. Only the visible
+  // result shows that the new scan has returned for this photo.
+  const detected=page.locator('#photo-detected:visible');
   let release, count=0;
   const hold=new Promise(resolve=>{ release=resolve; });
   await page.route('**/functions/v1/scan-space', async route=>{
@@ -96,12 +99,12 @@ test('Start over retires a pending pantry read and allows the same file again', 
   await restart();
   await start('pantry');
   await page.setInputFiles('#photo-input',PHOTO);
-  await expect(page.locator('#photo-detected')).toContainText('Cereal boxes');
+  await expect(detected).toContainText('Cereal boxes');
   expect(count).toBe(2);
   await restart();
   await start('pantry');
   await expect(page.locator('#photo-detected')).toBeHidden();
   await page.setInputFiles('#photo-input',PHOTO);
-  await expect(page.locator('#photo-detected')).toContainText('Cereal boxes');
+  await expect(detected).toContainText('Cereal boxes');
   expect(count).toBe(3);
 });
