@@ -1678,7 +1678,12 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
   }
   /* A tap on a shelf, not on an item: the viewer opens that shelf's bar. */
   function onStageClick(e){
-    if(skipClick){ skipClick=false; return; }
+    // A placement can open a dialog on pointerdown, taking its click away
+    // from the stage. A later keyboard or assistive click has no tap count.
+    if(skipClick){
+      skipClick=false;
+      if(e.detail>0) return;
+    }
     const tag=e.target.closest('.wv-zone');
     if(tag&&!picking){ topOpen(surfaceByKey(tag.dataset.key)); return; }
     if(e.target.closest('.wv-item')||picking) return;

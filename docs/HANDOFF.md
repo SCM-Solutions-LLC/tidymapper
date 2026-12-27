@@ -13,6 +13,11 @@ trail `main`. When it and `git log --oneline -20` disagree, git is right
 
 ## Planner recovery and legacy links (2026-12-27)
 
+- The extended editor pass found that a modal opening during placement
+  could swallow the next keyboard activation. The wall now suppresses
+  only the placement click. Three built-in setups (bathroom wall shelf,
+  walk-in linen and linen cabinet) spread their items across available
+  shelves to keep the initial layout within capacity.
 - The sample keeps checkmarks in the current history entry. Personal drafts
   take priority on reload. Existing storage keys are unchanged.
 - Saving or resetting the arrangement also updates shopping selections.

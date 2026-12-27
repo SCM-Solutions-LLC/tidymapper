@@ -809,7 +809,7 @@ function junkScenario() {
 
 function bathroomScenario(setupId) {
   const cabinet = isCabinet(setupId);
-  return {
+  const plan = {
     spaceType: 'Bathroom vanity',
     summary: cabinet
       ? 'An under-sink vanity cabinet plus two shallow drawers. Skincare, hair tools, cleaning sprays, and backstock all share the cabinet floor around the plumbing, so everything gets knocked over reaching past it. The drawers hold a mix of daily items and expired products.'
@@ -877,7 +877,7 @@ function bathroomScenario(setupId) {
       {task: cabinet ? 'Empty the vanity and drawers completely' : 'Empty the shelves completely', time: '10 min', why: 'Bathroom clutter hides expired products at every layer.'},
       {task: 'Toss expired and empty products', time: '10 min', why: 'Usually a third of the volume goes straight to the bin.'},
       {task: 'Group: daily, weekly, backstock, cleaning', time: '10 min', why: 'Frequency decides who gets the drawers.'},
-      {task: 'Load the drawers with daily routines only', time: '5 min', why: 'Prime spots are for everyday items, not someday items.'},
+      {task: cabinet ? 'Load the drawers with daily routines only' : 'Place daily skincare and hair accessories at eye level', time: '5 min', why: 'Prime spots are for everyday items, not someday items.'},
       {task: cabinet ? 'Put all chemicals in one caddy' : 'Put all chemicals in one caddy, up high', time: '5 min', why: 'One liftable caddy is safer and easier to clean with.'},
       {task: 'Bin the backstock and label the bins', time: '10 min', why: 'Visible backstock stops duplicate buying.'},
       {task: 'Coil hair-tool cords and stand tools in a bin', time: '5 min', why: 'Tangled cords are why tools get dumped on the counter.'}
@@ -885,10 +885,20 @@ function bathroomScenario(setupId) {
     time: '45–60 min',
     cost: '$0 / $35–60'
   };
+  // Three open shelves share the vanity's two drawers and two cabinet levels.
+  // Keep hair accessories with the daily routine so the bottom shelf has
+  // room for backstock. The chemical caddy still gets a shelf of its own.
+  if (setupId === 'wallshelf') {
+    const [daily, supplies] = plan.map;
+    daily.items.push(supplies.items.shift());
+    daily.zone += ' · Hair accessories';
+    supplies.zone = 'First aid basics';
+  }
+  return plan;
 }
 
-function linenScenario() {
-  return {
+function linenScenario(setupId) {
+  const plan = {
     spaceType: 'Linen closet',
     summary: 'A five-shelf linen closet where sheet sets have separated from their pillowcases, towels lean in unstable stacks, and spare blankets compress everything below them.',
     categories: ['Bath towels', 'Hand towels & washcloths', 'Sheet sets', 'Blankets & duvets', 'Guest bedding', 'Toiletry backstock', 'Beach towels', 'Heating pads & extras'],
@@ -944,7 +954,7 @@ function linenScenario() {
     ],
     existingLede: 'Pillowcases are the free organizing product here. Every sheet set can be bundled inside one of its own.',
     existing: [
-      {icon: 'basket', title: 'Reuse: laundry basket', detail: 'Becomes the beach-towel bin on the floor.'},
+      {icon: 'basket', title: 'Reuse: laundry basket', detail: setupId === 'cabinetL' ? 'A small basket keeps beach towels together on the lower shelf.' : 'Becomes the beach-towel bin on the floor.'},
       {icon: 'up', title: 'Top shelf', detail: 'A good home for every blanket in the house.'},
       {icon: 'shelf', title: 'Deep shelves', detail: 'Two short stacks front-to-back beat one tall stack.'}
     ],
@@ -961,6 +971,27 @@ function linenScenario() {
     time: '50–75 min',
     cost: '$0 / $30–55'
   };
+  // Give guest bedding the extra wall. The walk-in's back shelf is short
+  // because the side shelves occupy both corners.
+  if (setupId === 'walkinL') {
+    const sheets = plan.map[2];
+    plan.map.push({ ...sheets, level: 'Guest bedding', zone: 'Guest sets',
+      why: 'Keep guest bedding separate so you can grab a complete set when visitors arrive.',
+      items: sheets.items.splice(2, 1), shelfIndex: plan.map.length });
+  }
+  // A tall cabinet has a shallow door rack where the closet has a floor.
+  // Use that rack for small supplies and keep the bulky things on a board.
+  if (setupId === 'cabinetL') {
+    const [, , , lower, door] = plan.map;
+    const [firstAid] = lower.items.splice(1, 1);
+    lower.items.push(...door.items);
+    lower.zone = 'Toiletry backstock · ' + door.zone;
+    lower.why = 'Keep spare toiletries visible in a bin beside the bulky towels and extras.';
+    Object.assign(door, { level: 'Door rack', surface: 'door', icon: 'door',
+      zone: 'First-aid overflow', items: [firstAid], safety: { flag: null, why: null },
+      why: 'Keep spare bandages and gauze together in a shallow pocket.' });
+  }
+  return plan;
 }
 
 function fridgeScenario() {

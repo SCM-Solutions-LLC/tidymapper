@@ -65,7 +65,7 @@ async function buildPlan(page, space) {
 
 qa('HP-01', 'home page loads', async ({ page, f }) => {
   await page.goto('/index.html?ref=qa');
-  const h1 = (await page.locator('#screen-landing h1 .sr-only').first().textContent()).replace(/\s+/g, ' ').trim();
+  const h1 = (await page.locator('#screen-landing h1').first().textContent()).replace(/\s+/g, ' ').trim();
   if (h1 !== 'Photograph the mess. Get a plan for every shelf.') f.push(`Heading reads "${h1}"`);
   const over = await sideScroll(page);
   if (over > 1) f.push(`home scrolls sideways ${over}px`);

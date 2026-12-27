@@ -22,6 +22,13 @@ for r in rows[1:]:
         continue
     o = dict(zip(hdr, r))
     exp = o['Expected result'] or ''
+    # The v3 workbook predates the Dec 24 fridge change. Match the current
+    # design in tests/ticked-picks.test.mjs if an older workbook is imported.
+    if o['ID'] == 'SC-FRG-01':
+        exp = exp.replace('Top shelf, Eye level, Lowest shelf, Crisper drawers, Freezer',
+                          'Freezer, Top shelf, Eye level, Lowest shelf, Door shelves, Crisper drawers')
+        exp = exp.replace('5 zones: 3 shelves, 1 drawer, 1 in the freezer',
+                          '6 zones: 3 shelves, 1 drawer, 1 door bin, 1 in the freezer')
     steps = o['Steps to reproduce'] or ''
     space = q(r"Step 1 of 11: tap the '([^']+)' card", steps)
     case = {
