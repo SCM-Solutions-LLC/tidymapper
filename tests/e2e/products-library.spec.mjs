@@ -76,3 +76,19 @@ test.describe('phone', () => {
     await expect(dlg).toBeHidden();
   });
 });
+
+test('product cards keep fractional sizes and show only the two measured sides of a label', async ({ page }) => {
+  const base = { available: true, library_spaces: ['pantry'], brand: 'Test', retailer: 'Target', price_usd: 10, img: null };
+  await page.route('**/data/catalog.json', route => route.fulfill({ json: { products: [
+    { ...base, id: 'bin', name: 'Bin', type: 'clear-bin', dims_in: { w: 10, h: 6, d: 7.16 }, url: 'https://www.target.com/p/bin' },
+    { ...base, id: 'set', name: 'Labels', type: 'label-set', dims_in: { w: 3, h: 2, d: 0.01 }, tags: ['per-label-size'], url: 'https://www.target.com/p/labels' },
+  ] } }));
+  const size = name => page.locator('#prod-groups .pcard').filter({ has: page.getByRole('link', { name, exact: true }) }).locator('.pc-dims');
+  await openLibrary(page);
+  await expect(size('Bin')).toHaveText('10″ W × 6″ H × 7.16″ D');
+  await expect(size('Labels')).toHaveText('3″ W × 2″ H per label');
+  await page.evaluate(() => localStorage.setItem('tidymap_units', 'metric'));
+  await openLibrary(page);
+  await expect(size('Bin')).toHaveText('25.4 cm W × 15.2 cm H × 18.2 cm D');
+  await expect(size('Labels')).toHaveText('7.6 cm W × 5.1 cm H per label');
+});

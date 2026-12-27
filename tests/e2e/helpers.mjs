@@ -40,13 +40,17 @@ export async function expandChapters(page) {
 /* The Home Edit bin went out of stock on 2026-12-25, and it was the sample
    pantry's default clear bin: one at a time, 10 in deep. A test about pack
    prices or about two bins that both fit needs that bin, not whatever a store
-   has today, so it puts the bin back on sale for itself. Call before goto(). */
+   has today. A cheaper, shallower bin can take its place even when this
+   one is in stock. Give the fixture a low price so the default stays 10 in
+   deep for the shelf collision test. Call before goto(). */
 const SINGLE_BIN = 'home-edit-large-bin-10x10';
 export async function restockSingleBin(page) {
   await page.route('**/data/catalog.json*', async (route) => {
     const response = await route.fetch();
     const catalog = await response.json();
-    catalog.products.find((p) => p.id === SINGLE_BIN).available = true;
+    const bin = catalog.products.find((p) => p.id === SINGLE_BIN);
+    bin.available = true;
+    bin.price_usd = 1;
     await route.fulfill({ response, json: catalog });
   });
 }

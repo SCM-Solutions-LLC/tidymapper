@@ -70,11 +70,15 @@ const KID_ONLY = new Set(['safety-latch']);
 const TYPE_ORDER = Object.keys(TYPE_LABEL);
 
 /* ---------- Formatting ---------- */
-const num = n => (Math.round(n * 10) / 10).toString().replace(/\.0$/, '');
-function dimStr(d){
+// Keep catalog precision for fit decisions. Label thickness is only a
+// placeholder in the catalog, so show the measured face of each label.
+function dimStr(product){
+  const d = product.dims_in;
   if(!d) return '';
-  const m = isMetric();
-  return `${fmtIn(num(d.w), m)} W × ${fmtIn(num(d.h), m)} H × ${fmtIn(num(d.d), m)} D`;
+  const metric = isMetric();
+  const size = inches => fmtIn(inches, metric, metric ? 1 : 2);
+  const face = `${size(d.w)} W × ${size(d.h)} H`;
+  return product.tags?.includes('per-label-size') ? face + ' per label' : `${face} × ${size(d.d)} D`;
 }
 function priceStr(p){
   return p == null ? 'Price varies' : '$' + (Number.isInteger(p) ? p : p.toFixed(2));
@@ -163,7 +167,7 @@ function productCard(p, roomId){
         <a class="pc-name" href="${esc(withAffiliate(p.url, p.retailer))}" target="_blank" rel="${affiliateRel(p.retailer)}">${esc(p.name)}</a>
         ${tags}
         <div class="pc-meta">
-          <span class="pc-dims">${dimStr(p.dims_in)}</span>
+          <span class="pc-dims">${dimStr(p)}</span>
           <span class="pc-retailer">at ${esc(p.retailer)}</span>
         </div>
       </div>
@@ -286,7 +290,7 @@ function openZoom(p, trigger){
   img.src = p.img;
   img.alt = (illus ? 'Illustration of ' : '') + p.name;
   dlg.querySelector('.pzoom-illus').hidden = !illus;
-  dlg.querySelector('#pzoom-meta').textContent = `${p.brand} · ${priceStr(p.price_usd)} · ${dimStr(p.dims_in)}`;
+  dlg.querySelector('#pzoom-meta').textContent = `${p.brand} · ${priceStr(p.price_usd)} · ${dimStr(p)}`;
   const link = dlg.querySelector('#pzoom-link');
   link.href = withAffiliate(p.url, p.retailer);
   link.rel = affiliateRel(p.retailer);

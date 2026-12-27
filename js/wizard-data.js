@@ -525,9 +525,10 @@ export function fmtFt(ft, metric) {
    cards each had their own `${n}″` template, so a metric reader got centimetres
    in the summary and inches on the shopping list — the half-translated state
    that is worse than not translating at all. */
-export function fmtIn(inches, metric) {
-  if (metric) return Math.round(inches * 2.54) + ' cm';
-  return Math.round(inches) + '″';
+export function fmtIn(inches, metric, decimals = 0) {
+  const scale = 10 ** decimals;
+  const value = metric ? inches * 2.54 : inches;
+  return Math.round(value * scale) / scale + (metric ? ' cm' : '″');
 }
 
 /* A name placed mid-sentence ("The ___, with a place for everything").
