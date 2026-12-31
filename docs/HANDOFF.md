@@ -17,7 +17,7 @@ A hired tester (UX reviewer, iPhone, their own pantry, real photos, 32 minutes)
 finished a plan end to end and rated it "Somewhat useful". The ranked list of
 what they hit is a Claude Doc linked from project memory; the recording shows
 their email and pantry, so it stays out of this repo. This session fixed the
-first four items. None of them was a crash.
+first three items. None of them was a crash.
 
 - **Item pictures are chosen by the thing, not by a word in its name.**
   `js/itemPictures.js` matched one word at a time, so "Chip bags" drew a
@@ -43,14 +43,16 @@ first four items. None of them was a crash.
   the photo is skipped, never drawn. **Not verified:** the render cannot be
   called from the sandbox, so whether the picture actually changes more needs
   one preview from a signed-in browser after deploy.
-- **A recommended purchase with no catalog match starts unticked.** A can riser
-  sat ticked at a dash with search links. `selectionFor` leaves it unticked
-  once the catalog is loaded (before that, no row has a product and nothing
-  can be concluded). The plan step that mentions the riser is the model's and
-  is unchanged.
+- **Tried and reverted: unticking a recommended purchase with no catalog
+  match.** A can riser sat ticked at a dash with search links. Starting it
+  unticked looked like the fix, and `demo-fit.spec` showed why it is not: the
+  tick is also what puts an organizer in the 3D view and the export
+  (`organizerKinds.js`, `planExport.js`), so a workbench plan lost every
+  organizer and a pantry would lose a riser its own steps tell you to add. The
+  row needs a clearer price cell ("no price yet"), not a different tick.
 
 Still open from that test, in the tester's order: front-to-back placement on a
-shelf, labels that look like buttons, toasts that leave in 2.2 s, and the 3D
+shelf, the unpriced purchase row, labels that look like buttons, toasts that leave in 2.2 s, and the 3D
 badge naming a different shelf from the details panel.
 
 ## Planner recovery and legacy links (2026-12-27)
