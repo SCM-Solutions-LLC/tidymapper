@@ -81,18 +81,30 @@ export function normalizeZones(input) {
    move. The nouns are deliberately generic: this app renders garages, closets
    and workbenches as well as pantries, and naming jars and tins primes one of
    them. */
-const TASK = 'TASK: re-stage every object in this photo into an organized version of the same space. Photograph the same shelving from the same spot, after someone has sorted the contents and put them all back properly.\n\n'
+const TASK = 'TASK: re-stage every object in this photo into an organized version of the same space. Photograph the same shelving from the same spot, after someone has sorted the contents and put them all back properly. This is a move, not a restock: each single item in the photo appears exactly once in the result, and nothing appears that the photo does not show.\n\n'
   + 'Carry out every one of these operations, and make each visible in the result:\n'
-  + '1. Work through the unit one level at a time, giving each level a single purpose. Where a zone plan is listed below, each level holds what its own line assigns to it and nothing else. Where a line names the things for that level, find each of them in the photo and move it there; a named thing you cannot find in the photo is skipped, never drawn in.\n'
+  + '1. Work through the unit one level at a time, giving each level a single purpose. Where a zone plan is listed below, each level holds what its own line assigns to it and nothing else. Where a line names the things for that level, find each of them in the photo and move it there; a named thing you cannot find in the photo is skipped, never drawn in. A name is a kind of thing already in the photo, not an order for more of it: a level named for cans gets the cans the photo has, however few.\n'
   + '2. Stand every container and package upright on its base, printed label turned to the camera.\n'
   + '3. Arrange each level as one straight row: front faces flush with the shelf edge, even gaps between neighbours, matching items in square vertical stacks.\n'
-  + '4. Group like with like, so similar items sit together as one solid block on their own level.\n'
-  + '5. Leave empty shelf visible on every level: bare space at the end of each row, clear air above the tallest item.\n'
+  + '4. Group like with like, so similar items sit together on their own level. A group is exactly as big as the photo makes it: two bottles stay two bottles.\n'
+  + '5. Leave empty shelf visible on every level: bare space at the end of each row, clear air above the tallest item. A level with few things on it stays mostly bare; a gap is never filled with copies.\n'
   + '6. Leave the floor and surfaces in front of the unit bare and swept, open right up to its base.\n'
-  + '7. Set everything level and square: uprights vertical, nothing tilted, every item resting fully inside its shelf.\n\n'
+  + '7. Set everything level and square: uprights vertical, nothing tilted, every item resting fully inside its shelf.\n'
+  + '8. Keep every bin, basket, tray, canister and turntable that is in the photo. Move one, with what it holds, to the level its contents belong on; none is removed and none is added.\n\n'
   + 'Light the finished room brightly and evenly, in sharp focus across the whole unit.';
 
-/* "the same ... count" is the load-bearing phrase: it is what stops a tidy
+/* The first live run after the brief began naming each level's things
+   (2026-12-31, a tester's pantry) moved everything, and restocked the shelves
+   while it was at it: a row of identical dressing bottles, dozens of cans,
+   the real turntable and bins gone. "The same count" in the closing paragraph
+   was outvoted by seven operations that each reward a full, uniform shelf and
+   by item names that read as an order ("Canned goods"). So the count is now
+   stated in the task's first paragraph, each operation that invites filling
+   says how big a group may be, and the containers already there are an
+   operation of their own. Not yet seen to work: the render cannot be called
+   from a test, and a signed-out caller gets one a day.
+
+   "the same ... count" is the load-bearing phrase: it is what stops a tidy
    render becoming a showroom with half the contents quietly deleted. The two
    negatives that remain are the two worth their budget — the model is handed a
    list of zone LABELS, so it needs telling not to draw them, and "no one has

@@ -40,9 +40,16 @@ first three items. None of them was a crash.
   the zone title only, so the image model had no list to act on and returned
   nearly the same photo. It now sends up to `MAX_ZONE_ITEMS` item names per
   level, sanitized like the zone text, and the brief says a named thing not in
-  the photo is skipped, never drawn. **Not verified:** the render cannot be
-  called from the sandbox, so whether the picture actually changes more needs
-  one preview from a signed-in browser after deploy.
+  the photo is skipped, never drawn. **Checked live after the merge** (the
+  tester's pantry, one run): every shelf was rearranged to the plan, and the
+  model restocked while it was there, with rows of one bottle, dozens of cans,
+  and the real turntable and bins gone. The follow-up moves the count rule
+  into the task's first paragraph, bounds every operation that rewards a full
+  shelf, and makes the containers already in the photo an operation of their
+  own. **That follow-up is not yet seen to work**: one preview after it
+  deploys settles it. The site and its Supabase host are now on the cloud
+  environment's allowed hosts, so the check can be run from a session
+  (signed out: one preview a day).
 - **Tried and reverted: unticking a recommended purchase with no catalog
   match.** A can riser sat ticked at a dash with search links. Starting it
   unticked looked like the fix, and `demo-fit.spec` showed why it is not: the
