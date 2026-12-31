@@ -1041,6 +1041,23 @@ test('an effort left on the preselection is held to the general range, a chosen 
   assert.match(untouchedThree.errors.join('\n'), /expected 4-10 steps for an effort left on the preselection/);
 });
 
+/* A tester's note produced a step, and the step was credited to a goal chip
+   (2026-12-30). The model may now flag the step; the flag is optional, so
+   every wrong shape of it is dropped and none rejects a plan. */
+test('fromNote survives only as a plain true on a request that carried a note', () => {
+  const steps = (flags) => basePlan().steps.map((st, i) => (i in flags ? { ...st, fromNote: flags[i] } : st));
+  const noted = { effort: 'Weekend reset', effortTouched: true, household: { notes: ' Snacks vanish in a day ' } };
+  const a = validatePlan(basePlan({ steps: steps({ 0: true, 1: 'true', 2: 1, 3: false, 4: null }) }), noted);
+  assert.equal(a.ok, true, a.errors && a.errors.join('; '));
+  assert.equal(a.value.steps[0].fromNote, true);
+  for (const i of [1, 2, 3, 4]) assert.equal('fromNote' in a.value.steps[i], false, `step ${i}: only a plain true is kept`);
+  for (const household of [undefined, {}, { notes: '   ' }, { notes: 7 }]) {
+    const b = validatePlan(basePlan({ steps: steps({ 0: true }) }), { effort: 'Weekend reset', effortTouched: true, household });
+    assert.equal(b.ok, true, b.errors && b.errors.join('; '));
+    assert.equal('fromNote' in b.value.steps[0], false, 'no note behind it, so nothing true to cite');
+  }
+});
+
 test('a bad wall, tier, rows, goal, spotted or place is dropped, never a reason to reject', () => {
   const plan = basePlan({
     map: [

@@ -1805,14 +1805,36 @@ export function includeSpotted(normalized, index, offered = null, { archetype } 
    "You told us" over words the user never said is the lie this layer exists
    to prevent. Runs on the RAW plan, before normalizeAi, which carries `cite`
    through to the report. */
-export function citeGoals(rawPlan, goals) {
+/* The note is the other thing the user said in their own words, and the one
+   no chip covers. A tester wrote one, got a step that answered it, and saw
+   that step credited to a goal chip instead (2026-12-30): the model had only
+   `goal` to explain itself with. It can now flag a step `fromNote`, and the
+   face quotes the note. The words quoted are always the user's, read from
+   their own answers here; the model supplies a yes or no and nothing else, so
+   it cannot put words in their mouth, and a flag on a plan whose user left
+   no note cites nothing. The note wins over a goal on the same step: it is
+   the more specific reason. Not through citeFace, which keeps the first
+   sentence only and would cut a two-sentence note off inside its quotation
+   marks. */
+const NOTE_CITE_MAX = 80;
+function noteFace(note) {
+  const flat = String(note || '').replace(/\s+/g, ' ').trim().replace(/[.!?]+$/, '');
+  if (!flat) return '';
+  const short = flat.length > NOTE_CITE_MAX ? `${flat.slice(0, NOTE_CITE_MAX - 1).trimEnd()}…` : flat;
+  return `You told us: “${short}”`;
+}
+
+export function citeGoals(rawPlan, goals, note) {
   if (!rawPlan || !Array.isArray(rawPlan.steps)) return rawPlan;
   const theirs = new Map((Array.isArray(goals) ? goals : [])
     .filter(g => typeof g === 'string' && g.trim())
     .map(g => [g.trim().toLowerCase(), g.trim()]));
-  if (!theirs.size) return rawPlan;
+  const noted = noteFace(note);
+  if (!theirs.size && !noted) return rawPlan;
   for (const st of rawPlan.steps) {
-    if (!st || typeof st.goal !== 'string') continue;
+    if (!st) continue;
+    if (noted && st.fromNote === true) { st.cite = noted; continue; }
+    if (typeof st.goal !== 'string') continue;
     const goal = theirs.get(st.goal.trim().toLowerCase());
     // The same face as the engine's own cites, curly quotes and all.
     if (goal) st.cite = citeFace(`You told us: “${goal}”.`);

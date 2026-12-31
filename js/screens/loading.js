@@ -248,7 +248,7 @@ export function runLoading({ setupConfirmed=false, fallback=null }={}){
          a goal the model made up stays uncited. Also before normalizing: the
          check reads the raw `goal` field, and normalizeAi carries `cite`
          through to the report. */
-      citeGoals(plan, state.goals || []);
+      citeGoals(plan, state.goals || [], state.household && state.household.notes);
       /* Says the size was read off the photos, so normalizeGeometry keeps it
          over a setup card's default (it still yields to a real measurement). */
       if(plan.geometry && typeof plan.geometry==='object') plan.geometry.fromPhotos = true;
