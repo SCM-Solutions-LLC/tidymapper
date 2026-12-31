@@ -85,5 +85,5 @@ test('chapter toggles are named for their chapter', async ({ page }) => {
   await openSample(page);
   const names = await page.$$eval('.ch-head[role=button]', (els) =>
     els.map((el) => document.getElementById(el.getAttribute('aria-labelledby') || '')?.textContent.trim()));
-  expect(names).toEqual(['Summary', 'Where things go', 'Use what you already have first', 'Step-by-step', 'What it could look like', 'Optional purchases']);
+  expect(names).toEqual(['Summary', 'Step-by-step', 'Where things go', 'Use what you already have first', 'What it could look like', 'Optional purchases']);
 });
