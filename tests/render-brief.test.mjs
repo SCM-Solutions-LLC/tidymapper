@@ -169,6 +169,24 @@ test('item names are capped, deduped and defanged like the zone text', () => {
   assert.deepEqual(normalizeZones([{ level: 'Top', zone: 'Mixed', items: 'Cans' }]), [{ level: 'Top', zone: 'Mixed' }]);
 });
 
+/* Told what goes on each shelf, the image model moved everything and then
+   restocked: rows of one bottle, dozens of cans, the real bins and turntable
+   gone (live run, 2026-12-31). Keyed on short phrases, not sentences, so
+   tuning the wording around them does not fail this. */
+test('the brief says move, not restock, before it lists anything', () => {
+  for (const zones of [undefined, [{ level: 'Fifth shelf', zone: 'Canned goods', items: ['Canned goods'] }]]) {
+    const brief = buildRenderBrief(zones);
+    const rule = brief.indexOf('a move, not a restock');
+    assert.ok(rule > -1, 'the count rule is missing');
+    assert.ok(rule < brief.indexOf('Carry out every one of these operations'), 'the count rule belongs in the task itself, ahead of the operations that reward a full shelf');
+    assert.match(brief, /appears exactly once in the result/);
+    assert.match(brief, /not an order for more of it/, 'an item name must not read as a request for stock');
+    assert.match(brief, /never filled with copies/);
+    assert.match(brief, /Keep every bin, basket, tray, canister and turntable/, 'containers already in the photo are being dropped');
+    assert.doesNotMatch(brief, /one solid block/, 'the phrase that asked for a full shelf is back');
+  }
+});
+
 /* ---------- the boundaries around the upstream call ---------- */
 
 test('the upstream call has a deadline that cancels it', () => {
