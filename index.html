@@ -805,7 +805,7 @@
       <!-- 05. Before/After -->
       <section class="chapter collapsed" id="ch-after">
         <div class="ch-head" onclick="var c=this.closest('.chapter');c.classList.toggle('collapsed');this.setAttribute('aria-expanded',!c.classList.contains('collapsed'))" role="button" tabindex="0" aria-expanded="false" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" aria-labelledby="ch-after-h"><div class="ch-titles"><h2 id="ch-after-h">What it could look like</h2>
-          <p class="ch-sub">An illustrated layout of the recommended plan. Each shelf is a labeled zone. With a photo of your space, you can also see it edited to match the plan.</p></div>
+          <p class="ch-sub">An illustrated layout of the recommended plan. Each shelf is a labeled zone.<span class="hide" id="after-sub-photo"> With a photo of your space, you can also see it edited to match the plan.</span></p></div>
           <!-- The one thing in this chapter a reader would go looking for is
                the photo preview, and a collapsed chapter shows nothing but its
                h3 — .ch-sub is display:none while folded. So the flag lives in

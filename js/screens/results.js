@@ -17,7 +17,7 @@ import {
 } from '../catalog.js';
 import { productArt } from '../product-art.js';
 import { withAffiliate, affiliateRel, affiliateDisclosure } from '../affiliates.js';
-import { backendConfigured } from '../config.js';
+import { backendConfigured, photoPreviewEnabled } from '../config.js';
 import { renderAfter as renderAfterApi, renderAfterErrorMessage, analysisFailureCopy } from '../api.js';
 import { fileToScaledB64, RENDER_MAX_EDGE } from '../media.js';
 import { getSession } from '../auth.js';
@@ -527,6 +527,18 @@ function beforePhotoSrc(){
 
 function setupAfterPhoto(){
   const wrap=document.getElementById('after-photo'); if(!wrap) return;
+  /* Off for visitors (see PHOTO_PREVIEW in config.js). That covers a render
+     saved before it was turned off too: the worry is the picture itself, not
+     the button that makes it. */
+  const on=photoPreviewEnabled();
+  const subPhoto=document.getElementById('after-sub-photo');
+  if(subPhoto) subPhoto.classList.toggle('hide', !on);
+  if(!on){
+    wrap.classList.add('hide');
+    const offFlag=document.getElementById('after-chapter-flag');
+    if(offFlag) offFlag.classList.add('hide');
+    return;
+  }
   const beforeUrl=beforePhotoSrc();
   state._beforeUrl=beforeUrl;
   const afterUrl=state.afterRenderB64 ? 'data:image/png;base64,'+state.afterRenderB64 : (state.afterRenderUrl||null);
@@ -594,6 +606,7 @@ async function encodeBeforePhoto(src){
 }
 
 export async function generateAfter(){
+  if(!photoPreviewEnabled()) return;
   const btn=document.getElementById('after-gen-btn');
   const note=document.getElementById('after-gen-note');
   btn.disabled=true;

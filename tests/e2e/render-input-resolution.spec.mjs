@@ -39,6 +39,7 @@ const PLAN = {
 const TINY_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
 test('the render gets a bigger photo than the analysis does', async ({ page }) => {
+  await page.addInitScript(() => { /** @type {any} */ (window).__tmPhotoPreview = true; });
   const sent = {};
 
   await page.route('**/functions/v1/analyze-space', (route) => {

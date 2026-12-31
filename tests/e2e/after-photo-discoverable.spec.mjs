@@ -42,7 +42,11 @@ const PLAN = {
   cost: '$0',
 };
 
-async function planWithPhoto(page, { photos = 1 } = {}) {
+/* The preview is off for visitors (PHOTO_PREVIEW in js/config.js). These specs
+   keep its discoverability honest for the day it comes back, so they switch it
+   on for themselves; the last test in this file covers what a visitor sees. */
+async function planWithPhoto(page, { photos = 1, preview = true } = {}) {
+  if (preview) await page.addInitScript(() => { /** @type {any} */ (window).__tmPhotoPreview = true; });
   await page.route('**/functions/v1/analyze-space', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',
@@ -136,4 +140,31 @@ test('the flag survives a narrow phone', async ({ page }) => {
     return de.scrollWidth - de.clientWidth;
   });
   expect(over, 'the flag pushed the report off the side of a phone').toBeLessThanOrEqual(0);
+});
+
+test('while the preview is off, a plan built from photos offers no AI picture at all', async ({ page }) => {
+  await planWithPhoto(page, { photos: 1, preview: false });
+
+  /* No flag on the folded chapter promising something that is not there. */
+  await expect(page.locator('#after-chapter-flag')).toBeHidden();
+
+  await page.locator('#ch-after .ch-head').click();
+  await expect(page.locator('#ch-after')).not.toHaveClass(/collapsed/);
+
+  /* Neither the button, nor the slider, nor the sentence that advertised it. */
+  await expect(page.locator('#after-photo')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Generate photo preview' })).toBeHidden();
+  await expect(page.locator('#after-sub-photo')).toBeHidden();
+  expect(await page.locator('#ch-after .ch-sub').innerText()).not.toMatch(/photo/i);
+
+  /* The drawn layout is the chapter now, and it is still there. */
+  await expect(page.locator('#after-cabinet')).toBeVisible();
+  expect(await page.locator('#after-cabinet').evaluate((el) => el.children.length)).toBeGreaterThan(0);
+
+  /* And the function behind the button does nothing if called anyway. */
+  let asked = false;
+  await page.route('**/functions/v1/render-after', (route) => { asked = true; return route.abort(); });
+  await page.evaluate(() => /** @type {any} */ (window).generateAfter());
+  await page.waitForTimeout(500);
+  expect(asked, 'a render was requested while the preview is off').toBe(false);
 });

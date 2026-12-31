@@ -31,6 +31,7 @@ const row = {
 };
 
 test('a saved photo whose link has expired is signed again before the preview renders', async ({ page }) => {
+  await page.addInitScript(() => { /** @type {any} */ (window).__tmPhotoPreview = true; });
   await page.addInitScript(([key, value]) => localStorage.setItem(key, JSON.stringify(value)), [`sb-${REF}-auth-token`, fakeSession()]);
   let signs = 0;
   let expiredUpTo = 0;   // every link signed before the click has expired
