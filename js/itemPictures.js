@@ -133,33 +133,54 @@ const ART={
   helmet:()=>P('M8 46C8 6 56 6 56 46z',C.yellow)+P('M27 17v18M37 17v18')+R(3,46,58,9,4,C.orange),
 };
 
+/* Names a looser word further down reads wrongly. Each of these came from a
+   real plan: a tester's "Chip bags" were drawn as handbags, "French fried
+   onions" as an onion, "Honey Maid graham crackers" as a jar of jam and
+   "Spice packets" as ice (it holds "ice pack"). They run first. */
+const FIRST=[
+  [/\bcooker\b|\bmachine\b/i,'appliance'],[/paint cans?/i,'paint'],
+  [/screwdrivers?|pliers|chisels?|wrench/i,'hammer'],
+  [/openers?\b|peelers?\b|graters?\b|spatulas?\b|ladles?\b|\btongs\b|whisks?\b|rolling pins?|strainers?\b|\bforks?\b|\bspoons?\b|scissors|measuring|baking tools/i,'utensils'],
+  [/teacups?|teapots?|saucers?\b/i,'coffee'],[/tumblers?\b|\bcups?\b(?<!sauce cups?)(?<!noodle cups?)/i,'glasses'],
+  [/fried onions?|crispy onions?|salad toppers?|(?:taco|fajita|chili|ranch) seasoning|seasoning mix|gravy mix/i,'snack'],
+  [/graham|crackers?\b|cookies?\b/i,'crackers'],
+  [/\bbars\b|fruit snacks?|\bcrisps\b|\bchips?\b/i,'snack'],
+  [/baking (?:soda|powder)|corn ?meal|corn ?starch/i,'flour'],
+  [/steamer meals?|microwave meals?/i,'frozenmeal'],
+  [/syrup|\bextracts?\b/i,'sauce'],
+  [/masala|curry powder|paprika|cumin|cinnamon|\bsalt\b/i,'spice'],
+  [/^(?!.*(?:beer|modelo|corona|lager|\bale\b|cider|soda|\bcola\b|drink|seltzer|sparkling|water|juice|\btea\b)).*(?:canned |\((?:cans?|canned)\)|(?:crushed|diced|whole|stewed) tomato)/i,'can'],
+  [/gnocchi|quinoa|couscous/i,'pasta'],
+  [/hampers?\b/i,'basket'],[/chinos/i,'pants'],[/hoodies?/i,'clothes'],[/\bpolos?\b/i,'shirt'],[/trainers/i,'shoes'],
+  [/floss|tooth(?:paste|brush)/i,'skincare'],[/curling|straightener/i,'hairtool'],
+];
 const RULES=[
-  [/frozen.*(?:veg|fruit|pea|corn|berr)/i,'frozenveg'],[/ice.?cream|gelato|popsicle/i,'icecream'],[/^ice\b|ice (?:cube|pack)/i,'ice'],[/frozen|pizza/i,'frozenmeal'],
+  [/frozen.*(?:veg|fruit|pea|corn|berr)/i,'frozenveg'],[/ice.?cream|gelato|popsicle/i,'icecream'],[/^ice\b|\bice (?:cube|pack)/i,'ice'],[/frozen|pizza/i,'frozenmeal'],
   [/gift/i,'gift'],[/pet food|\bdog\b|cat (?:food|litter)|kibble|dental chew/i,'petfood'],
   [/sauce cup/i,'saucecup'],[/take.?out|to.?go/i,'takeout'],[/leftover|ready to eat|meal prep/i,'leftovers'],
   [/peanut|almond butter|nut butter|nutella/i,'nutbutter'],[/(?:hot|chil?li|sriracha|buffalo).*sauce|sriracha|tabasco/i,'hotsauce'],[/ketchup/i,'ketchup'],[/(?:mustard|mayo).*\bjar/i,'mustardjar'],[/mustard|mayo|squeeze|condiment/i,'mustard'],
   [/salsa|marinara|pasta sauce|tomato (?:sauce|paste)/i,'salsa'],[/pickle|pepperoncini|olives|jalape|pepper rings|relish|caper/i,'pickles'],[/jam\b|jelly|preserves|honey/i,'jam'],
   [/creamer/i,'creamer'],[/cream cheese/i,'butter'],[/cheese/i,'cheese'],[/yogurt/i,'yogurt'],[/butter\b/i,'butter'],[/\bmilk|dairy|half.and.half/i,'milk'],[/\beggs?\b/i,'eggs'],
-  [/protein|shake|smoothie/i,'shake'],[/(?:beer|modelo|corona|lager|ale)\b.*\bcans?\b|\bcans? of beer/i,'beercan'],[/beer|corona|modelo|cider|\bale\b|lager/i,'beer'],[/la ?croix|seltzer|sparkling/i,'seltzer'],[/wine|champagne|liquor|vodka|whisk|spirits/i,'wine'],
+  [/protein|shake|smoothie/i,'shake'],[/(?:beer|modelo|corona|lager|ale)\b.*\bcans?\b|\bcans? of beer/i,'beercan'],[/beer|corona|modelo|cider|\bale\b|lager/i,'beer'],[/la ?croix|seltzer|sparkling/i,'seltzer'],[/wine|champagne|liquor|vodka|whiske?y|spirits/i,'wine'],
   [/juice/i,'juice'],[/coffee|\btea\b|cocoa|mugs?\b/i,'coffee'],[/drink|soda|\bcola\b/i,'soda'],[/water bottle|bottled water|\bwater\b/i,'water'],
   [/raw meat|meat|chicken|beef|pork|\bfish\b|seafood|bacon|sausage|turkey|deli/i,'meat'],
   [/dressing/i,'sauce'],[/potato|\byams?\b/i,'potato'],[/carrot/i,'carrot'],[/onion|garlic|shallot/i,'onion'],[/leafy|lettuce|greens|salad|spinach|kale|herb|broccoli|cabbage|celery|vegetable|veggie|produce/i,'greens'],[/fruit|apple|orange|lemon|lime|berr|grape|banana|peach|avocado|tomato/i,'fruit'],
-  [/\bspreads?\b/i,'jam'],[/bread|bagel|tortilla|bun\b|buns\b|muffin|baked good/i,'bread'],[/breakfast|cereal|\boat|granola/i,'cereal'],[/kid.*snack/i,'kidsnack'],[/snack|chips|nuts|candy|popcorn|trail mix|jerky|packets/i,'snack'],[/cracker|cookie/i,'crackers'],
-  [/pasta|grain|rice|bean(?!ie)|lentil|dry goods|noodle|dinner ingredients/i,'pasta'],[/canned|soup|tuna|\bcans?\b/i,'can'],[/spice|seasoning/i,'spice'],[/\boils?\b|vinegar/i,'oil'],[/sauce|dressing|syrup/i,'sauce'],
+  [/\bspreads?\b/i,'jam'],[/pasta|grain|\brice\b|bean(?!ie)|lentil|dry goods|noodle|dinner ingredients/i,'pasta'],[/\bbread|bagel|tortilla|bun\b|buns\b|muffin|baked good/i,'bread'],[/breakfast|cereal|\boat|granola|pancake|waffle/i,'cereal'],[/kid.*snack/i,'kidsnack'],[/snack|chips|nuts|candy|popcorn|trail mix|jerky|packets/i,'snack'],[/cracker|cookie/i,'crackers'],
+  [/canned|soup|tuna|\bcans?\b/i,'can'],[/spice|seasoning/i,'spice'],[/\boils?\b|vinegar/i,'oil'],[/sauce|dressing|syrup/i,'sauce'],
   [/baking sheet|sheet pan|\btrays?\b|baking gear/i,'tray'],[/baking|flour|sugar/i,'flour'],
   [/sharp|kni(?:fe|ves)/i,'knife'],[/plate|dishes|serving|picnic|party/i,'plates'],[/bowl/i,'bowl'],[/glasses|\bcups?\b|stemware/i,'glasses'],[/\bpots?\b|\bpans?\b|cookware|skillet/i,'pot'],
   [/utensil|cutlery|silverware|flatware|cooking tools|measuring|gadget/i,'utensils'],[/foil|wrap(?!ping)s?\b(?!.*gift)|parchment|zip/i,'wrap'],[/lids|food storage|tupperware/i,'tubs'],
   [/applianc|blender|mixer|toaster|slow cooker|air fryer|instant pot/i,'appliance'],
   [/toilet paper|paper towel|paper goods|bulk paper|tissue|napkin/i,'paper'],
-  [/detergent|softener|laundry (?!basket)|specialty wash/i,'detergent'],[/sponge|brush(?!es & hair)/i,'sponge'],[/rags|towel|washcloth/i,'towels'],[/clean|spray|chemical|solvent|stain removal|bleach/i,'spray'],
-  [/pillow/i,'pillow'],[/blanket|duvet|comforter|quilt/i,'blanket'],[/sheet|bedding|linen|\bsets\b/i,'sheets'],[/iron|steamer/i,'iron'],
+  [/detergent|softener|laundry (?!basket|hamper)|specialty wash/i,'detergent'],[/sponge|brush(?!es & hair)/i,'sponge'],[/rags|towel|washcloth/i,'towels'],[/clean|spray|chemical|solvent|stain removal|bleach/i,'spray'],
+  [/pillow/i,'pillow'],[/blanket|duvet|comforter|quilt/i,'blanket'],[/sheet|bedding|linen|\bsets\b/i,'sheets'],[/\biron|(?:garment|clothes) steamer|^steamer$/i,'iron'],
   [/first.?aid/i,'firstaid'],[/medicine|medication|vitamin|pills|heating pad/i,'medicine'],[/makeup|cosmetic/i,'makeup'],[/hair/i,'hairtool'],[/skincare|toiletr|lotion|shampoo|soap|daily essentials|refills/i,'skincare'],
-  [/luggage|suitcase/i,'suitcase'],[/purse|handbag|\bbags?\b(?!.*\b(?:upright|filed)\b)/i,'handbag'],[/shoe|boot|sneaker|slipper|sandal/i,'shoes'],[/belt|scar(?:f|ves)|accessor|jewel|\bties?\b/i,'belt'],[/sock|underwear/i,'socks'],
+  [/luggage|suitcase/i,'suitcase'],[/purse|handbag|^bags\b(?! of)|\b(?:gym|hand|shoulder|tote|duffel|lunch|diaper|travel|school) bags?\b|backpack/i,'handbag'],[/shoe|boot|sneaker|slipper|sandal/i,'shoes'],[/belt|scar(?:f|ves)|accessor|jewel|\bties?\b/i,'belt'],[/sock|underwear/i,'socks'],
   [/dress pants|pants|jeans|shorts|trouser/i,'pants'],[/dress-up|costume|kids?.? clothes|outgrown/i,'kidclothes'],[/dresses|skirt|gown/i,'dress'],[/coat|jacket|blazer|outerwear/i,'jacket'],[/sweater|knit|pajama|folded|workout cloth/i,'clothes'],[/shirt|blouse|\btops?\b|\btees?\b|hanging|workout|cloth/i,'shirt'],
   [/safety|helmet/i,'helmet'],[/power tool|drill|\bsaw\b/i,'drill'],[/hand tools|hammer/i,'hammer'],[/screw|fastener|nails|hardware/i,'screws'],[/tape|glue|adhesive/i,'tape'],[/batter(?:y|ies)/i,'battery'],[/cord|cable|electronic|charger/i,'cord'],
   [/office|school|craft|\bart\b|pens?\b|coloring|marker|crayon/i,'art'],[/garden|plant/i,'garden'],[/paint|varnish/i,'paint'],[/camping|tent/i,'tent'],[/sport|\bballs?\b/i,'ball'],[/tool/i,'toolbox'],[/bucket|cooler/i,'bucket'],[/lights|ornament|decor|wreath/i,'lights'],
   [/puzzle/i,'puzzle'],[/game/i,'game'],[/book/i,'books'],[/stuffed|teddy|plush/i,'teddy'],[/toy|block|small-piece/i,'blocks'],[/photo|memor/i,'photos'],[/document|paper|file|archive/i,'papers'],
-  [/basket|laundry/i,'basket'],[/holiday|season|bulk|backstock|overflow|tote/i,'totes'],[/\bbins?\b|container/i,'bin'],[/\bjars?\b/i,'jar'],[/bottle/i,'sauce'],
+  [/basket|laundry/i,'basket'],[/holiday|season|bulk|backstock|overflow|tote/i,'totes'],[/\bbins?\b|container/i,'bin'],[/\bjars?\b|canisters?\b/i,'jar'],[/bottle/i,'sauce'],
 ];
 const BY_KIND={ bottle:'sauce', can:'can', dish:'plates', tool:'toolbox', produce:'greens', food:'snack', garment:'shirt', shoe:'shoes', linen:'towels', container:'box', 'small-item':'bin' };
 
@@ -167,7 +188,7 @@ const BY_KIND={ bottle:'sauce', can:'can', dish:'plates', tool:'toolbox', produc
    would mislead: a wrong picture is worse than a plain box. */
 export function pictureFor(name, surface){
   const text=String(name||'');
-  const hit=RULES.find(([re])=>re.test(text));
+  const hit=FIRST.find(([re])=>re.test(text))||RULES.find(([re])=>re.test(text));
   return hit?hit[1]:BY_KIND[semanticItemKind(text, surface)]||'box';
 }
 const svg=(view, body, more='')=>`<svg class="ip" viewBox="${view}"${more} aria-hidden="true" focusable="false" stroke="${INK}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="none">${body}</svg>`;

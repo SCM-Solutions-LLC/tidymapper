@@ -324,7 +324,13 @@ export function selectionFor(need, needIdx){
   return {
     // Extras wait to be asked for: a list called optional opened at $136 with
     // everything ticked. What the reader added is ticked.
-    needIdx, checked:!!picked||!!need.addedByUser||need.priority!=='nice', qty:need.qty,
+    /* A recommended thing the catalog has no product for is a row with no
+       price and nothing to buy, only search links. Ticked, it sat in "your
+       shopping list" at a dash while the total ignored it (tester video,
+       2026-12-30: a can riser). It waits to be asked for like an extra. Only
+       when the catalog is loaded: before that every row has no product, and
+       that is "not loaded yet", not "no match". */
+    needIdx, checked:!!picked||!!need.addedByUser||(need.priority!=='nice' && !(catalog && !top)), qty:need.qty,
     type:need.type,
     productId: top?top.product.id:null,
     name: top?top.product.name:TYPE_LABEL[need.type],

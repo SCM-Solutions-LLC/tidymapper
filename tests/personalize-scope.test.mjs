@@ -422,3 +422,35 @@ test('a ticked category the plan already names things for gets no item of its ow
   assert.equal(plan.map[2].zone, 'Drinks · Eggs', 'the title is not added to either');
   assert.ok(names.includes('Frozen vegetables & fruit'), 'a chip nothing on the map names still gets its item');
 });
+
+/* A tester left a note, the plan answered it, and the step that did was
+   credited to a goal chip (2026-12-30). A step the model flags as coming from
+   the note quotes the note, in the user's own words read from their answers. */
+test('citeGoals quotes the note on a step flagged as answering it', () => {
+  const note = '  We buy in bulk.\nSnacks vanish in a day!  ';
+  const raw = { steps: [
+    { task: 'Give snacks one bin', goal: "Can't find anything", fromNote: true },
+    { task: 'Label the bins', goal: "can't find anything" },
+    { task: 'Wipe the shelves', fromNote: 'true' },
+  ] };
+  citeGoals(raw, ["Can't find anything"], note);
+  assert.equal(raw.steps[0].cite, 'You told us: “We buy in bulk. Snacks vanish in a day”', 'the note wins over a goal, whole, on one line');
+  assert.equal(raw.steps[1].cite, 'You told us: “Can\'t find anything”', 'a goal step is cited as before');
+  assert.equal(raw.steps[2].cite, undefined, 'only a plain true counts');
+
+  // No note, no quotation: the flag alone says nothing the user said.
+  for (const none of [undefined, null, '', '   ']) {
+    const p = { steps: [{ task: 'a', fromNote: true }, { task: 'b', fromNote: true, goal: 'Looks cluttered' }] };
+    citeGoals(p, ['Looks cluttered'], none);
+    assert.equal(p.steps[0].cite, undefined);
+    assert.equal(p.steps[1].cite, 'You told us: “Looks cluttered”', 'falls back to the goal it also named');
+  }
+  // With a note and no goals at all, the note is still cited.
+  const only = { steps: [{ task: 'a', fromNote: true }] };
+  citeGoals(only, [], 'Top shelf is too high for me');
+  assert.equal(only.steps[0].cite, 'You told us: “Top shelf is too high for me”');
+  // A long note is cut with an ellipsis inside the quotation marks.
+  const long = { steps: [{ task: 'a', fromNote: true }] };
+  citeGoals(long, [], 'word '.repeat(40));
+  assert.match(long.steps[0].cite, /^You told us: “.{60,80}…”$/);
+});

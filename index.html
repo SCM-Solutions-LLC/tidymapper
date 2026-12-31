@@ -702,9 +702,9 @@
       <div class="toc-h">In this plan</div>
       <ol>
         <li><a href="#ch-summary">Summary</a></li>
+        <li><a href="#ch-steps">Step-by-step</a></li>
         <li><a href="#ch-map">Where things go</a></li>
         <li><a href="#ch-reuse">Use what you already have first</a></li>
-        <li><a href="#ch-steps">Step-by-step</a></li>
         <li><a href="#ch-after">What it could look like</a></li>
         <li><a href="#ch-shop" id="toc-shop" class="hide">Optional purchases</a></li>
       </ol>
@@ -740,36 +740,11 @@
         <div id="res-safety-notes"></div>
       </section>
 
-      <!-- 02. Organization map -->
-      <section class="chapter" id="ch-map">
-        <div class="ch-head" onclick="var c=this.closest('.chapter');c.classList.toggle('collapsed');this.setAttribute('aria-expanded',!c.classList.contains('collapsed'))" role="button" tabindex="0" aria-expanded="true" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" aria-labelledby="ch-map-h"><div class="ch-titles"><h2 id="ch-map-h">Where things go</h2>
-          <p class="ch-sub">The finished layout. Tap a shelf to see why.</p></div></div>
-        <div id="res-map"></div>
-        <!-- Things the photo showed and the contents list left out. Hidden
-             until a plan carries some; the rebuild button has no id on
-             purpose, since the fingerprint reads #res-spotted-h. -->
-        <div id="res-spotted" class="spotted hide">
-          <h3 class="spotted-h" id="res-spotted-h"></h3>
-          <p class="spotted-sub"></p>
-          <div class="spotted-chips"></div>
-          <button type="button" class="btn btn-ghost btn-sm spot-rebuild hide">Rebuild my plan with these</button>
-        </div>
-      </section>
-
-      <!-- 03. Use existing first -->
-      <section class="chapter collapsed" id="ch-reuse">
-        <div class="ch-head" onclick="var c=this.closest('.chapter');c.classList.toggle('collapsed');this.setAttribute('aria-expanded',!c.classList.contains('collapsed'))" role="button" tabindex="0" aria-expanded="false" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" aria-labelledby="ch-reuse-h"><div class="ch-titles"><h2 id="ch-reuse-h">Use what you already have first</h2></div></div>
-        <div class="card pad">
-          <p style="margin:0 0 14px;font-size:var(--fs-ui);color:var(--ink-2)" id="res-existing-lede"></p>
-          <div class="feat-grid" id="res-existing"></div>
-          <div class="callout info" style="margin-top:16px">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-            <div><strong>What not to buy yet:</strong> <span id="res-dontbuy"></span></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 04. Move-by-move -->
+      <!-- 02. Step-by-step. It stood fourth, under the drawing of the finished
+           shelves and the list of what is already owned. A tester rated the
+           plan "Somewhat useful" before reaching it, then called the steps
+           "highly valuable" (2026-12-30). What to do comes before what it
+           will look like. -->
       <section class="chapter" id="ch-steps">
         <div class="ch-head" onclick="var c=this.closest('.chapter');c.classList.toggle('collapsed');this.setAttribute('aria-expanded',!c.classList.contains('collapsed'))" role="button" tabindex="0" aria-expanded="true" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" aria-labelledby="ch-steps-h"><div class="ch-titles"><h2 id="ch-steps-h">Step-by-step</h2>
           <p class="ch-sub">How to get there from today. Check off each one as you go.</p></div></div>
@@ -795,6 +770,35 @@
             <p class="small muted">Five minutes now and then beats doing this again. Get a repeating reminder in your calendar or by email.</p>
           </div>
           <button type="button" class="btn btn-ghost" onclick="openReminder()">Set a reminder</button>
+        </div>
+      </section>
+
+      <!-- 03. Organization map -->
+      <section class="chapter" id="ch-map">
+        <div class="ch-head" onclick="var c=this.closest('.chapter');c.classList.toggle('collapsed');this.setAttribute('aria-expanded',!c.classList.contains('collapsed'))" role="button" tabindex="0" aria-expanded="true" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" aria-labelledby="ch-map-h"><div class="ch-titles"><h2 id="ch-map-h">Where things go</h2>
+          <p class="ch-sub">The finished layout. Tap a shelf to see why.</p></div></div>
+        <div id="res-map"></div>
+        <!-- Things the photo showed and the contents list left out. Hidden
+             until a plan carries some; the rebuild button has no id on
+             purpose, since the fingerprint reads #res-spotted-h. -->
+        <div id="res-spotted" class="spotted hide">
+          <h3 class="spotted-h" id="res-spotted-h"></h3>
+          <p class="spotted-sub"></p>
+          <div class="spotted-chips"></div>
+          <button type="button" class="btn btn-ghost btn-sm spot-rebuild hide">Rebuild my plan with these</button>
+        </div>
+      </section>
+
+      <!-- 04. Use existing first -->
+      <section class="chapter collapsed" id="ch-reuse">
+        <div class="ch-head" onclick="var c=this.closest('.chapter');c.classList.toggle('collapsed');this.setAttribute('aria-expanded',!c.classList.contains('collapsed'))" role="button" tabindex="0" aria-expanded="false" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" aria-labelledby="ch-reuse-h"><div class="ch-titles"><h2 id="ch-reuse-h">Use what you already have first</h2></div></div>
+        <div class="card pad">
+          <p style="margin:0 0 14px;font-size:var(--fs-ui);color:var(--ink-2)" id="res-existing-lede"></p>
+          <div class="feat-grid" id="res-existing"></div>
+          <div class="callout info" style="margin-top:16px">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+            <div><strong>What not to buy yet:</strong> <span id="res-dontbuy"></span></div>
+          </div>
         </div>
       </section>
 

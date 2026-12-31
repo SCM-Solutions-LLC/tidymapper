@@ -3,13 +3,55 @@
 What is deployed, what is true of production, what is open, and why the code
 does the things that look arbitrary. Read it before changing anything.
 
-**Last refreshed: 2026-12-27 (planner recovery and legacy links).** History (dated
+**Last refreshed: 2026-12-31 (first paid user test).** History (dated
 sessions, scorecard, closed items, and the full pre-trim text of every
 section condensed here) is in [`docs/handoff-archive.md`](handoff-archive.md).
 
 **Git wins.** This doc is refreshed per session, not per merge, so it can
 trail `main`. When it and `git log --oneline -20` disagree, git is right
 (CLAUDE.md). Re-derive specifics before acting on them (open item 8).
+
+## What the first paid user test changed (2026-12-31)
+
+A hired tester (UX reviewer, iPhone, their own pantry, real photos, 32 minutes)
+finished a plan end to end and rated it "Somewhat useful". The ranked list of
+what they hit is a Claude Doc linked from project memory; the recording shows
+their email and pantry, so it stays out of this repo. This session fixed the
+first four items. None of them was a crash.
+
+- **Item pictures are chosen by the thing, not by a word in its name.**
+  `js/itemPictures.js` matched one word at a time, so "Chip bags" drew a
+  handbag, "French fried onions" an onion, "Baking soda" a soda can. A `FIRST`
+  list of compound names now runs before `RULES`. It was written against about
+  600 item names taken from real plans; 84 of them changed picture. A name the
+  rules do not know still gets the plain box, which is the honest fallback.
+- **Step-by-step is the second chapter.** It stood fourth, under the shelf
+  drawing and "Use what you already have first". The tester gave their rating
+  before reaching it and praised it when they did. Only the order in
+  `index.html` and the tab list moved; nothing reads chapter position.
+- **A step can say it came from the user's note.** The model had only `goal`
+  to explain a step, so a step written because of the note was credited to a
+  goal chip. Steps take an optional `fromNote`; `citeGoals` then quotes the
+  note from the user's own answers (never the model's words), and
+  `repairOptionalFields` drops the flag unless it is a plain `true` on a
+  request that carried a note. Optional, so it can never reject a plan. The
+  cite is already stripped from shares (`STEP_PRIVATE`).
+- **The photo preview is told what goes on each shelf.** `renderZones` sent
+  the zone title only, so the image model had no list to act on and returned
+  nearly the same photo. It now sends up to `MAX_ZONE_ITEMS` item names per
+  level, sanitized like the zone text, and the brief says a named thing not in
+  the photo is skipped, never drawn. **Not verified:** the render cannot be
+  called from the sandbox, so whether the picture actually changes more needs
+  one preview from a signed-in browser after deploy.
+- **A recommended purchase with no catalog match starts unticked.** A can riser
+  sat ticked at a dash with search links. `selectionFor` leaves it unticked
+  once the catalog is loaded (before that, no row has a product and nothing
+  can be concluded). The plan step that mentions the riser is the model's and
+  is unchanged.
+
+Still open from that test, in the tester's order: front-to-back placement on a
+shelf, labels that look like buttons, toasts that leave in 2.2 s, and the 3D
+badge naming a different shelf from the details panel.
 
 ## Planner recovery and legacy links (2026-12-27)
 

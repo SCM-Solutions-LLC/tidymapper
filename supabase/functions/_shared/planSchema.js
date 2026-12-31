@@ -196,6 +196,9 @@ const stepSchema = z.object({
   // shelf indexes, so one bad entry does not cost the step its whole list.
   rows: z.array(z.unknown()).optional().catch(undefined),
   goal: text().nullable().optional().catch(undefined),
+  // Optional, and anything but a plain true is dropped in the repair pass:
+  // a wrong value costs the step its citation, never the user their plan.
+  fromNote: z.unknown().optional(),
 });
 
 // A broken entry becomes null and is dropped in the repair pass; a broken
@@ -636,6 +639,11 @@ function repairOptionalFields(plan, context) {
     const rows = Array.isArray(step.rows) ? [...new Set(step.rows.filter(validRow))].slice(0, STEP_ROWS_MAX) : [];
     if (rows.length) step.rows = rows; else delete step.rows;
     if (typeof step.goal === 'string' && step.goal.trim()) step.goal = step.goal.trim(); else delete step.goal;
+    /* Kept only as a plain true, and only when this request carried a note:
+       the client quotes the user's own note on a flagged step, so a flag
+       with no note behind it has nothing true to say. */
+    const hasNote = !!(context && context.household && typeof context.household.notes === 'string' && context.household.notes.trim());
+    if (step.fromNote === true && hasNote) step.fromNote = true; else delete step.fromNote;
   }
   // With no confirmed list the scope is the photos and the prompt says
   // spotted stays empty; a list sent anyway is dropped, not a rejection.

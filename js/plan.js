@@ -426,7 +426,15 @@ export function activeProductNeeds(){
    image model nothing, because the placement it explains is already expressed
    by which zone the items are in. */
 export function renderZones(){
-  return activeMapV2().map(m=>({ level:m.lv, zone:m.zone }));
+  /* And what stands on it, by name. The preview was drawn from the zone's
+     title alone, so a plan that moved six named things onto a shelf produced a
+     photo that moved almost none of them (tester video, 2026-12-30). Names
+     only: an item's flags and size are the plan's reasoning, not something to
+     draw. The server caps and sanitizes the list. */
+  return activeMapV2().map(m=>{
+    const items=(Array.isArray(m.items)?m.items:[]).map(it=>it && typeof it.name==='string' ? it.name.trim() : '').filter(Boolean);
+    return { level:m.lv, zone:m.zone, ...(items.length?{ items }:{}) };
+  });
 }
 
 // Assemble the context object the analyze-space edge function expects
