@@ -157,6 +157,7 @@ test('opening a second saved plan wins even when the first one loads last', asyn
    plan was on screen when it came back. The user sees a photorealistic
    "after" of a room that is not the one this plan is about. */
 test('a photo preview that lands after the user starts over is not shown on the new plan', async ({ page }) => {
+  await page.addInitScript(() => { /** @type {any} */ (window).__tmPhotoPreview = true; });
   let release;
   let seenSpaceId = 'unset';
   await page.route('**/functions/v1/render-after', async (route) => {

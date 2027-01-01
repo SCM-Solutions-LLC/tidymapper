@@ -46,10 +46,24 @@ first three items. None of them was a crash.
   and the real turntable and bins gone. The follow-up moves the count rule
   into the task's first paragraph, bounds every operation that rewards a full
   shelf, and makes the containers already in the photo an operation of their
-  own. **That follow-up is not yet seen to work**: one preview after it
-  deploys settles it. The site and its Supabase host are now on the cloud
-  environment's allowed hosts, so the check can be run from a session
-  (signed out: one preview a day).
+  own. **That follow-up was checked live too** (same pantry, one run): it kept
+  every real item, bin and count, and moved almost nothing, which was the
+  tester's original complaint. Wording alone seesaws between timid and
+  invented. The site and its Supabase host are on the cloud environment's
+  allowed hosts, so such checks can be run from a session (signed out: one
+  preview a day).
+- **The photo preview is off for visitors (owner's call, 2026-12-31).**
+  `PHOTO_PREVIEW` in `js/config.js` is `false`: no flag on the chapter, no
+  button, no slider (a render saved earlier is hidden too), and the subtitle
+  no longer mentions a photo. The chapter is the drawn layout, which is built
+  only from the plan's items. Nothing was deleted: `render-after`, the brief
+  and the slider are intact, and their specs set `window.__tmPhotoPreview` to
+  keep them tested. **Do not turn it back on from one good-looking run.** Two
+  wordings were shipped to production on one run each and both were wrong in
+  opposite directions. It needs a loop first: several runs per wording on
+  three or four real photos, scored on no invented product, containers kept,
+  planned moves made. That loop needs an owner-only way past the daily
+  preview limit and is not built; the owner chose to hide, not to build it.
 - **Tried and reverted: unticking a recommended purchase with no catalog
   match.** A can riser sat ticked at a dash with search links. Starting it
   unticked looked like the fix, and `demo-fit.spec` showed why it is not: the
@@ -765,8 +779,9 @@ The live work list; numbers are stable, full 10-13 text in the archive.
 
 ### Actionable now
 
-1. **Confirm the render holds across space types** (one corner pantry so
-   far; compare object counts). Owner's browser, ~20 min (#109).
+1. ~~Confirm the render holds across space types~~ Moot while the photo
+   preview is off (12-31, `PHOTO_PREVIEW`); it comes back with the test loop
+   described under "What the first paid user test changed" (#109).
 13. **Owner housekeeping:** delete the keys replaced 09-29; add an Anthropic
     billing alert; rotate `SUPABASE_ACCESS_TOKEN` before **2027-10-01**.
 14. **Fridge (10-16).** Real run done 10-23. Left (owner: a person has to
