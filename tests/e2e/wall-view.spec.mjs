@@ -1,5 +1,5 @@
 import { test, expect, devices } from 'playwright/test';
-import { putAnyway, tickExtras } from './helpers.mjs';
+import { allInFront, putAnyway, tickExtras } from './helpers.mjs';
 
 /* The wall view (js/wallView.js). Saawan, 12-17: the 3D viewer is "clunky
    and hard to move around, rotate, and move the objects within it". For a
@@ -45,6 +45,7 @@ for (const device of [null, 'iPhone 13']) {
 
 test('an item dragged to another shelf snaps there, marks the plan unsaved, and the 3D preview shows it', async ({ page }) => {
   await openWall(page);
+  await allInFront(page);
   const item = page.locator('.wv-item[data-item-id^="1-0-"]');      // Daily snacks, eye level
   const target = page.locator('.wv-item[data-item-id^="2-1-"]');    // Pasta & grains, middle shelf
   await item.scrollIntoViewIfNeeded();
@@ -79,6 +80,7 @@ test('an item dragged to another shelf snaps there, marks the plan unsaved, and 
 
 test('a chosen item moves with the arrow buttons and the keyboard', async ({ page }) => {
   await openWall(page);
+  await allInFront(page);
   await page.locator('.wv-item[data-item-id^="0-0-"]').click();
   await expect(page.locator('#v3d-move')).toBeVisible();
   await expect(page.locator('#v3d-move-name')).toContainText('Paper goods');

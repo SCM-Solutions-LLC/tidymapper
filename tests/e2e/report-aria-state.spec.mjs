@@ -63,7 +63,7 @@ test("each shelf's items are a named list", async ({ page }) => {
   })));
   for (const s of shape) {
     expect(s.role).toBe('list');
-    expect(s.label).toBe('Items in this zone');
+    expect(s.label).toMatch(/^(Items in this zone|At the back|In front)$/);
     expect(s.items.length).toBeGreaterThan(0);
     expect(s.items.every((r) => r === 'listitem')).toBe(true);
   }
