@@ -124,7 +124,7 @@ test('a product nobody can buy is not on the list to buy', async () => {
     : { needIdx: i, checked: false, qty: 1, type: n.type, productId: null, name: TYPE_LABEL[n.type] });
   const txt = shoppingListText();
   assert.ok(!/Old thing/.test(txt), `the retired product is still on the list:\n${txt}`);
-  assert.match(txt, new RegExp(`1 x ${TYPE_LABEL[needs[0].type]}\\n {4}no product picked yet: the one we suggested is no longer sold`));
+  assert.match(txt, new RegExp(`1 x ${TYPE_LABEL[needs[0].type]} {2}\\(no price yet\\)\\n {4}no product picked yet: the one we suggested is no longer sold`));
   state.shopping = null;
 });
 
