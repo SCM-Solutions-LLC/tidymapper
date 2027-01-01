@@ -1,6 +1,7 @@
 /* Pure semantic classifier shared by the 3D renderer and tests. 3D objects
    should read as the thing named in the plan, not as interchangeable boxes. */
 
+/** @type {[string, RegExp][]} */
 const RULES = [
   // Drinks sold in cans, before "water" and "beer" read them as bottles. A
   // case of them is a box, and a bottle that says so stays a bottle.

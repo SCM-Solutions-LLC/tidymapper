@@ -2,9 +2,21 @@ export function toast(msg){
   // The pending timer rides on the element so a second toast replaces the
   // first without module-level bookkeeping.
   const t = /** @type {HTMLElement & {_t?: number}} */ (document.getElementById('toast'));
+  const hide=()=>{ clearTimeout(t._t); t.classList.remove('show'); };
   t.textContent=msg; t.classList.add('show');
-  clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),2200);
+  clearTimeout(t._t); t._t=setTimeout(hide,toastTime(msg));
+  // A press anywhere on it puts it away; the × says so, and takes a key.
+  t.onclick=hide;
+  if(t.append){
+    const x=document.createElement('button');
+    x.type='button'; x.className='toast-x'; x.setAttribute('aria-label','Dismiss');
+    t.append(x);
+  }
 }
+/* How long a message stays. They went after 2.2 seconds, and the first person
+   to try the site never finished reading one. Five at the least, and longer
+   for a longer one: about three words a second, and time to notice it. */
+export const toastTime=msg=>Math.min(12000,Math.max(5000,2000+String(msg).split(/\s+/).length*330));
 
 /* ---------- the site menu ----------
    The hamburger menu is an overlay on the site pages, and on a phone it sits

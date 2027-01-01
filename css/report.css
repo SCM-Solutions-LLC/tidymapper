@@ -191,8 +191,7 @@
 .ch-flag{
   flex:none;margin-left:auto;margin-right:6px;align-self:center;
   font-family:var(--sans);font-size:var(--fs-xs);font-weight:700;letter-spacing:.01em;text-transform:none;
-  color:var(--stock);background:var(--spot);border-radius:var(--radius);
-  padding:4px 11px;white-space:nowrap;
+  color:var(--ink-2);white-space:nowrap;
 }
 .ch-head .ch-sub{font-size:var(--fs-sm);color:var(--ink-3);margin-top:6px;line-height:1.5}
 
@@ -301,7 +300,15 @@
 .ip{display:block;width:68px;height:68px}
 .mi-pic .ip{margin-bottom:-1px}
 .mi-name{font-family:var(--sans);font-size:var(--fs-sm);font-weight:500;line-height:1.3;text-align:center;color:var(--ink);padding:7px 4px 11px}
-.mi-flag{display:inline-block;margin-left:5px;padding:0 6px;border:1px solid var(--line-2);border-radius:var(--radius);background:var(--stock);font-size:var(--fs-xs);font-weight:600;color:var(--ink-2)}
+.mi-flag{display:block;font-size:var(--fs-xs);font-weight:500;font-style:italic;color:var(--ink-2)}
+/* Two rows of things, the back one above: what stands behind shows over what
+   is in front of it. The words are words, with nothing round them to press. */
+.map-ranks{flex:1;min-width:0}
+.map-where{margin:0;padding:4px 14px 0;font-family:var(--sans);font-size:var(--fs-xs);font-weight:600;color:var(--ink-2)}
+.map-rank[data-where="back"] .ip{width:56px;height:56px}
+/* One board for both rows, under the front one: a second would be a second shelf. */
+.map-rank[data-where="back"] .mi-pic{border-bottom:none;box-shadow:none}
+.map-rank[data-where="back"] .mi-name{padding-bottom:2px}
 /* A drawer: the things show over its front, and the front carries the pull. */
 .shelf[data-surface="drawer"] .mi-pic{border-bottom:none;box-shadow:none}
 .shelf[data-surface="drawer"] .mi-name{width:100%;background:var(--board);border-top:2px solid var(--board-edge);color:var(--ink-deep);flex:1;padding-bottom:22px}

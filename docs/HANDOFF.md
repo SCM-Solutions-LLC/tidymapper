@@ -3,7 +3,7 @@
 What is deployed, what is true of production, what is open, and why the code
 does the things that look arbitrary. Read it before changing anything.
 
-**Last refreshed: 2026-12-31 (first paid user test).** History (dated
+**Last refreshed: 2027-01-01 (rest of the first user test's list).** History (dated
 sessions, scorecard, closed items, and the full pre-trim text of every
 section condensed here) is in [`docs/handoff-archive.md`](handoff-archive.md).
 
@@ -72,9 +72,34 @@ first three items. None of them was a crash.
   organizer and a pantry would lose a riser its own steps tell you to add. The
   row needs a clearer price cell ("no price yet"), not a different tick.
 
-Still open from that test, in the tester's order: front-to-back placement on a
-shelf, the unpriced purchase row, labels that look like buttons, toasts that leave in 2.2 s, and the 3D
-badge naming a different shelf from the details panel.
+The rest of that test's list is the next section. Next is a second everyday
+tester, not another feature.
+
+## The rest of the first tester's list (2027-01-01)
+
+- **Front and back of a shelf** (`js/depthPlan.js`). The tester still doubted
+  it would all fit, and a plan only ever said which shelf. Tall things and
+  spares now stand at the back, short, heavy and everyday things in front.
+  It is worked out from names and rough sizes, not asked of the model, so
+  saved and sample plans say it too. The page, top drawing, wall view, 3D view
+  and the text export all read the one function (`plannedPlacements` turns it
+  into placements, in `buildView`, only when nothing is saved). A saved
+  arrangement always wins. Shelves only, 11 in deep or more.
+- **In the wall view a back row can hide.** Each row packs from the left, so
+  equal heights covered each other. `showBehind` slides a hidden back row to
+  the right, and plan items stand as tall as `roughSize` says (never shorter
+  than their kind). The e2e spec asserts each one can still be pressed.
+- **A title that lists its things lists all of them** (`zoneText`). Things
+  added after the model wrote the title were drawn and not named (8 against 6).
+  A title that is a category is left as written.
+- **"Not sure" travels from the photo read into the plan**: `markUnsure` in
+  `loading.js` puts `unsure` on the item, `normalizeItems` keeps it, and naming
+  the thing clears it. Plans saved before this have no mark.
+- **The 3D shelf name hides while a thing is chosen.** It names the shelf the
+  camera is aimed at, the bar names the shelf the thing is on.
+- **Labels are plain text, not pills**; the mode button looks like its
+  neighbours. Toasts stay 5 to 12 s by length and can be dismissed. An
+  unpriced product says "No price yet" and stays ticked, for the reason above.
 
 ## Planner recovery and legacy links (2026-12-27)
 

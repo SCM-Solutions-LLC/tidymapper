@@ -3,7 +3,7 @@ import { SVG, ICON, iconFor } from '../icons.js';
 import { state, persistGuestDraft, isMetric, currentPlanInstance, planInstanceIsCurrent, householdAnswered } from '../state.js';
 import { escapeHtml, toast, scrollIntoViewSafely } from '../ui.js';
 import { safetySelection, SAFETY_NONE } from './wizard.js';
-import { activeSafetyNotes, activeProductNeeds, activeGeometry, activeMapV2, renderZones, modelLabel } from '../plan.js';
+import { activeSafetyNotes, activeProductNeeds, activeGeometry, activeMapV2, shelfSpace, renderZones, modelLabel } from '../plan.js';
 import { wallViewFits } from '../wallView.js';
 import { PART_LAYOUTS } from '../wallParts.js';
 import { itemPicture } from '../itemPictures.js';
@@ -27,6 +27,7 @@ import { track } from '../telemetry.js';
 import { applyCategoryEdits, includeSpotted } from '../personalize.js';
 import { overviewHtml } from '../planOverview.js';
 import { arrangedRows } from '../arrangedPlan.js';
+import { ranksOfRow, zoneText } from '../depthPlan.js';
 import { placementFor, levelLabel, whereFor, headingGroups } from '../placement.js';
 import { resolveLayout, eyeMarkFor } from '../layout.js';
 import { go } from '../router.js';
@@ -70,7 +71,7 @@ function drawShelves(mapData, placement){
   const hero=document.getElementById('plan-overview');
   if(hero){
     hero.innerHTML=overviewHtml(shown, placement, {
-      space:area.id, setup:state.setup, layout:A&&A.layout, archetype:currentArchetypeOf(mapData),
+      space:area.id, setup:state.setup, layout:A&&A.layout, archetype:currentArchetypeOf(mapData), shelf:shelfSpace(),
     });
     hero.setAttribute('aria-label', `The ${midSentence(A ? A.spaceType : area.label)} at a glance`);
     hero.dataset.space=area.id;
@@ -790,7 +791,7 @@ export function renderUpgrades(){
           ${sel.unavailable&&!options.length?'':`<div class="small muted" style="margin-top:10px">Search instead: ${links}</div>`}
         </details>
       </div>
-      <span class="cost">${sel.price_usd!=null?'$'+Math.round(lineCost(sel)):'–'}</span>
+      ${sel.price_usd!=null?`<span class="cost">$${Math.round(lineCost(sel))}</span>`:'<span class="cost no-price">No price yet</span>'}
     </div>`;
   }).join('');
   renderShopping();
@@ -876,7 +877,7 @@ export function renderShopping(){
   // The count is what goes in the cart: 2 for a need of 3 met by a set of 2.
   list.innerHTML=picked.length?picked.map(s=>{
     const n=packsFor(s.qty, s.pack);
-    return `<li><span>${n>1?n+' × ':''}${escapeHtml(s.name)}${s.unavailable?' <span class="muted">(no product yet)</span>':''}</span><span class="qcost">${s.price_usd!=null?'$'+Math.round(lineCost(s)):'–'}</span></li>`;
+    return `<li><span>${n>1?n+' × ':''}${escapeHtml(s.name)}${s.unavailable?' <span class="muted">(no product yet)</span>':''}</span><span class="qcost${s.price_usd!=null?'':' no-price'}">${s.price_usd!=null?'$'+Math.round(lineCost(s)):'No price yet'}</span></li>`;
   }).join(''):
     '<li><span class="muted">No items selected. You’re on the $0 plan.</span></li>';
   const total=picked.reduce((sum,s)=>sum+(lineCost(s)??0),0);
@@ -888,6 +889,7 @@ export function renderShopping(){
   if(note) note.textContent=[
     affiliateDisclosure(),
     asOf?`Prices approximate, checked ${fmtChecked(asOf)}. Links open the retailer's page.`:'',
+    unpriced?'The total leaves out what has no price yet.':'',
     (state.shopping||[]).some(s=>isIllustration(s.img))?ILLUSTRATION_NOTE:'',
   ].filter(Boolean).join(' ');
 }
@@ -931,15 +933,20 @@ function rowThings(m){
 function itemsRow(m){
   const items=rowThings(m);
   if(!items.length) return m.stands?'<p class="map-none">Nothing here now.</p>':'';
-  const figs=items.map(it=>{
+  const figsOf=list=>list.map(it=>{
     // Medicine carries the chemical flag for the safety rules, but the word on it is its own.
     const flags=(it.flags||[]).filter(f=>ITEM_FLAG_LABEL[f]).map(f=>`<span class="mi-flag">${f==='chemical'&&isMedicine(it.name)?'medicine':ITEM_FLAG_LABEL[f]}</span>`).join('');
-    return `<span class="mi" role="listitem"><span class="mi-pic">${itemPicture(it.name, m.surface)}</span><span class="mi-name">${escapeHtml(it.name)}${flags}</span></span>`;
+    const unsure=it.unsure?'<span class="mi-flag">not sure</span>':'';
+    return `<span class="mi" role="listitem"><span class="mi-pic">${itemPicture(it.name, m.surface)}</span><span class="mi-name">${escapeHtml(it.name)}${flags}${unsure}</span></span>`;
   }).join('');
   /* "Items in this zone", not "identified here": applyCategoryEdits pushes the
      reader's own contents-step taps into these rows (personalize.js), so not
      every thing here was seen in a photo. aria-label needs the role. */
-  return `<div class="map-items" role="list" aria-label="Items in this zone">${figs}</div>`;
+  const ranks=ranksOfRow(m, shelfSpace());
+  if(!ranks) return `<div class="map-items" role="list" aria-label="Items in this zone">${figsOf(items)}</div>`;
+  /* Two rows, the back one above, the way they look from the front. */
+  const rank=(where,word,list)=>`<div class="map-rank" data-where="${where}"><p class="map-where">${word}</p><div class="map-items" role="list" aria-label="${word}">${figsOf(list)}</div></div>`;
+  return `<div class="map-ranks">${rank('back','At the back',ranks.back)}${rank('front','In front',ranks.front)}</div>`;
 }
 
 /* ---------- Where things go ---------- */
@@ -971,6 +978,12 @@ function rowsByIndex(map){
     by.get(idx).push({ m, i, idx });
   });
   return by;
+}
+
+/* What to do about a thing the photo could not make out. */
+function unsureLine(m){
+  const names=(m.items||[]).filter(it=>it&&it.unsure).map(it=>it.name);
+  return names.length?`<div class="why">${ICON.why}<span>${escapeHtml(`Not sure from your photo: ${names.join(', ')}. Check ${names.length>1?'these':'this'} before you move ${names.length>1?'them':'it'}.`)}</span></div>`:'';
 }
 
 const SAFETY_LABEL={'kid-safe':'kid safe','keep-high':'keep high','lock-or-latch':'lock or latch'};
@@ -1014,8 +1027,8 @@ function shelfRow(m, i, idx, stripWall, part=''){
       </button>
       ${itemsRow(m)}
       <div class="shelf-why" id="shelf-why-${i}" hidden>
-        <div class="zone">${escapeHtml(m.zone)}</div>
-        <div class="why">${ICON.why}<span>${escapeHtml(m.why)}</span></div>${safetyWhy}
+        <div class="zone">${escapeHtml(zoneText(m))}</div>
+        <div class="why">${ICON.why}<span>${escapeHtml(m.why)}</span></div>${safetyWhy}${unsureLine(m)}
       </div>
     </div>`;
 }

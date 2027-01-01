@@ -221,7 +221,7 @@ textarea{resize:vertical;min-height:84px}
 .shelf-titles{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
 .shelf .lv{font-family:var(--sans);font-size:var(--fs-sm);font-weight:700;letter-spacing:0;text-transform:none;line-height:1.3;color:var(--ink-deep)}
 .shelf .zone{font-weight:600;font-size:var(--fs-sm);line-height:1.35;color:var(--ink)}
-.eye-mark{flex:none;display:inline-flex;align-items:center;gap:4px;font-family:var(--sans);font-size:var(--fs-xs);font-weight:600;line-height:1.3;color:var(--primary-2);border:1px solid var(--primary-line);border-radius:var(--radius);padding:2px 8px;white-space:nowrap}
+.eye-mark{flex:none;display:inline-flex;align-items:center;gap:4px;font-family:var(--sans);font-size:var(--fs-xs);font-weight:600;line-height:1.3;color:var(--primary-2);white-space:nowrap}
 .eye-mark svg{width:14px;height:14px}
 .shelf-titles .eye-mark{align-self:flex-start;color:var(--primary-2)}
 /* A label under its level's name: inline in the name its padding sat outside
@@ -402,6 +402,7 @@ textarea{resize:vertical;min-height:84px}
 .prod .pmeta span{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius);padding:3px 8px;display:inline-flex;align-items:center;gap:4px}
 .prod .pmeta span svg{width:12px;height:12px}
 .prod .cost{font-weight:600;font-family:var(--sans);font-size:var(--fs-lg);white-space:nowrap}
+.prod .cost.no-price{font-size:var(--fs-sm);font-weight:500;color:var(--ink-2)}
 
 .shopping{list-style:none;padding:0;margin:0}
 .shopping li{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:11px 2px;border-bottom:1px solid var(--line);font-size:var(--fs-md)}
@@ -423,10 +424,13 @@ textarea{resize:vertical;min-height:84px}
    Sized by its text, not by the space right of centre: with left:50% and no
    width the box could only be half the viewport wide, which wrapped the
    longer notices into a five-line block on a phone. */
-.toast{position:fixed;left:50%;top:10px;transform:translateX(-50%) translateY(-20px);z-index:90;
-  background:var(--ink);color:var(--stock);padding:12px 22px;border-radius:var(--radius-pill);box-shadow:var(--shadow-md);font-family:var(--sans);font-size:var(--fs-md);font-weight:600;
-  opacity:0;pointer-events:none;transition:.3s;width:max-content;max-width:min(90vw,560px);text-align:center}
-.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast{display:flex;align-items:center;gap:6px;position:fixed;left:50%;top:10px;transform:translateX(-50%) translateY(-20px);z-index:90;
+  background:var(--ink);color:var(--stock);padding:2px 4px 2px 22px;border-radius:24px;box-shadow:var(--shadow-md);font-family:var(--sans);font-size:var(--fs-md);font-weight:600;
+  opacity:0;visibility:hidden;cursor:pointer;transition:.3s;width:max-content;max-width:min(90vw,560px);text-align:center}
+.toast-x{flex:none;width:44px;height:44px;border:none;border-radius:50%;background:none;color:inherit;font-size:var(--fs-xl);line-height:1;cursor:pointer}
+.toast-x::before{content:"\00d7"}
+.toast-x:focus-visible{outline:2px solid var(--stock);outline-offset:-6px}
+.toast.show{opacity:1;visibility:visible;transform:translateX(-50%) translateY(0)}
 
 .divider{height:1px;background:var(--line);margin:26px 0}
 .note{font-size:var(--fs-xs);color:var(--ink-3);font-style:italic}

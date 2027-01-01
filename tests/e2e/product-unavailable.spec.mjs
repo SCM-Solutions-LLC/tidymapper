@@ -42,7 +42,7 @@ test('a product that is no longer sold is named as gone, not linked, and gets a 
   await expect(row.locator('.punavailable')).toHaveText(`No longer sold: ${GONE_NAME}. Pick another below.`);
   await expect(row.locator('.pname')).toHaveCount(0);
   await expect(row.locator('select option[value=""]')).toHaveText('Choose one');
-  await expect(row.locator('.cost')).toHaveText('–');
+  await expect(row.locator('.cost')).toHaveText('No price yet');
   // The picker is now the row's one action, so it is a full tap target.
   const box = await row.locator('select').boundingBox();
   expect(box.height, 'the picker is under 44px').toBeGreaterThanOrEqual(44);
@@ -60,7 +60,7 @@ test('a product that is no longer sold is named as gone, not linked, and gets a 
   await expect(row.locator('.punavailable')).toHaveCount(0);
   await expect(row.locator('.pname')).toHaveCount(1);
   await expect(row.locator('.pname')).toBeFocused();
-  await expect(row.locator('.cost')).not.toHaveText('–');
+  await expect(row.locator('.cost')).not.toHaveText('No price yet');
   await expect(page.locator('#res-shopping')).not.toContainText('(no product yet)');
 });
 

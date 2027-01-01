@@ -14,6 +14,7 @@
 import { escapeHtml } from './ui.js';
 import { groupPicture, itemPicture, pictureFor } from './itemPictures.js';
 import { levelLabel } from './placement.js';
+import { ranksOfRow } from './depthPlan.js';
 
 /* A shelf holding several of one kind of food is called by the kind. Only
    for food: a garage row's first words already name it. */
@@ -73,12 +74,12 @@ export function stock(things, slots) {
    bins. What was arranged is all there; where a row has room left, more of
    what comes in numbers stands beside its own. */
 const alone = (s) => !s.bin && !s.riser && !s.above.length;
-function ranksOf(stands, across) {
+function ranksOf(stands, across, fill = false) {
   return [2, 1, 0].map((n) => ({ n, lane: stands.filter((s) => s.lane === n) })).filter((l) => l.lane.length).map(({ n, lane }) => {
     let row = lane;
     // More than there is width for: one of each is enough to say what is here.
     if (row.length > across) row = row.filter((s, i) => !alone(s) || row.findIndex((o) => alone(o) && o.name === s.name) === i);
-    let left = n ? 0 : across - row.reduce((sum, s) => sum + (s.bin ? 1.5 : 1), 0);
+    let left = n && !fill ? 0 : across - row.reduce((sum, s) => sum + (s.bin ? 1.5 : 1), 0);
     const many = new Map(row.map((s) => [s, 0]));
     const more = row.filter((s, i) => !s.bin && comesInNumbers(s.name) && row.findIndex((o) => !o.bin && o.name === s.name) === i);
     while (left >= 1 && more.length) for (const s of more) if (left >= 1) { many.set(s, many.get(s) + 1); left -= 1; }
@@ -99,6 +100,11 @@ function saidOf(stands) {
   }).filter(Boolean);
   return deep || !stands.every(alone) ? `${named.join('. ')}. ` : '';
 }
+
+/* A shelf nobody has arranged, with the plan's own two rows
+   (js/depthPlan.js): the back one first, so it is drawn behind. */
+const stand = (lane) => (it) => ({ lane, name: it.name, above: [], under: '', riser: false, bin: null });
+const planned = (m, space) => { const r = m.stands ? null : ranksOfRow(m, space); return r ? [...r.back.map(stand(1)), ...r.front.map(stand(0))] : m.stands; };
 
 const SIDES = ['left', 'run-a', 'back', 'run-b', 'right'];
 
@@ -161,9 +167,12 @@ export function overviewHtml(rows, placement, about = {}) {
   /* A spot standing two or three times as tall as the shelves beside it is
      filled upwards: what comes in numbers has more of itself above it. */
   const spot = (across, deep) => (i) => {
-    const m = rows[i], { things } = labels[i], stands = m.stands;
+    const m = rows[i], { things } = labels[i], stands = planned(m, about.shelf);
     const lv = levelLabel(m.lv);
-    const label = stands && !stands.length ? lv : labels[i].label;
+    const named = stands && !stands.length ? lv : labels[i].label;
+    // What the photo could not make out is not stated as a fact up here.
+    const doubt = (m.items || []).some((it) => it && it.unsure && it.name.toLowerCase() === named.toLowerCase());
+    const label = doubt ? `${named} (not sure)` : named;
     const tallBin = deep > 1 && m.surface === 'door';
     const front = stock(things.length ? things : [label], tallBin ? across * 2 - 1 : across);
     const pics = (list) => list.map((name) => itemPicture(name, m.surface)).join('');
@@ -176,7 +185,7 @@ export function overviewHtml(rows, placement, about = {}) {
     return `<button type="button" class="ov-spot" data-row="${Number.isInteger(m.shelfIndex) ? m.shelfIndex : i}" data-surface="${escapeHtml(m.surface || 'shelf')}"`
       + ` aria-label="${escapeHtml(`${label === lv ? lv : `${label}, ${lv}`}. ${!arranged ? '' : saidOf(stands) || 'Nothing here. '}Show this spot`)}"><span class="ov-name">${escapeHtml(label)}</span>`
       + ranks.map((r) => `<span class="ov-rank">${r}</span>`).join('')
-      + (arranged && stands.length ? `<span class="ov-own" style="--across:${across}">${ranksOf(stands, across).map(({ row }, i, all) => `<span class="ov-rank" data-back="${all.length - 1 - i}">${row.map((s) => standPicture(s, m.surface)).join('')}</span>`).join('')}</span>` : '') + '</button>';
+      + (arranged && stands.length ? `<span class="ov-own" style="--across:${across}">${ranksOf(stands, across, stands !== m.stands).map(({ row }, i, all) => `<span class="ov-rank" data-back="${all.length - 1 - i}">${row.map((s) => standPicture(s, m.surface)).join('')}</span>`).join('')}</span>` : '') + '</button>';
   };
   const box = (cls, list, across) => {
     if (!list || !list.length) return '';

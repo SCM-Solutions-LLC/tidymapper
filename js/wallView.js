@@ -552,6 +552,11 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     const home=surfaceOf(i.row.shelfIndex);
     const room=home?roomOf(home):60;
     i.lift=liftFor(i, room);
+    /* A box of cereal is taller than a jar: where a thing's name says how
+       tall it is (itemLibrary.js) it stands that tall, so what is behind a
+       row of short things shows over it. Never shorter than its kind. */
+    const rough=i.organizer||i.kind==='garment'||i.kind==='linen'?null:roughSize(i.name, i.size);
+    if(rough) i.hIn=Math.max(i.hIn, rough.h);
     i.hFix=Math.max(1.6,Math.min(i.hIn, room-i.lift));
     i.nat=naturalItemWidth(i.kind,i.size);
     i.count=unitCountFor(i.planName,i.kind,i.size);
@@ -1192,9 +1197,22 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     }
     return best;
   }
+  /* Each row fills from the left, so from the front a thing could stand
+     wholly behind another, out of sight and out of reach of a press. Then
+     what is behind stands as far to the right as the shelf has room, and
+     shows past the end of the front row. Only in this view: from above
+     nothing is hidden, and there each is where it was put. */
+  function showBehind(sf, seq){
+    const back=seq.filter(e=>e.item&&e.lane>0), front=seq.filter(e=>e.item&&!e.lane);
+    if(!back.length||back.concat(front).some(e=>e.span>1)) return 0;
+    const tall=e=>itemBox(e.item, sf).hIn;
+    const hidden=back.some(e=>front.reduce((sum,f)=>sum+(tall(f)>=tall(e)*0.9?Math.max(0,Math.min(e.x+e.w,f.x+f.w)-Math.max(e.x,f.x)):0),0)>e.w*0.8);
+    return hidden?Math.max(0,sf.x1-Math.max(...back.map(e=>e.x+e.w))):0;
+  }
   function layoutSurface(sf, ghost=null){
     const { seq, hold, by }=pack(sf, ghost);
-    seq.forEach(e=>{ if(e.item) placeItem(e.item, sf, e.x+e.w/2); });
+    const aside=showBehind(sf, seq);
+    seq.forEach(e=>{ if(e.item) placeItem(e.item, sf, e.x+e.w/2+(e.lane>0?aside:0)); });
     if(!hold) markFull(sf, by>0, seq.filter(e=>e.item&&e.lane>0).length);
   }
   /* The shelf's tag also says when it is over full, and how many things

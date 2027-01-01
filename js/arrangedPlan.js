@@ -12,6 +12,7 @@
 import { itemIdFor } from './wallView.js';
 import { isGone, lineOf, shownName } from './arrangeEdits.js';
 import { stackedOnId, MOST_HIGH } from './stacking.js';
+import { titleLists } from './depthPlan.js';
 
 const list = (v) => (Array.isArray(v) ? v.filter(Boolean) : []);
 const at = (spot, prefix) => (typeof spot === 'string' && spot.startsWith(prefix) ? spot.slice(prefix.length) : '');
@@ -36,7 +37,10 @@ export function arrangedRows(rows, arrangement) {
   const add = (id, name, item, row, slot) => {
     if (isGone(edits, id)) return;
     const p = placed.get(id), moved = p && known.has(p.shelfIndex) ? p : null;
-    things.set(id, { id, row, item: { ...item, name }, shelf: moved ? moved.shelfIndex : index[row], slot: moved ? Number(moved.slot) || 0 : slot,
+    const made = { ...item, name };
+    // Its owner gave it a name, so now somebody is sure what it is.
+    if (name !== item.name) delete made.unsure;
+    things.set(id, { id, row, item: made, shelf: moved ? moved.shelfIndex : index[row], slot: moved ? Number(moved.slot) || 0 : slot,
       lane: moved ? Math.max(0, Number(moved.lane) || 0) : 0, spot: moved ? String(moved.spot || '') : '' });
   };
   let matched = 0;
@@ -84,6 +88,7 @@ export function arrangedRows(rows, arrangement) {
       const name = take(f), below = under.get(f);
       stands.push({ lane: Math.min(2, f.lane), name, above: pile(f).map(take), under: below ? take(below) : '', riser: !!below || risers.has(f.id), bin: null });
     }
-    return { ...m, items, stands };
+    // A title that lists what was here lists what is here now.
+    return { ...m, items, stands, zone: titleLists(m) && items.length ? items.map((it) => it.name).join(' · ') : m.zone };
   });
 }

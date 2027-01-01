@@ -1,11 +1,12 @@
 import { state, isMetric } from './state.js';
 import { packsFor, packNote, productMaxDims } from './catalog.js';
-import { activeMapV2, activeSafetyNotes, activeProductNeeds } from './plan.js';
+import { activeMapV2, activeSafetyNotes, activeProductNeeds, shelfSpace } from './plan.js';
 import { areaFor, fmtIn } from './wizard-data.js';
 import { toast } from './ui.js';
 import { placementFor, headingGroups } from './placement.js';
 import { resolveLayout } from './layout.js';
 import { planFromPhotos } from './planProvenance.js';
+import { ranksOfRow, zoneText } from './depthPlan.js';
 
 /* Plain-text renderings of the plan.
 
@@ -99,10 +100,20 @@ export function checklistText() {
   }
 
   const map = activeMapV2();
+  // Arranged by hand, front and back are the owner's and not the plan's to say.
+  const own = /** @type {any} */ (state.arrangement);
+  const arranged = !!(own && own.placements && own.placements.length);
   if (map.length) {
     lines.push('ZONES', '');
     const zoneLines = (row) => {
-      lines.push(`- ${row.lv ?? row.level}: ${row.zone}`);
+      lines.push(`- ${row.lv ?? row.level}: ${zoneText(row)}`);
+      const ranks = arranged ? null : ranksOfRow(row, shelfSpace());
+      if (ranks) {
+        const said = (list) => list.map((it) => it.name).join(', ');
+        lines.push(`    at the back: ${said(ranks.back)}`, `    in front: ${said(ranks.front)}`);
+      }
+      const unsure = (row.items || []).filter((it) => it.unsure).map((it) => it.name);
+      if (unsure.length) lines.push(`    check: ${unsure.join(', ')} (not sure from the photo)`);
       if (row.why) lines.push(`    ${row.why}`);
       if (row.safety && row.safety.why) lines.push(`    safety: ${row.safety.why}`);
     };
@@ -178,14 +189,15 @@ export function shoppingListText() {
   // The reader's units, not the plan's: dims are inches inside, and a metric
   // reader was told what must fit in inches.
   const metric = isMetric();
-  let total = 0;
+  let total = 0, unpriced = 0;
   rows.forEach((row) => {
     // A row with no product has no price, not a price of $0.00.
     const price = row.price == null ? NaN : Number(row.price);
     // The count is what to buy: a need for 3 met by a set of 2 is 2 sets.
     const buy = packsFor(row.qty, row.pack);
     if (Number.isFinite(price)) total += price * buy;
-    lines.push(`${buy} x ${row.label}${Number.isFinite(price) ? `  ($${price.toFixed(2)} each)` : ''}`);
+    else unpriced += 1;
+    lines.push(`${buy} x ${row.label}${Number.isFinite(price) ? `  ($${price.toFixed(2)} each)` : '  (no price yet)'}`);
     if (row.pack > 1) lines.push(`    ${packNote(row)}`);
     if (row.unavailable) lines.push('    no product picked yet: the one we suggested is no longer sold');
     if (row.oversized) lines.push('    Too big for this space. Check the size before buying.');
@@ -198,7 +210,7 @@ export function shoppingListText() {
     lines.push('');
   });
 
-  if (total > 0) lines.push(`Estimated total: $${total.toFixed(2)}`);
+  if (total > 0) lines.push(`Estimated total: $${total.toFixed(2)}${unpriced ? `, not counting ${unpriced} with no price yet` : ''}`);
   return lines.join('\n');
 }
 

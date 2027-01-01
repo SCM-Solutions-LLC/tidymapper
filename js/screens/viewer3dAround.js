@@ -69,6 +69,18 @@ export function coveredByButtons(){
   };
 }
 
+/* The name of the shelf in view. With a thing chosen, its own bar says which
+   shelf it is on, and the view may be aimed at the one below: two names, one
+   over the other, read as a mistake. The bar's is the one that counts. */
+let chosen=false, shelfName='';
+function paintName(){
+  const name=$('v3d-pad-name');
+  if(!name) return;
+  name.textContent=shelfName;
+  name.classList.toggle('hide',!shelfName||chosen);
+}
+export function hideShelfName(on){ chosen=!!on; paintName(); }
+
 function paint(s){
   const pad=$('v3d-pad');
   if(!pad) return;
@@ -79,9 +91,8 @@ function paint(s){
   });
   pad.querySelector('[data-around="front"]').classList.toggle('hide',s.apart);
   pad.querySelector('[data-around="whole"]').classList.toggle('hide',!s.zoomed&&!s.apart);
-  const name=$('v3d-pad-name');
-  name.textContent=s.name;
-  name.classList.toggle('hide',!s.name);
+  shelfName=s.name;
+  paintName();
 }
 
 /* ---------- what is in each box, on the box ---------- */
