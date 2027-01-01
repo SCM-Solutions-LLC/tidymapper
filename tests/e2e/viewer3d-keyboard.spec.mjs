@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.mjs';
-import { putAnyway } from './helpers.mjs';
+import { allInFront, putAnyway } from './helpers.mjs';
 
 /* The 3D drawing was a bare canvas: no role, no name, not focusable, and
    rearranging was drag-only, so from the keyboard it could be looked at and
@@ -104,6 +104,9 @@ test('Escape puts a carried item back where it was', async ({ page }) => {
 
 test('Left and Right move a carried item along its shelf, and the ends are named', async ({ page }) => {
   await openViewer(page);
+  // One row: a step along goes past the next thing in the same row.
+  await allInFront(page);
+  await page.locator('#v3d-canvas').focus();
   // A shelf with more than one item on it, so there is somewhere to move along.
   const crowded = await page.evaluate(() => {
     const byShelf = {};
