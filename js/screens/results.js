@@ -944,8 +944,12 @@ function itemsRow(m){
      every thing here was seen in a photo. aria-label needs the role. */
   const ranks=ranksOfRow(m, shelfSpace());
   if(!ranks) return `<div class="map-items" role="list" aria-label="Items in this zone">${figsOf(items)}</div>`;
-  /* Two rows, the back one above, the way they look from the front. */
-  const rank=(where,word,list)=>`<div class="map-rank" data-where="${where}"><p class="map-where">${word}</p><div class="map-items" role="list" aria-label="${word}">${figsOf(list)}</div></div>`;
+  /* One deep shelf seen from a little above: the back row at the far edge of
+     the board, the front row nearer. Saawan, 01-01, on two rows with only the
+     front one on a board: "confusing ... needs to be clearer". It read as one
+     more shelf. A rank keeps to one line up to four things, and splits evenly
+     past that, still on the same board. */
+  const rank=(where,word,list)=>`<div class="map-rank" data-where="${where}"><p class="map-where">${word}</p><div class="map-items" role="list" aria-label="${word}" style="--across:${Math.ceil(list.length/Math.ceil(list.length/4))}">${figsOf(list)}</div></div>`;
   return `<div class="map-ranks">${rank('back','At the back',ranks.back)}${rank('front','In front',ranks.front)}</div>`;
 }
 

@@ -32,6 +32,12 @@ test('a shelf says what goes at the back and what goes in front, and its list ma
   const shelf = page.locator('#res-map .shelf[data-row="0"]');
   await expect(shelf.locator('.map-rank[data-where="back"] .mi-name')).toHaveText(['Cereal boxes', 'Crackers', 'Granola bars', 'Pasta']);
   await expect(shelf.locator('.map-rank[data-where="front"] .mi')).toHaveCount(4);
+  // One shelf to look at: each row in one line, and one board edge under both.
+  const drawn = await shelf.evaluate((el) => ({
+    lines: [...el.querySelectorAll('.map-rank')].map((r) => new Set([...r.querySelectorAll('.mi')].map((m) => Math.round(m.getBoundingClientRect().top))).size),
+    edges: [...el.querySelectorAll('.map-ranks, .map-ranks *')].filter((n) => parseFloat(getComputedStyle(n).borderBottomWidth) >= 5).length,
+  }));
+  expect(drawn).toEqual({ lines: [1, 1], edges: 1 });
   await shelf.locator('.shelf-head').click();
   const listed = (await shelf.locator('.zone').innerText()).split(' · ');
   expect(listed).toHaveLength(await shelf.locator('.mi').count());

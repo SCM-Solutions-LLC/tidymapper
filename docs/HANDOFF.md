@@ -85,6 +85,10 @@ tester, not another feature.
   and the text export all read the one function (`plannedPlacements` turns it
   into placements, in `buildView`, only when nothing is saved). A saved
   arrangement always wins. Shelves only, 11 in deep or more.
+- **Both rows are drawn on one deep board**, in "Where things go"
+  (`.map-ranks`) and the top drawing (`.ov-own::before`). The first version
+  gave only the front row a board, and Saawan read the back row as another
+  shelf. Four things to a line, more split evenly on the same board.
 - **In the wall view a back row can hide.** Each row packs from the left, so
   equal heights covered each other. `showBehind` slides a hidden back row to
   the right, and plan items stand as tall as `roughSize` says (never shorter
