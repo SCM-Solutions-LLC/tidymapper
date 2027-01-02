@@ -110,7 +110,7 @@ export function checklistText() {
       const ranks = arranged ? null : ranksOfRow(row, shelfSpace());
       if (ranks) {
         const said = (list) => list.map((it) => it.name).join(', ');
-        lines.push(`    at the back: ${said(ranks.back)}`, `    in front: ${said(ranks.front)}`);
+        lines.push(`    at the back: ${said(ranks.back)}`, ...(ranks.middle.length ? [`    in the middle: ${said(ranks.middle)}`] : []), `    in front: ${said(ranks.front)}`);
       }
       const unsure = (row.items || []).filter((it) => it.unsure).map((it) => it.name);
       if (unsure.length) lines.push(`    check: ${unsure.join(', ')} (not sure from the photo)`);

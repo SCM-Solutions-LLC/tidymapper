@@ -81,11 +81,21 @@
 .ov-own .ov-rank.ov-rank{grid-area:1/1;position:relative;margin:0;justify-content:space-evenly;gap:0}
 .ov-own .ov-rank.ov-rank .ip{flex:0 1 calc(94% / var(--across));max-width:52px;width:auto}
 .ov-own .ov-rank.ov-rank .ip[data-group="bin"]{flex-basis:calc(141% / var(--across));max-width:78px}
-.ov-own .ov-rank[data-back="1"]{padding:0 0 min(24px,calc(46% / var(--across))) calc(50% / var(--across))}
-.ov-own .ov-rank[data-back="2"]{padding:0 calc(50% / var(--across)) min(48px,calc(92% / var(--across))) 0}
-/* The board they stand on, back to front, as "Where things go" draws it. */
-.ov-own:has([data-back="1"],[data-back="2"])::before{content:"";grid-area:1/1;margin:0 -6px;padding-top:calc(var(--deep,min(24px,calc(46% / var(--across)))) + 6px);background:color-mix(in oklch,var(--board) 48%,var(--inside));clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 100%,0 100%)}
-.ov-own:has([data-back="2"]){--deep:min(48px,calc(92% / var(--across)))}
+/* A row behind stands a step up the board, smaller and half a thing along, so
+   it shows over the row before it and not as one lot with it. The board they
+   stand on runs from the last row's feet to its near edge. Saawan, 01-01, on
+   a board a few pixels deep: "I don't see a difference". */
+.ov-own{--step:min(48px,calc(78% / var(--across)));--rows:0}
+.ov-own:has([data-back="1"]){--rows:1}
+.ov-own:has([data-back="2"]){--rows:2}
+.ov-own .ov-rank[data-back="1"]{padding-bottom:var(--step);padding-left:calc(40% / var(--across))}
+.ov-own .ov-rank[data-back="2"]{padding-bottom:calc(var(--step) * 2);padding-right:calc(40% / var(--across))}
+.ov-own .ov-rank.ov-rank:not([data-back="0"]) .ip{flex-basis:calc(78% / var(--across));max-width:42px}
+.ov-own:has([data-back="1"])::before{content:"";grid-area:1/1;margin:0 -6px;padding-top:calc(var(--step) * var(--rows) + 5px);background:color-mix(in oklch,var(--board) 58%,var(--inside));clip-path:polygon(12px 0,calc(100% - 12px) 0,100% 100%,0 100%)}
+/* Said in words where there is width for them: the whole-width shelves. */
+.ov-own[style*="--across:8"]:has([data-back="1"]) .ov-rank{margin-left:48px}
+.ov-rank[data-where]::before{content:attr(data-where);position:absolute;left:-46px;bottom:5px;padding-bottom:calc(var(--step) * var(--at,0));font-family:var(--sans);font-size:var(--fs-xs);font-weight:700;line-height:1;color:var(--ink-deep)}
+.ov-own:not([style*="--across:8"]) .ov-rank[data-where]::before{display:none}
 .ov-rank + .ov-rank{margin-top:-9%;position:relative}
 /* Bottles and jars in a door stand behind one another; they do not stack. */
 .ov-door .ov-rank{justify-content:center;gap:2%}
@@ -317,6 +327,9 @@
 .map-rank .mi-name{max-width:100%;padding:3px 3px 8px;overflow-wrap:break-word;hyphens:auto}
 .map-rank[data-where="back"] .map-items{padding:0 6%}
 .map-rank[data-where="back"] .ip{width:var(--far);height:var(--far)}
+.map-rank[data-where="middle"] .map-items{padding:0 3%}
+.map-rank[data-where="middle"] .ip{width:60px;height:60px}
+.map-depth{margin:10px 0 0;font-family:var(--sans);font-size:var(--fs-sm);color:var(--ink-2)}
 /* A drawer: the things show over its front, and the front carries the pull. */
 .shelf[data-surface="drawer"] .mi-pic{border-bottom:none;box-shadow:none}
 .shelf[data-surface="drawer"] .mi-name{width:100%;background:var(--board);border-top:2px solid var(--board-edge);color:var(--ink-deep);flex:1;padding-bottom:22px}

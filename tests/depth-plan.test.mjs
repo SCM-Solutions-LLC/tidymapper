@@ -32,9 +32,35 @@ test('only a shelf with depth to spare has a back', () => {
   assert.deepEqual(back(row(names), { depth: 10 }), []);
   assert.deepEqual(back(row(names, { lv: 'Bottle rack' })), []);
   assert.deepEqual(back(row(names.slice(0, 2))), []);
-  // At 12 inches a slim box leaves room in front of it; a wide one does not.
-  assert.deepEqual(back(row(names), { depth: 12 }), ['Cereal boxes']);
-  assert.deepEqual(back(row(['Paper towels', 'Spices', 'Tea']), { depth: 12 }), []);
+});
+
+const rows = (r, space) => { const lanes = depthLanes(r, space); return [2, 1, 0].map((n) => r.items.filter((_, i) => lanes[i] === n).map((x) => x.name)); };
+const TEN = ['Cereal boxes', 'Crackers', 'Granola bars', 'Pasta', 'Peanut butter', 'Tea', 'Coffee', 'Honey', 'Popcorn', 'Vinegar'];
+test('small things too many for two rows go three deep, tallest at the back', () => {
+  assert.deepEqual(rows(row(TEN), { depth: 14, width: 30 }),
+    [['Cereal boxes', 'Pasta', 'Vinegar'], ['Crackers', 'Granola bars', 'Popcorn'], ['Peanut butter', 'Tea', 'Coffee', 'Honey']]);
+  assert.deepEqual(rows(row(TEN), { depth: 14, width: 48 })[0], [], 'two rows hold them on a wider shelf');
+  assert.deepEqual(rows(row(TEN), { depth: 11, width: 30 })[0], [], 'a shallower shelf has no third');
+});
+test('how deep a thing is decides what can stand behind it', () => {
+  // A pack of paper towels and a box of tea are 13 inches together.
+  assert.deepEqual(back(row(['Paper towels', 'Spices', 'Tea']), { depth: 14 }), ['Paper towels']);
+  assert.deepEqual(back(row(['Paper towels', 'Spices', 'Tea']), { depth: 11 }), []);
+  // A big basket fills the depth: what is behind stands beside it, or not at all.
+  const basket = row([{ name: 'Storage basket', size: 'l', flags: [] }, 'Cereal boxes', 'Spices']);
+  assert.deepEqual(back(basket, { depth: 14, width: 36 }), ['Cereal boxes']);
+  assert.deepEqual(back(basket, { depth: 14, width: 24 }), []);
+  assert.deepEqual(back(row([...['a', 'b', 'c'].map((n) => `Storage tote ${n}`)]), { depth: 14, width: 80 }), []);
+});
+test('three rows are said and drawn as three, and two as two', () => {
+  const r = row(TEN), space = { depth: 14, width: 30 };
+  assert.deepEqual(ranksOfRow(r, space).middle.map((x) => x.name), ['Crackers', 'Granola bars', 'Popcorn']);
+  assert.equal(plannedPlacements([r], space, itemIdFor).filter((p) => p.lane === 2).length, 3);
+  const html = overviewHtml([r], placementFor([r], { layout: null, archetype: 'shelves' }), { shelf: space });
+  assert.deepEqual([...html.matchAll(/data-where="(\w+)"/g)].map((m) => m[1]), ['Back', 'Middle', 'Front']);
+  // An owner's two rows on a deep shelf can be the first and the third.
+  const [own] = arrangedRows([row(['Tea', 'Honey'])], { placements: [{ itemId: '0-0-tea', shelfIndex: 0, slot: 0, lane: 2 }] });
+  assert.deepEqual([ranksOfRow(own).back.length, ranksOfRow(own).middle.length, ranksOfRow(own).front.length], [1, 0, 1]);
 });
 
 test('the page, and the drawings as placements, say the same order', () => {

@@ -19,20 +19,31 @@ import { semanticItemKind, semanticItemHeight } from './three/itemKinds.js';
 const SPARE = /\b(?:back ?stock|overflow|extras?|spares?|bulk|refills?|seasonal|holiday)\b/i;
 const EVERYDAY = /\b(?:daily|every ?day|snacks?|lunch ?box(?:es)?|keys)\b/i;
 const TWO_ROWS = 11;      // inches of shelf a second row needs
-const DEEP = 13;          // and below this only slim things leave room in front of them
-const SLIM = 9;
+const THREE_ROWS = 12;    // and a third, when what stands there is small enough
 const TALLER = 1.35;      // this much over the shortest thing counts as tall
 const TALL = 6;           // and no thing under this hides anything
 const ACROSS = 5;         // more than this side by side is a crowd
 
+/* Front to back, in inches, is a guess from the width: what is round or flat
+   is as deep as it is wide, a box or bag that stands up is thinner. */
+const ROUND = new Set(['can', 'bottle', 'produce', 'dish']);
 const sizeOf = (it) => {
   const rough = roughSize(it.name, it.size);
   const kind = semanticItemKind(it.name, 'shelf');
-  return { kind, h: rough ? rough.h : semanticItemHeight(kind, it.size), w: rough ? rough.w : 6 };
+  const h = rough ? rough.h : semanticItemHeight(kind, it.size), w = rough ? rough.w : 6;
+  return { kind, h, w, d: ROUND.has(kind) ? w : Math.max(Math.min(w, 4), w * (h > w ? 0.45 : 0.7)) };
 };
+const wide = (list) => list.reduce((sum, t) => sum + t.w, 0);
+const deep = (list) => Math.max(0, ...list.map((t) => t.d));
 
-/** The place of each item of a row from the front: 0 in front, 1 at the
- *  back. All 0 where a shelf has no back worth using.
+/** The place of each item of a row from the front: 0 in front, then as many
+ *  rows behind it as the things need and the depth of the shelf has room
+ *  for. All 0 where a shelf has no back worth using.
+ *
+ *  Saawan, 01-01: "Can there only be two layers ... or can there be more
+ *  based on the size of the product". A row is as deep as the deepest thing
+ *  in it, and the rows together are no deeper than the shelf. A middle row
+ *  is only for what two rows cannot hold: each row hides the one behind it.
  *  @param {any} row a row of the plan
  *  @param {{ depth?: number, width?: number }} [space] the shelf, in inches
  *  @returns {number[]} */
@@ -46,19 +57,40 @@ export function depthLanes(row, { depth = 14, width = 0 } = {}) {
   const low = Math.min(...things.map((t) => t.h));
   /* A heavy thing at the back is lifted over everything in front of it, and
      what is used every day is what the front is for. */
-  const may = things.filter((t) => !t.heavy && !EVERYDAY.test(t.name) && t.kind !== 'garment' && (depth >= DEEP || t.w <= SLIM));
+  // Nor does a thing go behind that fills the depth by itself.
+  const thin = Math.min(...things.map((t) => t.d));
+  const may = things.filter((t) => !t.heavy && !EVERYDAY.test(t.name) && t.kind !== 'garment' && t.d + thin <= depth);
   const order = may.slice().sort((a, b) => Number(SPARE.test(b.name)) - Number(SPARE.test(a.name)) || b.h - a.h || b.i - a.i);
-  const back = new Set(order.filter((t) => SPARE.test(t.name) || (t.h >= TALL && t.h >= low * TALLER)).slice(0, most));
-  const front = () => things.filter((t) => !back.has(t));
-  const crowded = () => front().length > ACROSS || (width > 0 && front().reduce((sum, t) => sum + t.w, 0) > width);
-  for (const t of order) if (back.size < most && crowded()) back.add(t);
+  const full = (list) => list.length > ACROSS || (width > 0 && wide(list) > width);
+  const inFront = (behind) => things.filter((t) => !behind.includes(t));
+  /* Whether these rows fit, front to back. A thing too deep to have them
+     behind it takes the whole depth where it stands, so they need width
+     beside it, and something smaller to stand behind. */
+  const fits = (...rows) => {
+    const taken = rows.reduce((sum, list) => sum + deep(list), 0), behind = rows.flat();
+    const front = inFront(behind), whole = front.filter((t) => t.d + taken > depth);
+    return whole.length < front.length && (!whole.length || (width > 0 && wide(whole) + Math.max(...rows.map(wide)) <= width));
+  };
+  let back = order.filter((t) => SPARE.test(t.name) || (t.h >= TALL && t.h >= low * TALLER)).slice(0, most);
+  for (const t of order) if (back.length < most && full(inFront(back)) && !back.includes(t)) back.push(t);
+  const each = Math.min(Math.floor(things.length / 3), Math.floor(order.length / 2));
+  if (depth >= THREE_ROWS && each && (full(back) || full(inFront(back)))) {
+    const far = order.slice(0, each), middle = order.slice(each, each * 2);
+    if (fits(far, middle)) {
+      far.forEach((t) => { lanes[t.i] = 2; });
+      middle.forEach((t) => { lanes[t.i] = 1; });
+      return lanes;
+    }
+  }
+  // The deepest comes forward until the rest fit.
+  while (back.length && !fits(back)) { const out = deep(back); back = back.filter((t) => t !== back.find((o) => o.d === out)); }
   back.forEach((t) => { lanes[t.i] = 1; });
   return lanes;
 }
 
 /** A row's things by where they stand, for one the owner has not arranged
- *  and one they have: `{ back: [], front: [] }` of items, or null when it is
- *  all one row. */
+ *  and one they have: `{ back: [], middle: [], front: [] }` of items, or null when it
+ *  is all one row. */
 export function ranksOfRow(row, space) {
   const items = ((row && row.items) || []).filter((it) => it && it.name);
   let laneOf;
@@ -70,8 +102,10 @@ export function ranksOfRow(row, space) {
     const lanes = depthLanes({ ...row, items }, space);
     laneOf = (it) => lanes[items.indexOf(it)];
   }
-  const back = items.filter((it) => laneOf(it) > 0), front = items.filter((it) => !(laneOf(it) > 0));
-  return back.length && front.length ? { back, front } : null;
+  const used = [...new Set(items.map(laneOf))].sort((a, b) => a - b);
+  if (used.length < 2) return null;
+  const at = (from, to) => items.filter((it) => { const k = used.indexOf(laneOf(it)); return k >= from && k < to; });
+  return { back: at(used.length - 1, used.length), middle: at(1, used.length - 1), front: at(0, 1) };
 }
 
 /** The same order as saved placements, for a drawing of a plan nobody has

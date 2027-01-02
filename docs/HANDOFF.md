@@ -85,10 +85,17 @@ tester, not another feature.
   and the text export all read the one function (`plannedPlacements` turns it
   into placements, in `buildView`, only when nothing is saved). A saved
   arrangement always wins. Shelves only, 11 in deep or more.
-- **Both rows are drawn on one deep board**, in "Where things go"
-  (`.map-ranks`) and the top drawing (`.ov-own::before`). The first version
-  gave only the front row a board, and Saawan read the back row as another
-  shelf. Four things to a line, more split evenly on the same board.
+- **All rows are drawn on one deep board**, in "Where things go"
+  (`.map-ranks`) and the top drawing (`.ov-own::before`, with Back, Middle and
+  Front in words where a shelf is full width). The first version gave only
+  the front row a board, and Saawan read the back row as another shelf; then
+  a board a few pixels deep in the top drawing, and they saw no difference.
+- **Two rows or three, by size.** Each thing has a guessed depth (`sizeOf`),
+  and the rows together must fit the shelf's. A middle row is used only when
+  two rows are too full and the shelf is 12 in deep or more, since each row
+  hides the one behind it. A thing that fills the depth has nothing behind it.
+  Lane 2 is the third row; the wall view makes the strip for it, the 3D view
+  stands it behind the front. Where the depth is an estimate the page says so.
 - **In the wall view a back row can hide.** Each row packs from the left, so
   equal heights covered each other. `showBehind` slides a hidden back row to
   the right, and plan items stand as tall as `roughSize` says (never shorter

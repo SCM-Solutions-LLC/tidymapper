@@ -950,7 +950,7 @@ function itemsRow(m){
      more shelf. A rank keeps to one line up to four things, and splits evenly
      past that, still on the same board. */
   const rank=(where,word,list)=>`<div class="map-rank" data-where="${where}"><p class="map-where">${word}</p><div class="map-items" role="list" aria-label="${word}" style="--across:${Math.ceil(list.length/Math.ceil(list.length/4))}">${figsOf(list)}</div></div>`;
-  return `<div class="map-ranks">${rank('back','At the back',ranks.back)}${rank('front','In front',ranks.front)}</div>`;
+  return `<div class="map-ranks">${rank('back','At the back',ranks.back)}${ranks.middle.length?rank('middle','In the middle',ranks.middle):''}${rank('front','In front',ranks.front)}</div>`;
 }
 
 /* ---------- Where things go ---------- */
@@ -1097,6 +1097,10 @@ function renderMap(map, placement){
     wrap.innerHTML=`<div class="wall-nav"><div id="res-wall-tabs" class="wall-tabs" role="tablist" aria-label="Walls">${tabs}</div>${wallOutline(walls)}</div>${panels}`;
     selectWall(wrap, walls[0].id);
   }
+  /* How many rows fit is worked out from the depth, and where nobody measured
+     it that is said, so a shallower shelf is not taken as a mistake. */
+  const space=shelfSpace();
+  if(!space.measured&&map.some(m=>!m.stands&&ranksOfRow(m, space))) wrap.insertAdjacentHTML('beforeend',`<p class="map-depth">These rows are for shelves about ${Math.round(space.depth)} inches deep, which is an estimate. On a shallower shelf, use fewer rows.</p>`);
   wrap.onclick=(e)=>{
     // A tap on the things opens the shelf as well; the head is the button a
     // keyboard and a screen reader use.

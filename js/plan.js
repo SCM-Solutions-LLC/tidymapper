@@ -405,7 +405,7 @@ export function activeGeometry(){
 export function shelfSpace(){
   const g=activeGeometry(), room=new Set(activeMapV2().map(m=>m.wall).filter(Boolean)).size>1;
   const many=((state.ai&&state.ai.layout&&state.ai.layout.sections)||[]).length>1;
-  return { depth:room?14:g.depth, width:room||many?0:g.width };
+  return { depth:room?14:g.depth, width:room||many?0:g.width, measured:!room&&!g.estimated };
 }
 export function activeSafetyNotes(){
   if(state.ai) return state.ai.safetyNotes || [];

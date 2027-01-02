@@ -104,7 +104,7 @@ function saidOf(stands) {
 /* A shelf nobody has arranged, with the plan's own two rows
    (js/depthPlan.js): the back one first, so it is drawn behind. */
 const stand = (lane) => (it) => ({ lane, name: it.name, above: [], under: '', riser: false, bin: null });
-const planned = (m, space) => { const r = m.stands ? null : ranksOfRow(m, space); return r ? [...r.back.map(stand(1)), ...r.front.map(stand(0))] : m.stands; };
+const planned = (m, space) => { const r = m.stands ? null : ranksOfRow(m, space); return r ? [...r.back.map(stand(r.middle.length ? 2 : 1)), ...r.middle.map(stand(1)), ...r.front.map(stand(0))] : m.stands; };
 
 const SIDES = ['left', 'run-a', 'back', 'run-b', 'right'];
 
@@ -185,7 +185,7 @@ export function overviewHtml(rows, placement, about = {}) {
     return `<button type="button" class="ov-spot" data-row="${Number.isInteger(m.shelfIndex) ? m.shelfIndex : i}" data-surface="${escapeHtml(m.surface || 'shelf')}"`
       + ` aria-label="${escapeHtml(`${label === lv ? lv : `${label}, ${lv}`}. ${!arranged ? '' : saidOf(stands) || 'Nothing here. '}Show this spot`)}"><span class="ov-name">${escapeHtml(label)}</span>`
       + ranks.map((r) => `<span class="ov-rank">${r}</span>`).join('')
-      + (arranged && stands.length ? `<span class="ov-own" style="--across:${across}">${ranksOf(stands, across, stands !== m.stands).map(({ row }, i, all) => `<span class="ov-rank" data-back="${all.length - 1 - i}">${row.map((s) => standPicture(s, m.surface)).join('')}</span>`).join('')}</span>` : '') + '</button>';
+      + (arranged && stands.length ? `<span class="ov-own" style="--across:${across}">${ranksOf(stands, across, stands !== m.stands).map(({ row }, i, all) => `<span class="ov-rank" data-back="${all.length - 1 - i}"${all.length > 1 ? ` data-where="${!i ? 'Back' : i < all.length - 1 ? 'Middle' : 'Front'}" style="--at:${all.length - 1 - i}"` : ''}>${row.map((s) => standPicture(s, m.surface)).join('')}</span>`).join('')}</span>` : '') + '</button>';
   };
   const box = (cls, list, across) => {
     if (!list || !list.length) return '';
