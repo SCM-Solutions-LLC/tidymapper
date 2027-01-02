@@ -72,6 +72,7 @@ const LIFT_PX=4;           // how far past a tap a press must travel to be a dra
 const HANGS=new Set(['garment','linen']);
 const FOLDED_H=7;         // a stack of folded clothes, in inches
 const LANE_D=6;            // inches of depth one row of things takes: a 13in shelf is two rows
+const SLIM_LANE_D=4;       // and the least a row can do with, where three were asked for
 
 export function slug(s){ return String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''); }
 export function itemIdFor(shelfIndex, idx, name){ return `${shelfIndex}-${idx}-${slug(name)}`; }
@@ -480,7 +481,9 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
      each is a strip of the shelf. */
   surfaces.forEach(sf=>{
     sf.depth=sf.kind==='door'?Math.min(5,D*0.4):Math.max(3,sf.depth||D-T);
-    sf.lanes=sf.kind==='door'||sf.kind==='rod'?1:clamp(Math.floor(sf.depth/LANE_D),1,3);
+    // Small things go three deep on less: a shelf that holds a third row has it.
+    const held=1+Math.max(0,...placements.filter(p=>p&&p.shelfIndex===sf.index).map(p=>Number(p.lane)||0));
+    sf.lanes=sf.kind==='door'||sf.kind==='rod'?1:clamp(Math.max(Math.floor(sf.depth/LANE_D),Math.min(held,Math.floor((sf.depth+1)/SLIM_LANE_D))),1,3);
   });
   /* Every place the plan has, and the ones drawn: a room's other walls are
      places too, so things keep their size and their spot there. */
@@ -552,6 +555,11 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     const home=surfaceOf(i.row.shelfIndex);
     const room=home?roomOf(home):60;
     i.lift=liftFor(i, room);
+    /* A box of cereal is taller than a jar: where a thing's name says how
+       tall it is (itemLibrary.js) it stands that tall, so what is behind a
+       row of short things shows over it. Never shorter than its kind. */
+    const rough=i.organizer||i.kind==='garment'||i.kind==='linen'?null:roughSize(i.name, i.size);
+    if(rough) i.hIn=Math.max(i.hIn, rough.h);
     i.hFix=Math.max(1.6,Math.min(i.hIn, room-i.lift));
     i.nat=naturalItemWidth(i.kind,i.size);
     i.count=unitCountFor(i.planName,i.kind,i.size);
@@ -1192,9 +1200,28 @@ export function buildWallView({ geometry, map, placements=[], containers:savedBi
     }
     return best;
   }
+  /* Each row fills from the left, so from the front a thing could stand
+     wholly behind another, out of sight and out of reach of a press. Then
+     what is behind stands as far to the right as the shelf has room, and
+     shows past the end of the front row. Only in this view: from above
+     nothing is hidden, and there each is where it was put. */
+  function showBehind(sf, seq){
+    const aside=[0,0,0], all=seq.filter(e=>e.item), most=Math.max(0,...all.map(e=>e.lane));
+    if(!most||all.some(e=>e.span>1)) return aside;
+    const tall=e=>itemBox(e.item, sf).hIn, from=e=>e.x+aside[e.lane];
+    for(let lane=1;lane<=most;lane++){
+      const back=all.filter(e=>e.lane===lane), before=all.filter(e=>e.lane<lane);
+      if(!back.length) continue;
+      const hidden=back.some(e=>before.reduce((sum,f)=>sum+(tall(f)>=tall(e)*0.9?Math.max(0,Math.min(e.x+e.w,from(f)+f.w)-Math.max(e.x,from(f))):0),0)>e.w*0.8);
+      // A middle row goes half as far, so it does not cover the one behind it.
+      if(hidden) aside[lane]=Math.max(0,sf.x1-Math.max(...back.map(e=>e.x+e.w)))*lane/most;
+    }
+    return aside;
+  }
   function layoutSurface(sf, ghost=null){
     const { seq, hold, by }=pack(sf, ghost);
-    seq.forEach(e=>{ if(e.item) placeItem(e.item, sf, e.x+e.w/2); });
+    const aside=showBehind(sf, seq);
+    seq.forEach(e=>{ if(e.item) placeItem(e.item, sf, e.x+e.w/2+(aside[e.lane]||0)); });
     if(!hold) markFull(sf, by>0, seq.filter(e=>e.item&&e.lane>0).length);
   }
   /* The shelf's tag also says when it is over full, and how many things

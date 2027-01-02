@@ -299,7 +299,8 @@
 .v3d-pad-word{font-size:var(--fs-sm)}
 .v3d-pad-front{font-size:var(--fs-xs);padding:0}
 .v3d-pad-name{position:absolute;top:122px;right:52px;margin:0;padding:6px 10px;max-width:180px;width:max-content;
-  border-radius:var(--radius-pill);background:var(--primary);color:#fff;font-family:var(--sans);font-size:var(--fs-sm);font-weight:700;line-height:1.25;pointer-events:none}
+  /* A name, not a button: no pill, no fill like the ones it stands beside. */
+  border-left:3px solid var(--spot);background:color-mix(in oklch,var(--stock) 88%,transparent);color:var(--ink);font-family:var(--sans);font-size:var(--fs-sm);font-weight:600;line-height:1.25;pointer-events:none}
 .v3d-tags{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .v3d-tag{position:absolute;top:0;left:0;width:max-content;padding:4px 8px;border:var(--rule);border-radius:var(--radius-lg);background:var(--stock);
   font-family:var(--sans);font-size:var(--fs-sm);line-height:1.25;color:var(--ink)}
@@ -455,8 +456,6 @@
    over it, so each one is a real target for a finger, a mouse and a key. */
 .v3d-wrap:has(.v3d-wall:not(.hide)){display:flex;flex-direction:column}
 .v3d-wrap:has(.v3d-wall:not(.hide)) .v3d-tools{position:static;order:-1;max-width:calc(100% - 64px);padding:10px 10px 0}
-.v3d-mode-btn{background:var(--ink);color:var(--stock);border-color:var(--ink)}
-.v3d-mode-btn:hover{background:var(--primary-2);border-color:var(--primary-2)}
 .v3d-wall{position:relative;padding:4px 0 14px;touch-action:pan-y;
   background:radial-gradient(120% 80% at 50% 30%,var(--stock),var(--tint))}
 .wv-stage{position:relative;margin:0 auto;user-select:none;-webkit-user-select:none}

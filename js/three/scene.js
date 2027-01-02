@@ -1232,6 +1232,8 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
       const sh=surfaces.find(s=>s.index===index);
       if(!sh) return;
       const plan=planRow(sh,list.sort((a,b)=>a.idx-b.idx).map(q=>q.m),null,true);
+      // Three rows were planned from how deep each thing is: no thing here is deeper than its row.
+      const rowD=list.some(q=>q.m.userData.lane>1)?(plan.drawD-EDGE*4)/3:Infinity;
       plan.rows.forEach((row,i)=>{
         const col=plan.columns[i], { userData }=row.m;
         if(row.organizer){
@@ -1242,7 +1244,7 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
         const host=col.on!=null?plan.rows[col.on]:null, base=userData.baseH||row.m.scale.y;
         userData.fix={ w:col.unitW, n:col.units, gap:col.gap,
           h:liesOn(sh,row.kind)?Math.min(base,plan.shelfD*0.8):sh.kind==='rod'?base:Math.max(1.2,Math.min(base,plan.maxH-(host?host.h:0))),
-          d:host?Math.min(host.d*0.6,KIND_DEPTH[row.kind]||6):liesOn(sh,row.kind)?Math.min(KIND_DEPTH[row.kind]||6,plan.shelfD*0.55):looseDepth(sh,row.kind,plan.shelfD) };
+          d:host?Math.min(host.d*0.6,KIND_DEPTH[row.kind]||6):liesOn(sh,row.kind)?Math.min(KIND_DEPTH[row.kind]||6,plan.shelfD*0.55):Math.min(rowD,looseDepth(sh,row.kind,plan.shelfD)) };
       });
     });
     /* What its owner added has no shelf of the plan's: a single thing at the
@@ -1320,9 +1322,14 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
       // Along the shelf, how much of its depth the front row takes.
       const front=plan.columns.filter(c=>c.on==null).map(c=>({ a:c.center-c.width/2, b:c.center+c.width/2, deep:c.deep })).sort((p,q)=>p.a-q.a);
       const half=plan.usable/2, taken=[], late=[];
-      planRow(sh,backs,underOf).rows.forEach(row=>{
-        const deep=deepOf(row);
-        const shut=front.filter(f=>f.deep+deep+EDGE*3>drawD).concat(taken).sort((p,q)=>p.a-q.a);
+      /* With a third row on the shelf, the one in the middle stands just
+         behind the front, and leaves the back row its depth. */
+      const far=Math.max(...backs.map(m=>m.userData.lane)), isMid=m=>far>1&&m.userData.lane<far;
+      const mids=backs.filter(isMid), last=backs.filter(m=>!isMid(m));
+      const lastD=mids.length?Math.max(...last.map(m=>m.userData.fix.d))+EDGE:0, middle=[];
+      [...(mids.length?planRow(sh,mids,underOf).rows:[]),...planRow(sh,last,underOf).rows].forEach(row=>{
+        const deep=deepOf(row), mid=isMid(row.m), own=mid?middle:taken;
+        const shut=front.concat(mid?[]:middle).filter(f=>f.deep+deep+(mid?lastD:0)+EDGE*3>drawD).concat(own).sort((p,q)=>p.a-q.a);
         const open=[];
         let x=-half;
         shut.forEach(s=>{ if(s.a-x>0.5) open.push([x,s.a]); x=Math.max(x,s.b); });
@@ -1346,7 +1353,12 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
         if(!best){ late.push(row.m); return; }
         best.deep=deep;
         best.out=-Math.max(0,(drawD-deep)/2-EDGE)-ITEM_NORMAL_OFFSET;
-        taken.push({ a:best.center-best.width/2-0.5, b:best.center+best.width/2+0.5 });
+        const stood={ a:best.center-best.width/2-0.5, b:best.center+best.width/2+0.5, deep:0 };
+        if(mid){
+          stood.deep=Math.max(0,...front.filter(f=>f.a<stood.b&&f.b>stood.a).map(f=>f.deep))+EDGE+deep;
+          best.out=drawD/2-EDGE-stood.deep+deep/2-ITEM_NORMAL_OFFSET;
+        }
+        own.push(stood);
         plan.rows.push(row); plan.columns.push(best);
       });
       if(!late.length){
@@ -1375,7 +1387,8 @@ export function buildScene({ geometry, map, placements, canvas, layout, organize
   function setDepth(item, back, anyway=false){
     const at=depthOf(item);
     if(!at||(back&&!at.can&&!anyway)) return false;
-    item.userData.lane=back?1:0;
+    // The back is behind every row there is.
+    item.userData.lane=back?Math.max(1,...items.filter(m=>m!==item&&m.userData.shelfIndex===item.userData.shelfIndex).map(m=>m.userData.lane||0)):0;
     item.userData.tight=!!back&&!at.can;
     reflow();
     return true;

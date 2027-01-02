@@ -1,7 +1,7 @@
 import { test, expect, devices } from 'playwright/test';
 import { validatePlan } from '../../supabase/functions/_shared/planSchema.js';
 import { PLAN_1218, SCAN_1218 } from '../fixtures/fridge-1216.mjs';
-import { ifAsked, putAnyway } from './helpers.mjs';
+import { allInFront, ifAsked, putAnyway } from './helpers.mjs';
 
 /* Bins in the wall view (js/wallView.js, js/screens/viewer3d.js). Saawan,
    12-18: "have the ability for them to be able to enter objects into a
@@ -268,6 +268,7 @@ test('a full bin asks before one more goes in, and everything in it keeps its si
 
 test('a thing dragged onto a full shelf asks, and put back it is where it was', async ({ page }) => {
   await openFridge(page);
+  await allInFront(page);
   const pick = await page.evaluate(() => {
     const v = window.__v3dView, free = v.items.filter((i) => !i.container && !i.organizer && i.sk !== 'x');
     const from = JSON.stringify(v.placements());

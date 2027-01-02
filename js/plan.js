@@ -132,6 +132,8 @@ function normalizeItems(arr){
     name: s(it&&it.name)||'Items',
     size: ITEM_SIZES.has(it&&it.size)?it.size:'m',
     flags: (Array.isArray(it&&it.flags)?it.flags:[]).filter(f=>ITEM_FLAGS.has(f)),
+    // The photo read was not sure what this is (depthPlan.js markUnsure).
+    ...(it&&it.unsure===true ? { unsure:true } : {}),
   }));
 }
 
@@ -397,6 +399,13 @@ export function activeMapV2(){ return (state.ai && state.ai.map && state.ai.map.
 export function activeGeometry(){
   if(state.ai && state.ai.geometry) return state.ai.geometry;
   return normalizeGeometry(DEMO_GEOMETRY, MAP.length);
+}
+/* The size of one shelf of the plan, for what fits behind what. A room's
+   width is its walls', so there only the depth is known. */
+export function shelfSpace(){
+  const g=activeGeometry(), room=new Set(activeMapV2().map(m=>m.wall).filter(Boolean)).size>1;
+  const many=((state.ai&&state.ai.layout&&state.ai.layout.sections)||[]).length>1;
+  return { depth:room?14:g.depth, width:room||many?0:g.width, measured:!room&&!g.estimated };
 }
 export function activeSafetyNotes(){
   if(state.ai) return state.ai.safetyNotes || [];

@@ -77,6 +77,7 @@ export function cleanItemName(text) {
 
    The person can still say theirs is smaller or bigger: `s` and `l` scale
    the guess (SIZE_STEP), and that choice is what is saved, never inches. */
+/** @type {[RegExp, number, number][]} */
 const ROUGH = [
   // Big things first: a tote is a tote whatever is in it.
   [/\b(?:storage\s+)?totes?\b|camping|holiday|storage bin/i, 24, 14],

@@ -2,7 +2,7 @@ import { state, persistGuestDraft, isMetric } from '../state.js';
 import { fmtIn, midSentence } from '../wizard-data.js';
 import { toast, escapeHtml } from '../ui.js';
 import { go, getCurrentScreen } from '../router.js';
-import { activeGeometry, activeMapV2, activeProductNeeds } from '../plan.js';
+import { activeGeometry, activeMapV2, activeProductNeeds, shelfSpace } from '../plan.js';
 import { LEVEL_NOUN, SETUP_NOUN } from '../setupStructure.js';
 import { PRODUCT_TYPES } from '../plan.js';
 import { TYPE_LABEL, shelfDepthFor, setLiveLayoutOverride, loadCatalog, catalogProducts, inSpace, fitFor } from '../catalog.js';
@@ -27,10 +27,11 @@ import { buildWallView, attachWallDrag, wallViewFits, itemIdFor } from '../wallV
 import { PART_LAYOUTS } from '../wallParts.js';
 import { libraryFor, cleanItemName, SIZE_ORDER, SIZE_WORD } from '../itemLibrary.js';
 import { initApart, openApart, closeApart, isApart, apartAt, resizeApart, canLookInside } from './viewer3dApart.js';
-import { initAround, followView, showGuide, guideOpen, coveredByButtons } from './viewer3dAround.js';
+import { initAround, followView, hideShelfName, showGuide, guideOpen, coveredByButtons } from './viewer3dAround.js';
 import { insideLine } from '../contentsExamples.js';
 import { cleanEdits, lineOf, moveEdits, addThing, addBin, removeThing, renameThing, addInside, removeInside, renameInside, clearInside } from '../arrangeEdits.js';
 import { lowerRowFor, aboveEye, keepLowKind, keepLowWord } from '../keepLow.js';
+import { plannedPlacements, zoneText } from '../depthPlan.js';
 
 /* 3D screen wrapper. three.js (~680KB) loads only when this opens. */
 
@@ -404,6 +405,7 @@ function showMoveBar(item, where){
   if(!bar||!name) return;
   const show=!!item&&!state.shareView;
   bar.classList.toggle('hide',!show);
+  hideShelfName(show);
   if(!show) return;
   const remove=bar.querySelector('[data-move="remove"]');
   // In the wall view a bin is named and removed in the panel under it.
@@ -1046,6 +1048,8 @@ export function wallViewAvailable(){
    the same drop rules. The canvas's data-layout says a 3D scene assembled
    and the wall's says the wall did; the other one is cleared. */
 function buildView({ geometry, map, resolved, placements }){
+  // Nobody has arranged it yet: front and back as the plan page says.
+  if(!placements||!placements.length) placements=plannedPlacements(map, shelfSpace(), itemIdFor);
   const canvas=document.getElementById('v3d-canvas');
   const wallHost=document.getElementById('v3d-wall');
   const wall=mode==='wall';
@@ -1993,7 +1997,7 @@ function initZoneLabelToggle(){
    name, as before, and then says it once. */
 function zoneItem(row, i, { room=false }={}){
   const lv=room?levelLabel(row.lv):(row.lv||'');
-  const zone=row.zone||lv||'Zone '+(i+1);
+  const zone=zoneText(row)||lv||'Zone '+(i+1);
   const level=room&&row.zone&&lv&&lv!==row.zone?`<span class="v3d-zone-lv">${escapeHtml(lv)}</span>`:'';
   const desc=row.why||'';
   const color=ZONE_COLORS[i%ZONE_COLORS.length];

@@ -342,3 +342,18 @@ export async function openPlan3d(page, scope = page) {
   if (await page.locator('#v3d-wall[data-layout]').count()) await page.locator('#v3d-mode-btn').click();
   await page.locator('#v3d-canvas[data-layout]').waitFor({ state: 'attached', timeout: 30_000 });
 }
+
+/* The space as its owner left it with everything in the front row. A plan
+   nobody arranged opens with its tall things at the back (js/depthPlan.js);
+   a test about a shelf with no room left needs them side by side. */
+export async function allInFront(page) {
+  await page.evaluate(async () => {
+    const { state } = await import('/js/state.js');
+    const placements = /** @type {any} */ (window).__v3dView.placements().map(({ lane, tight, ...p }) => p);
+    const mode = /** @type {any} */ (window).__v3dView.kind === 'wall' ? 'wall' : '3d';
+    (await import('/js/screens/viewer3d.js')).disposeViewer3d();
+    state.arrangement = { ...(state.arrangement || {}), placements };
+    await /** @type {any} */ (window).openViewer3d({ mode });
+  });
+  await page.waitForFunction(() => /** @type {any} */ (window).__v3dView && /** @type {any} */ (window).__v3dView.items.length);
+}

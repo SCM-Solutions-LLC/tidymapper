@@ -19,6 +19,7 @@ import { scenarioKeyFor, areaFor } from '../wizard-data.js';
 import { resolveLayout } from '../layout.js';
 import { enforceArchetypeHonesty } from '../setupStructure.js';
 import { setupMismatch } from '../setupMismatch.js';
+import { markUnsure } from '../depthPlan.js';
 import { switchSetup } from './wizard.js';
 
 function showFrames(frames){
@@ -253,7 +254,7 @@ export function runLoading({ setupConfirmed=false, fallback=null }={}){
          over a setup card's default (it still yields to a real measurement). */
       if(plan.geometry && typeof plan.geometry==='object') plan.geometry.fromPhotos = true;
       if(!isCurrent()) return;   // superseded mid-flight: this plan is for answers that changed
-      run.result = { ai: normalizeAi(plan), meta:{ model, source:'ai', analyzedAt: Date.now() },
+      run.result = { ai: markUnsure(normalizeAi(plan), state.scan), meta:{ model, source:'ai', analyzedAt: Date.now() },
         // What the photos show, read off the raw plan: normalizeAi does not
         // carry it, and it is a question for the user, not part of the plan.
         seenLayout: typeof plan.seenLayout==='string' ? plan.seenLayout : null,
